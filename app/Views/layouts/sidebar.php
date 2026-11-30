@@ -47,7 +47,7 @@ $isSelfServiceAccount = \App\Libraries\Ketarunaan\KetarunaanPolicy::isSelfAccoun
                 <li class="nav-item">
                     <a class="nav-link active text-primary fw-semibold" href="<?= site_url(ltrim(\App\Libraries\Ketarunaan\KetarunaanPolicy::getSelfPortalUrl(), '/')) ?>">
                         <i class="bi bi-mortarboard-fill text-primary"></i>
-                        <span>Portal Ketarunaan</span>
+                        <span>Portal Ketarunaan (ECC 2.0)</span>
                     </a>
                 </li>
             <?php else: ?>
@@ -197,7 +197,7 @@ $isSelfServiceAccount = \App\Libraries\Ketarunaan\KetarunaanPolicy::isSelfAccoun
                 <li class="nav-item">
                     <a class="nav-link text-primary fw-semibold" href="<?= site_url('ketarunaan/dashboard') ?>">
                         <i class="bi bi-mortarboard-fill text-primary"></i>
-                        <span>Modul Ketarunaan</span>
+                        <span>Modul Ketarunaan (ECC 2.0)</span>
                     </a>
                 </li>
             <?php endif; ?>

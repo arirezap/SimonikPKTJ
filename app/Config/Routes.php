@@ -416,6 +416,24 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
         $routes->get('tracer-study/isi/(:num)', 'Ketarunaan\TracerStudyController::formIsi/$1');
         $routes->post('tracer-study/isi/(:num)/simpan', 'Ketarunaan\TracerStudyController::simpanRespons/$1');
 
+        // Modul 7C: Magang Luar Negeri (Negara Tujuan, Peminat & Kemampuan Bahasa, Pelatihan Bahasa & Monitoring Pimpinan)
+        $routes->get('magang-luar-negeri', 'Ketarunaan\MagangLuarNegeriController::index');
+        $routes->get('magang-luar-negeri/peminat', 'Ketarunaan\MagangLuarNegeriController::peminat');
+        $routes->get('magang-luar-negeri/pelatihan', 'Ketarunaan\MagangLuarNegeriController::pelatihan');
+        $routes->get('magang-luar-negeri/peserta/(:num)', 'Ketarunaan\MagangLuarNegeriController::detailPeserta/$1');
+        $routes->get('magang-luar-negeri/negara', 'Ketarunaan\MagangLuarNegeriController::negara');
+        $routes->get('magang-luar-negeri/ekspor', 'Ketarunaan\MagangLuarNegeriController::ekspor');
+        $routes->post('magang-luar-negeri/negara/simpan', 'Ketarunaan\MagangLuarNegeriController::simpanNegara');
+        $routes->post('magang-luar-negeri/negara/(:num)/toggle', 'Ketarunaan\MagangLuarNegeriController::toggleNegara/$1');
+        $routes->post('magang-luar-negeri/program/simpan', 'Ketarunaan\MagangLuarNegeriController::simpanProgram');
+        $routes->post('magang-luar-negeri/program/(:num)/status', 'Ketarunaan\MagangLuarNegeriController::ubahStatusProgram/$1');
+        $routes->post('magang-luar-negeri/peminat/simpan', 'Ketarunaan\MagangLuarNegeriController::simpanPeminat');
+        $routes->post('magang-luar-negeri/peminat/(:num)/status', 'Ketarunaan\MagangLuarNegeriController::ubahStatusPeminat/$1');
+        $routes->post('magang-luar-negeri/peminat/(:num)/hapus', 'Ketarunaan\MagangLuarNegeriController::hapusPeminat/$1');
+        $routes->post('magang-luar-negeri/pelatihan/simpan-batch', 'Ketarunaan\MagangLuarNegeriController::simpanPelatihanBatch');
+        $routes->post('magang-luar-negeri/peserta/(:num)/pelatihan/simpan', 'Ketarunaan\MagangLuarNegeriController::simpanPelatihanSingle/$1');
+        $routes->post('magang-luar-negeri/pelatihan/(:num)/hapus', 'Ketarunaan\MagangLuarNegeriController::hapusPelatihan/$1');
+
         // Modul 8: Tata Kelola ECC 2.0 (Data Dosen, Validasi Data, Laporan, Pengaturan)
         $routes->get('data-dosen', 'Ketarunaan\DataDosenController::index');
         $routes->get('data-dosen/ekspor', 'Ketarunaan\DataDosenController::ekspor');

@@ -44,7 +44,7 @@ $canDecideNow  = !empty($canValidate) && in_array($statusVal, ['diajukan', 'perl
     <div>
         <nav aria-label="breadcrumb" class="mb-1">
             <ol class="breadcrumb mb-0" style="font-size: 0.75rem;">
-                <li class="breadcrumb-item"><a href="<?= esc(ketarunaan_home_url()) ?>" class="text-decoration-none text-secondary">Ketarunaan</a></li>
+                <li class="breadcrumb-item"><a href="<?= esc(ketarunaan_home_url()) ?>" class="text-decoration-none fw-semibold text-primary">ECC 2.0 &bull; Ketarunaan</a></li>
                 <?php if (empty($isSelfOnly)): ?>
                     <li class="breadcrumb-item"><a href="<?= base_url('ketarunaan/rekam-jejak') ?>" class="text-decoration-none text-secondary">Rekam Jejak Taruna</a></li>
                 <?php endif; ?>
@@ -52,7 +52,10 @@ $canDecideNow  = !empty($canValidate) && in_array($statusVal, ['diajukan', 'perl
                 <li class="breadcrumb-item active text-dark fw-semibold" aria-current="page">Detail Capaian</li>
             </ol>
         </nav>
-        <h1 class="h3 fw-bold text-dark mb-1">Detail Capaian</h1>
+        <h1 class="h3 fw-bold text-dark mb-1 d-flex flex-wrap align-items-center gap-2">
+            <span>Detail Capaian</span>
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 fw-semibold" style="font-size: 0.75rem;">ECC 2.0</span>
+        </h1>
         <p class="text-secondary mb-0 small">Informasi lengkap capaian taruna beserta bukti pendukungnya.</p>
     </div>
     <div>

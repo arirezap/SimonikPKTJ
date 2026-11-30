@@ -184,13 +184,14 @@ $valSumber    = (string) old('sumber_pengisian', (string) ($existing['sumber_pen
             <?php endif; ?>
 
             <?= view('ketarunaan/tracer_study/_survey_questions_fields', [
-                'groupedQ'      => $groupedQ,
-                'sectionIntros' => $sectionIntros,
-                'answers'       => $answers,
-                'prefills'      => $prefills,
-                'codePrefills'  => [],
-                'secStartNo'    => $hideLegacy ? 1 : 2,
-                'idPrefix'      => 'q_',
+                'groupedQ'           => $groupedQ,
+                'sectionIntros'      => $sectionIntros,
+                'answers'            => $answers,
+                'prefills'           => $prefills,
+                'codePrefills'       => [],
+                'mitraAlumniOptions' => $ctx['mitra_alumni_options'] ?? [],
+                'secStartNo'         => $hideLegacy ? 1 : 2,
+                'idPrefix'           => 'q_',
             ]) ?>
 
             <div class="d-flex flex-wrap justify-content-end gap-2 pt-3 border-top">

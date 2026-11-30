@@ -12,9 +12,9 @@
     $pageTitle = $this->renderSection('title');
     $pageTitle = trim((string)$pageTitle);
     if (empty($pageTitle)) {
-        $pageTitle = 'ECC';
+        $pageTitle = 'ECC 2.0';
     } else {
-        $pageTitle .= ' - ECC';
+        $pageTitle .= ' - ECC 2.0';
     }
     ?>
     <title><?= esc($pageTitle) ?></title>
@@ -90,9 +90,14 @@
                         ?>
 
                         <div class="d-flex flex-column">
-                            <span class="text-muted fw-medium" style="font-size: 0.75rem;">
-                                Selamat datang,
-                            </span>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="text-muted fw-medium" style="font-size: 0.75rem;">
+                                    Selamat datang,
+                                </span>
+                                <span class="badge bg-primary text-white rounded-pill fw-bold px-2" style="font-size: 0.65rem; letter-spacing: 0.04em; padding-top: 2px; padding-bottom: 2px;">
+                                    ECC 2.0
+                                </span>
+                            </div>
                             <div class="d-flex align-items-center gap-2 mt-1">
                                 <span class="user-name fw-bold text-dark" style="font-size: 1.15rem; line-height: 1;">
                                     <?= esc($formattedName) ?>
@@ -202,8 +207,8 @@
             
             <!-- FOOTER APLIKASI -->
             <footer class="footer-promax py-3 mt-auto d-flex justify-content-between px-3 px-md-4 align-items-center">
-                <span class="footer-text">&copy; <?= date('Y') ?> Evidence Command Center (ECC) - PKTJ Tegal</span>
-                <span class="badge bg-light text-secondary border rounded-pill version-badge px-3 py-1" style="font-size: 0.75rem; font-variant-numeric: tabular-nums;">v 2.0</span>
+                <span class="footer-text">&copy; <?= date('Y') ?> Evidence Command Center (ECC 2.0) - PKTJ Tegal</span>
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill version-badge px-3 py-1 fw-semibold" style="font-size: 0.75rem; font-variant-numeric: tabular-nums;">ECC 2.0</span>
             </footer>
 
             <?= $this->renderSection('footer_bar') ?>
@@ -280,7 +285,7 @@
 
         if (typeof Swal !== 'undefined') {
             Swal.fire({
-                title: 'Keluar dari ECC?',
+                title: 'Keluar dari ECC 2.0?',
                 text: 'Sesi Anda saat ini akan diakhiri.',
                 icon: 'question',
                 showCancelButton: true,
@@ -301,7 +306,7 @@
                     executeLogout();
                 }
             });
-        } else if (confirm('Keluar dari ECC?')) {
+        } else if (confirm('Keluar dari ECC 2.0?')) {
             executeLogout();
         }
     }

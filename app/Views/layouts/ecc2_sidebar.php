@@ -13,6 +13,7 @@ $isBeasiswaActive    = str_starts_with($current_uri, 'ketarunaan/beasiswa');
 $isLowonganActive    = str_starts_with($current_uri, 'ketarunaan/lowongan');
 $isAlumniActive      = str_starts_with($current_uri, 'ketarunaan/alumni');
 $isTracerStudyActive = str_starts_with($current_uri, 'ketarunaan/tracer-study');
+$isMagangLnActive    = str_starts_with($current_uri, 'ketarunaan/magang-luar-negeri');
 $isDataDosenActive   = str_starts_with($current_uri, 'ketarunaan/data-dosen');
 $isValidasiActive    = str_starts_with($current_uri, 'ketarunaan/validasi');
 $isLaporanActive     = str_starts_with($current_uri, 'ketarunaan/laporan');
@@ -33,8 +34,9 @@ $sidebarHome       = $canKetarunaanCore ? ketarunaan_home_url() : site_url('keta
     </button>
 
     <div class="sidebar-header d-none d-lg-flex">
-        <a href="<?= esc($sidebarHome) ?>" title="Evidence Command Center (ECC) PKTJ" class="text-decoration-none">
+        <a href="<?= esc($sidebarHome) ?>" title="Evidence Command Center (ECC 2.0) PKTJ" class="text-decoration-none d-flex flex-column align-items-center gap-1">
             <img src="<?= base_url('assets/logo_pktj.png') ?>" alt="Logo PKTJ Tegal" class="sidebar-logo" width="48" height="48" style="width: 48px; height: 48px; object-fit: contain;" loading="eager" decoding="async">
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill fw-bold px-2" style="font-size: 0.65rem; letter-spacing: 0.04em;">ECC 2.0</span>
         </a>
     </div>
     
@@ -42,7 +44,7 @@ $sidebarHome       = $canKetarunaanCore ? ketarunaan_home_url() : site_url('keta
     <div class="offcanvas-header d-lg-none border-bottom px-3 py-2">
         <div class="d-flex align-items-center gap-2">
             <img src="<?= base_url('assets/logo_pktj.png') ?>" alt="Logo PKTJ Tegal" class="sidebar-logo" width="40" height="40" style="width: 40px; height: 40px; object-fit: contain;" loading="eager" decoding="async">
-            <span class="fw-bold text-dark fs-6" id="sidebarOffcanvasLabel">ECC PKTJ</span>
+            <span class="fw-bold text-dark fs-6" id="sidebarOffcanvasLabel">ECC 2.0 PKTJ</span>
         </div>
         <button type="button" class="btn-close text-reset btn-tactile" data-bs-dismiss="offcanvas" data-bs-target="#sidebarOffcanvas" aria-label="Tutup navigasi"></button>
     </div>
@@ -52,7 +54,7 @@ $sidebarHome       = $canKetarunaanCore ? ketarunaan_home_url() : site_url('keta
             
             <?php if ($canKetarunaanCore): ?>
             <?php if (!$isSelfAccount): ?>
-            <li class="sidebar-category">DASHBOARD</li>
+            <li class="sidebar-category">ECC 2.0 &bull; DASHBOARD</li>
             <li class="nav-item">
                 <a class="nav-link <?= $isRingkasanActive ? 'active' : '' ?>" href="<?= site_url('ketarunaan/dashboard') ?>">
                     <i class="bi bi-grid-fill"></i>
@@ -125,6 +127,15 @@ $sidebarHome       = $canKetarunaanCore ? ketarunaan_home_url() : site_url('keta
                 <a class="nav-link <?= $isTracerStudyActive ? 'active' : '' ?>" href="<?= site_url('ketarunaan/tracer-study') ?>">
                     <i class="bi bi-clipboard2-data-fill" aria-hidden="true"></i>
                     <span>Tracer Study</span>
+                </a>
+            </li>
+            <?php endif; ?>
+
+            <?php if (\App\Libraries\Ketarunaan\KetarunaanPolicy::canAccessMagangLuarNegeriModule()): ?>
+            <li class="nav-item">
+                <a class="nav-link <?= $isMagangLnActive ? 'active' : '' ?>" href="<?= site_url('ketarunaan/magang-luar-negeri') ?>">
+                    <i class="bi bi-globe-asia-australia" aria-hidden="true"></i>
+                    <span>Magang Luar Negeri</span>
                 </a>
             </li>
             <?php endif; ?>

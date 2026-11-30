@@ -643,8 +643,9 @@ class TracerStudyController extends BaseController
                 return $this->denyAccess('Survei ini khusus untuk Pengguna Lulusan (Instansi).');
             }
             $mitraResult = $this->service->submitMitraRespons($periodeId, [
-                'jawaban'       => $this->request->getPost('jawaban') ?? [],
-                'jawaban_other' => $this->request->getPost('jawaban_other') ?? [],
+                'jawaban'                    => $this->request->getPost('jawaban') ?? [],
+                'jawaban_other'              => $this->request->getPost('jawaban_other') ?? [],
+                'tahun_lulus_alumni_dinilai' => $this->request->getPost('tahun_lulus_alumni_dinilai'),
             ], $this->getActorName(), false);
 
             if (!$mitraResult['status']) {

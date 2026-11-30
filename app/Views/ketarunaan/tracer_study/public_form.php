@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
     <meta name="referrer" content="strict-origin-when-cross-origin">
-    <title><?= esc($title ?? 'Formulir Tracer Study - ECC') ?></title>
+    <title><?= esc($title ?? 'Formulir Tracer Study - ECC 2.0') ?></title>
     <link rel="shortcut icon" href="<?= base_url('favicon.ico') ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -68,7 +68,7 @@ $valJenjang  = (string) old('kesesuaian_jenjang', (string) ($existing['kesesuaia
             <div class="d-flex align-items-center gap-3">
                 <img src="<?= base_url('assets/logo_pktj.png') ?>" alt="Logo PKTJ Tegal" width="48" height="48" style="width: 48px; height: 48px; object-fit: contain;">
                 <div>
-                    <div class="small fw-semibold text-primary">Tracer Study Lulusan &bull; PKTJ Tegal</div>
+                    <div class="small fw-semibold text-primary">ECC 2.0 &bull; Tracer Study Lulusan &bull; PKTJ Tegal</div>
                     <h1 class="h5 fw-bold text-dark mb-0"><?= esc((string) ($periode['nama_periode'] ?? 'Survei Tracer Study')) ?></h1>
                 </div>
             </div>
@@ -192,7 +192,7 @@ $valJenjang  = (string) old('kesesuaian_jenjang', (string) ($existing['kesesuaia
     </div>
 
     <div class="text-center text-muted small mt-3">
-        &copy; <?= date('Y') ?> Evidence Command Center (ECC) - PKTJ Tegal
+        &copy; <?= date('Y') ?> Evidence Command Center (ECC 2.0) - PKTJ Tegal
     </div>
 </main>
 

@@ -110,6 +110,8 @@ class Profile extends BaseController
             return redirect()->to(\App\Libraries\Ketarunaan\KetarunaanPolicy::getSelfPortalUrl());
         }
 
+        helper(['ketarunaan']);
+
         $userId = session()->get('id') ?? session()->get('user_id');
         
         // 1. Ambil data user saat ini untuk verifikasi & proteksi
@@ -172,11 +174,11 @@ class Profile extends BaseController
         $fileFoto = $this->request->getFile('foto');
         if ($fileFoto && $fileFoto->getError() !== UPLOAD_ERR_NO_FILE) {
             $rules['foto'] = [
-                'rules'  => 'is_image[foto]|mime_in[foto,image/jpg,image/jpeg,image/png]|max_size[foto,2048]',
+                'rules'  => 'is_image[foto]|mime_in[foto,image/jpg,image/jpeg,image/png]|max_size[foto,5120]',
                 'errors' => [
                     'is_image'  => 'Pilih berkas foto.',
                     'mime_in'   => 'Format foto harus JPG atau PNG.',
-                    'max_size'  => 'Ukuran foto maksimal 2MB.'
+                    'max_size'  => 'Ukuran foto maksimal 5 MB.'
                 ]
             ];
         }
@@ -271,6 +273,7 @@ class Profile extends BaseController
         if (!is_dir($uploadDir)) {
             @mkdir($uploadDir, 0755, true);
         }
+        ketarunaan_ensure_upload_protection($uploadDir);
 
         if ($hapusFoto === '1') {
             // Hapus foto lama jika ada dan bukan berkas bawaan
@@ -282,8 +285,26 @@ class Profile extends BaseController
             }
             $data['foto'] = null; // Set ke null di basis data
         } elseif ($fileFoto && $fileFoto->isValid() && !$fileFoto->hasMoved()) {
-            $namaFoto = $fileFoto->getRandomName();
-            
+            $tmpName  = $fileFoto->getRandomName();
+            $fileFoto->move($uploadDir, $tmpName);
+            $tmpPath  = $uploadDir . '/' . $tmpName;
+            $namaFoto = pathinfo($tmpName, PATHINFO_FILENAME) . '.jpg';
+            $destPath = $uploadDir . '/' . $namaFoto;
+
+            $compressed = ketarunaan_compress_foto_taruna($tmpPath, $destPath, 256000);
+            if ($tmpPath !== $destPath && is_file($tmpPath)) {
+                @unlink($tmpPath);
+            }
+
+            if (!$compressed) {
+                if (is_file($destPath)) {
+                    @unlink($destPath);
+                }
+                return redirect()->back()->withInput()->with('errors', [
+                    'foto' => 'Gagal memproses foto. Gunakan gambar JPG atau PNG lain.'
+                ]);
+            }
+
             // Hapus foto lama jika ada dan bukan berkas bawaan
             if (!empty($user['foto']) && !in_array($user['foto'], ['default.png', 'undraw_profile.svg'])) {
                 $oldFile = $uploadDir . '/' . basename($user['foto']);
@@ -292,8 +313,6 @@ class Profile extends BaseController
                 }
             }
 
-            // Pindahkan berkas baru ke direktori absolut
-            $fileFoto->move($uploadDir, $namaFoto);
             $data['foto'] = $namaFoto;
         }
 

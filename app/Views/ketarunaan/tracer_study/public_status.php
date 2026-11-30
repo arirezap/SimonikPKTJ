@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= esc($title ?? 'Tracer Study - ECC') ?></title>
+    <title><?= esc($title ?? 'Tracer Study - ECC 2.0') ?></title>
     <link rel="shortcut icon" href="<?= base_url('favicon.ico') ?>">
     <link href="<?= base_url('assets/vendor/bootstrap/bootstrap.min.css') ?>" rel="stylesheet">
     <link rel="stylesheet" href="<?= base_url('assets/vendor/bootstrap-icons/bootstrap-icons.min.css') ?>">
@@ -43,7 +43,7 @@ $token     = (string) ($token ?? '');
 <div class="pub-shell">
     <div class="pub-card text-center">
         <img src="<?= base_url('assets/logo_pktj.png') ?>" alt="Logo PKTJ Tegal" width="56" height="56" style="width: 56px; height: 56px; object-fit: contain;" class="mb-3">
-        <div class="small fw-semibold text-primary mb-2">Evidence Command Center (ECC) &bull; PKTJ Tegal</div>
+        <div class="small fw-semibold text-primary mb-2">Evidence Command Center (ECC 2.0) &bull; PKTJ Tegal</div>
 
         <h1 class="h4 fw-bold text-dark mb-2"><?= esc((string) ($heading ?? 'Informasi Survei')) ?></h1>
         <?php if (!empty($periode['nama_periode'])): ?>
@@ -107,12 +107,12 @@ $token     = (string) ($token ?? '');
             </div>
         <?php else: ?>
             <a href="<?= site_url('login') ?>" class="btn btn-outline-primary rounded-pill px-4 fw-semibold">
-                Masuk ke Portal ECC
+                Masuk ke Portal ECC 2.0
             </a>
         <?php endif; ?>
     </div>
     <div class="text-center text-muted small mt-3">
-        &copy; <?= date('Y') ?> Evidence Command Center (ECC) - PKTJ Tegal
+        &copy; <?= date('Y') ?> Evidence Command Center (ECC 2.0) - PKTJ Tegal
     </div>
 </div>
 </body>

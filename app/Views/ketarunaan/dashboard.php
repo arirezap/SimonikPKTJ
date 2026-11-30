@@ -245,7 +245,15 @@
     <!-- 1. TOP HEADER & FILTER TOOLBAR -->
     <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 mb-4">
         <div>
-            <h1 class="h3 fw-bold text-dark mb-1">Dashboard Ketarunaan</h1>
+            <div class="text-muted small mb-1" style="font-size: 0.75rem;">
+                <span class="fw-semibold text-primary">ECC 2.0 &bull; Ketarunaan</span>
+                <span class="mx-1">›</span>
+                <span class="text-dark fw-semibold">Ringkasan</span>
+            </div>
+            <h1 class="h3 fw-bold text-dark mb-1 d-flex flex-wrap align-items-center gap-2">
+                <span>Dashboard Ketarunaan</span>
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 fw-semibold" style="font-size: 0.75rem;">ECC 2.0</span>
+            </h1>
             <p class="text-muted mb-0 small">Ringkasan status pendidikan, capaian, dan kualitas data</p>
         </div>
 

@@ -29,7 +29,7 @@ class TracerStudyPublicController extends BaseController
         $detail = $this->service->getPeriodeByPublicToken($token);
         if (!$detail) {
             return view('ketarunaan/tracer_study/public_status', [
-                'title'   => 'Tautan Tidak Tersedia - Evidence Command Center (ECC)',
+                'title'   => 'Tautan Tidak Tersedia - Evidence Command Center (ECC 2.0)',
                 'heading' => 'Tautan Survei Tidak Ditemukan',
                 'message' => 'Tautan Tracer Study tidak valid atau sudah diperbarui. Silakan hubungi panitia alumni PKTJ.',
                 'status'  => 'invalid',
@@ -40,7 +40,7 @@ class TracerStudyPublicController extends BaseController
         if (!ketarunaan_is_tracer_periode_open($periode)) {
             $isDraft = (($periode['status_periode'] ?? '') === 'draf');
             return view('ketarunaan/tracer_study/public_status', [
-                'title'   => 'Survei Belum / Tidak Dibuka - Evidence Command Center (ECC)',
+                'title'   => 'Survei Belum / Tidak Dibuka - Evidence Command Center (ECC 2.0)',
                 'heading' => $isDraft ? 'Survei Belum Dibuka' : 'Periode Survei Telah Ditutup',
                 'message' => $isDraft
                     ? 'Periode survei ini masih dalam persiapan. Silakan akses kembali setelah resmi dibuka.'
@@ -57,7 +57,7 @@ class TracerStudyPublicController extends BaseController
             $ctx = $this->service->getSurveyFormContext($pid, null, false);
             if (!$ctx['status']) {
                 return view('ketarunaan/tracer_study/public_status', [
-                    'title'   => 'Survei Tidak Tersedia - Evidence Command Center (ECC)',
+                    'title'   => 'Survei Tidak Tersedia - Evidence Command Center (ECC 2.0)',
                     'heading' => 'Formulir Tidak Tersedia',
                     'message' => (string) ($ctx['message'] ?? 'Survei sedang tidak tersedia.'),
                     'periode' => $periode,
@@ -69,7 +69,7 @@ class TracerStudyPublicController extends BaseController
             $mitraPrev = (is_array($mitraMap) && isset($mitraMap[$pid]) && is_array($mitraMap[$pid])) ? $mitraMap[$pid] : [];
 
             return view('ketarunaan/tracer_study/public_mitra_form', [
-                'title'     => $periode['nama_periode'] . ' - Tracer Study ECC',
+                'title'     => $periode['nama_periode'] . ' - Tracer Study ECC 2.0',
                 'token'     => $token,
                 'periode'   => $periode,
                 'ctx'       => $ctx,
@@ -84,7 +84,7 @@ class TracerStudyPublicController extends BaseController
             $showDaftar = $allowUnreg && ($this->request->getGet('daftar') === '1' || session()->getFlashdata('pub_show_daftar'));
 
             return view('ketarunaan/tracer_study/public_verify', [
-                'title'      => 'Verifikasi Alumni - ' . $periode['nama_periode'],
+                'title'      => 'Verifikasi Alumni - ' . $periode['nama_periode'] . ' - ECC 2.0',
                 'periode'    => $periode,
                 'token'      => $token,
                 'allowUnreg' => $allowUnreg,
@@ -104,7 +104,7 @@ class TracerStudyPublicController extends BaseController
         }
 
         return view('ketarunaan/tracer_study/public_form', [
-            'title'    => $periode['nama_periode'] . ' - Tracer Study ECC',
+            'title'    => $periode['nama_periode'] . ' - Tracer Study ECC 2.0',
             'token'    => $token,
             'periode'  => $periode,
             'verified' => $verified,
@@ -242,8 +242,9 @@ class TracerStudyPublicController extends BaseController
             $rawJawaban = $this->request->getPost('jawaban') ?? [];
             $rawOther   = $this->request->getPost('jawaban_other') ?? [];
             $result     = $this->service->submitMitraRespons($pid, [
-                'jawaban'       => $rawJawaban,
-                'jawaban_other' => $rawOther,
+                'jawaban'                    => $rawJawaban,
+                'jawaban_other'              => $rawOther,
+                'tahun_lulus_alumni_dinilai' => $this->request->getPost('tahun_lulus_alumni_dinilai'),
             ], 'Pengguna Lulusan (Tautan Publik)', true);
 
             if (!$result['status']) {
@@ -353,7 +354,7 @@ class TracerStudyPublicController extends BaseController
         }
 
         return view('ketarunaan/tracer_study/public_status', [
-            'title'     => 'Terima Kasih - Tracer Study ECC',
+            'title'     => 'Terima Kasih - Tracer Study ECC 2.0',
             'heading'   => $isMitra ? 'Penilaian Lulusan Tersimpan' : 'Jawaban Survei Tersimpan',
             'message'   => $isMitra
                 ? 'Terima kasih atas kesediaan Bapak/Ibu menilai kinerja lulusan PKTJ Tegal. Apabila terdapat alumni PKTJ lain di instansi Bapak/Ibu, formulir dapat diisi kembali.'

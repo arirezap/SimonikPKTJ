@@ -33,7 +33,15 @@
             <i class="bi bi-arrow-left"></i>
             <span>Kembali ke Profil Saya</span>
         </a>
-        <h1 class="h3 fw-bold text-dark mt-2 mb-1">Ubah Kata Sandi</h1>
+        <div class="text-muted small mt-2 mb-1">
+            <span class="fw-semibold text-primary">ECC 2.0 &bull; Ketarunaan</span>
+            <span class="mx-1">›</span>
+            <span class="text-dark fw-medium">Ubah Kata Sandi</span>
+        </div>
+        <h1 class="h3 fw-bold text-dark mb-1 d-flex flex-wrap align-items-center gap-2">
+            <span>Ubah Kata Sandi</span>
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 fw-semibold" style="font-size: 0.75rem;">ECC 2.0</span>
+        </h1>
         <p class="text-muted small mb-0">Perbarui kata sandi akun Anda secara berkala untuk menjaga keamanan data.</p>
     </div>
 

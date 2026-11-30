@@ -91,13 +91,16 @@
     <!-- 1. BREADCRUMB & HEADER -->
     <div class="mb-4">
         <div class="text-muted small mb-2">
-            <a href="<?= site_url('ketarunaan/dashboard') ?>" class="text-decoration-none text-muted">Ketarunaan</a>
+            <a href="<?= site_url('ketarunaan/dashboard') ?>" class="text-decoration-none fw-semibold text-primary">ECC 2.0 &bull; Ketarunaan</a>
             <span class="mx-1">›</span>
             <a href="<?= site_url('ketarunaan/taruna') ?>" class="text-decoration-none text-muted">Database Taruna</a>
             <span class="mx-1">›</span>
             <span class="text-dark fw-medium">Impor Data</span>
         </div>
-        <h1 class="h3 fw-bold text-dark mb-1">Impor Data Taruna</h1>
+        <h1 class="h3 fw-bold text-dark mb-1 d-flex flex-wrap align-items-center gap-2">
+            <span>Impor Data Taruna</span>
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 fw-semibold" style="font-size: 0.75rem;">ECC 2.0</span>
+        </h1>
         <p class="text-muted small mb-2">Unggah, periksa, dan impor data taruna dari berkas Excel.</p>
         <a href="<?= site_url('ketarunaan/taruna') ?>" class="btn btn-light btn-sm rounded-3 border px-3 fw-semibold d-inline-flex align-items-center justify-content-center gap-2 btn-tactile taruna-touch-ctrl d-print-none" style="height: 36px; color: #1e40af;">
             <i class="bi bi-chevron-left"></i>

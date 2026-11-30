@@ -1244,6 +1244,9 @@ class TracerStudyService
             $alumniOptions = $this->getTargetAlumniList($periode);
         }
 
+        // Daftar pilihan alumni aman-privasi untuk mode Pengguna Lulusan (hanya nama, prodi, tahun lulus)
+        $mitraAlumniOptions = $isMitra ? $this->getMitraAlumniOptions() : [];
+
         // Kelompokkan pertanyaan aktif berdasarkan bagian & kumpulkan pengantar bagian
         $groupedQuestions = [];
         $sectionIntros    = [];
@@ -1287,6 +1290,7 @@ class TracerStudyService
             'prefills'               => $prefills,
             'alumni'                 => $alumniRow,
             'alumni_options'         => $alumniOptions,
+            'mitra_alumni_options'   => $mitraAlumniOptions,
             'existing'               => $existing,
             'answers'                => $answers,
         ];
@@ -1604,6 +1608,25 @@ class TracerStudyService
         $submissionCode = 'MTR-' . date('Ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
         $now            = date('Y-m-d H:i:s');
 
+        $tahunLulusDinilai = (int) ($input['tahun_lulus_alumni_dinilai'] ?? 0);
+        if ($tahunLulusDinilai <= 0 && $namaAlumni !== '') {
+            $lookupTahun = $this->db->table('alumni_profil ap')
+                ->select('ap.tahun_lulus')
+                ->join('master_taruna m', 'm.nomor_taruna = ap.nomor_taruna', 'inner')
+                ->join('pendidikan_taruna pt', 'pt.nomor_taruna = ap.nomor_taruna', 'left')
+                ->where('ap.status_profil', 'aktif')
+                ->where('m.status_terkini', 'lulus')
+                ->where('LOWER(TRIM(m.nama_lengkap))', strtolower(trim($namaAlumni)));
+            if ($prodiId !== null) {
+                $lookupTahun->where('pt.program_studi_id', $prodiId);
+            }
+            $matchedRow = $lookupTahun->orderBy('ap.tahun_lulus', 'DESC')->get()->getRowArray();
+            if ($matchedRow) {
+                $tahunLulusDinilai = (int) ($matchedRow['tahun_lulus'] ?? 0);
+            }
+        }
+        $tahunLulusVal = ($tahunLulusDinilai >= 1970 && $tahunLulusDinilai <= ((int) date('Y') + 1)) ? $tahunLulusDinilai : null;
+
         $headerData = [
             'periode_id'              => $periodeId,
             'nomor_taruna'            => $submissionCode,
@@ -1611,7 +1634,7 @@ class TracerStudyService
             'nama_responden'          => $namaAtasan !== '' ? $namaAtasan : 'Pengguna Lulusan',
             'nama_alumni_dinilai'     => $namaAlumni !== '' ? $namaAlumni : null,
             'prodi_id_responden'      => $prodiId,
-            'tahun_lulus_responden'   => null,
+            'tahun_lulus_responden'   => $tahunLulusVal,
             'tanggal_lahir_responden' => null,
             'no_hp_responden'         => $hpAtasan !== '' ? $hpAtasan : null,
             'email_responden'         => $emailAtasan !== '' ? $emailAtasan : null,
@@ -2872,6 +2895,28 @@ class TracerStudyService
 
         return $builder->orderBy('ap.tahun_lulus', 'DESC')
             ->orderBy('mt.nama_lengkap', 'ASC')
+            ->get()
+            ->getResultArray();
+    }
+
+    /**
+     * Daftar alumni aman-privasi (hanya nama, kode prodi, tahun lulus) untuk pencarian pada formulir Pengguna Lulusan.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function getMitraAlumniOptions(): array
+    {
+        return $this->db->table('alumni_profil ap')
+            ->select('m.nama_lengkap, ps.kode_prodi, ap.tahun_lulus')
+            ->join('master_taruna m', 'm.nomor_taruna = ap.nomor_taruna', 'inner')
+            ->join('pendidikan_taruna pt', 'pt.nomor_taruna = ap.nomor_taruna', 'left')
+            ->join('ref_program_studi ps', 'ps.id = pt.program_studi_id', 'left')
+            ->where('ap.status_profil', 'aktif')
+            ->where('m.status_terkini', 'lulus')
+            ->where('m.nama_lengkap IS NOT NULL', null, false)
+            ->where('m.nama_lengkap !=', '')
+            ->orderBy('ap.tahun_lulus', 'DESC')
+            ->orderBy('m.nama_lengkap', 'ASC')
             ->get()
             ->getResultArray();
     }

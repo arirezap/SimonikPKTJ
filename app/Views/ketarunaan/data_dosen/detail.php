@@ -37,13 +37,24 @@ $fotoFile     = !empty($dosen['foto']) && file_exists(FCPATH . 'assets/uploads/p
 $initials     = strtoupper(substr(trim((string) ($dosen['nama_lengkap'] ?? 'D')), 0, 1));
 ?>
 <div class="container-fluid px-0">
-    <?php if ($canViewDir): ?>
-        <div class="mb-3">
-            <a href="<?= base_url('ketarunaan/data-dosen') ?>" class="btn btn-light border btn-sm rounded-pill px-3 dsn-touch-ctrl d-inline-flex align-items-center gap-2">
-                <i class="bi bi-arrow-left" aria-hidden="true"></i> Kembali ke Direktori Dosen
-            </a>
-        </div>
-    <?php endif; ?>
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-0" style="font-size: 0.75rem;">
+                <li class="breadcrumb-item"><a href="<?= esc(ketarunaan_home_url()) ?>" class="text-decoration-none fw-semibold text-primary">ECC 2.0 &bull; Ketarunaan</a></li>
+                <?php if ($canViewDir): ?>
+                    <li class="breadcrumb-item"><a href="<?= base_url('ketarunaan/data-dosen') ?>" class="text-decoration-none ecc-text-muted-aa">Data Dosen</a></li>
+                <?php endif; ?>
+                <li class="breadcrumb-item active text-dark fw-semibold" aria-current="page">Profil Dosen</li>
+            </ol>
+        </nav>
+        <?php if ($canViewDir): ?>
+            <div>
+                <a href="<?= base_url('ketarunaan/data-dosen') ?>" class="btn btn-light border btn-sm rounded-pill px-3 dsn-touch-ctrl d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i> Kembali ke Direktori Dosen
+                </a>
+            </div>
+        <?php endif; ?>
+    </div>
 
     <?php if (session()->getFlashdata('success')): ?>
         <div class="alert alert-success border-0 rounded-3 mb-3 py-2 px-3 d-flex align-items-center justify-content-between" role="alert">
@@ -70,7 +81,10 @@ $initials     = strtoupper(substr(trim((string) ($dosen['nama_lengkap'] ?? 'D'))
                     <?php endif; ?>
                 </div>
                 <div>
-                    <h1 class="h4 fw-bold text-dark mb-1"><?= esc((string) ($dosen['nama_lengkap'] ?? '')) ?></h1>
+                    <h1 class="h4 fw-bold text-dark mb-1 d-flex flex-wrap align-items-center gap-2">
+                        <span><?= esc((string) ($dosen['nama_lengkap'] ?? '')) ?></span>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 fw-semibold" style="font-size: 0.75rem;">ECC 2.0</span>
+                    </h1>
                     <div class="ecc-text-muted-aa small ecc-num mb-2">
                         NIP: <strong><?= esc((string) ($dosen['nip'] ?: '-')) ?></strong>
                         &bull; NIDN: <strong><?= esc((string) ($dosen['nidn'] ?: '-')) ?></strong>

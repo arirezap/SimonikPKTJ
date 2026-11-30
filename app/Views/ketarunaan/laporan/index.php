@@ -35,11 +35,14 @@ $exportUrl = site_url('ketarunaan/laporan/ekspor') . '?' . http_build_query([
         <div>
             <nav aria-label="breadcrumb" class="mb-1">
                 <ol class="breadcrumb mb-0" style="font-size: 0.75rem;">
-                    <li class="breadcrumb-item"><a href="<?= esc(ketarunaan_home_url()) ?>" class="text-decoration-none ecc-text-muted-aa">Ketarunaan</a></li>
+                    <li class="breadcrumb-item"><a href="<?= esc(ketarunaan_home_url()) ?>" class="text-decoration-none fw-semibold text-primary">ECC 2.0 &bull; Ketarunaan</a></li>
                     <li class="breadcrumb-item active text-dark fw-semibold" aria-current="page">Laporan</li>
                 </ol>
             </nav>
-            <h1 class="h3 fw-bold text-dark mb-1">Laporan Lintas Modul</h1>
+            <h1 class="h3 fw-bold text-dark mb-1 d-flex flex-wrap align-items-center gap-2">
+                <span>Laporan Lintas Modul</span>
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 fw-semibold" style="font-size: 0.75rem;">ECC 2.0</span>
+            </h1>
             <p class="ecc-text-muted-aa mb-0 small">Pratinjau dan unduh laporan resmi dengan angka serta satuan yang sama persis seperti Dashboard</p>
         </div>
         <div class="d-flex flex-wrap gap-2 flex-shrink-0">

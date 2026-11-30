@@ -1123,5 +1123,77 @@ class KetarunaanPolicy
             'ketarunaan_validator',
         ]);
     }
+
+    /**
+     * Akses Modul Magang Luar Negeri (ECC 2.0):
+     * Terbuka untuk Pimpinan, Pengelola Ketarunaan/Pusbangkar/Kerjasama/Karir Alumni, dan Taruna/i.
+     */
+    public static function canAccessMagangLuarNegeriModule(): bool
+    {
+        return function_exists('hasAnyRole') && hasAnyRole([
+            'admin',
+            'direktur',
+            'wadir',
+            'kabag',
+            'kabag_aak',
+            'kabag_kuk',
+            'manajemen',
+            'ketarunaan',
+            'ketarunaan_validator',
+            'pusbangkar',
+            'karir_alumni',
+            'kerjasama',
+            'taruna',
+        ]);
+    }
+
+    /**
+     * Hak mengelola Negara Tujuan, Program Magang (Buka/Tutup), dan status seleksi Peminat.
+     */
+    public static function canManageMagangLuarNegeri(): bool
+    {
+        return function_exists('hasAnyRole') && hasAnyRole([
+            'admin',
+            'ketarunaan',
+            'ketarunaan_validator',
+            'pusbangkar',
+            'kerjasama',
+            'karir_alumni',
+            'kabag_aak',
+            'manajemen',
+        ]);
+    }
+
+    /**
+     * Hak menginput catatan kehadiran & nilai tes pelatihan bahasa (Pengawas / Pusbangkar / Penyelenggara).
+     */
+    public static function canInputPelatihanMagang(): bool
+    {
+        return function_exists('hasAnyRole') && hasAnyRole([
+            'admin',
+            'pusbangkar',
+            'kerjasama',
+            'ketarunaan',
+            'ketarunaan_validator',
+            'karir_alumni',
+            'manajemen',
+        ]);
+    }
+
+    /**
+     * Hak mengajukan diri sebagai peminat magang luar negeri (Taruna/i atau pengelola atas nama taruna).
+     */
+    public static function canApplyMagangLuarNegeri(): bool
+    {
+        return self::canManageMagangLuarNegeri() || (function_exists('hasRole') && hasRole('taruna'));
+    }
+
+    /**
+     * Hak melihat dasbor & monitoring lintas taruna untuk Pimpinan & Pengelola.
+     */
+    public static function canViewExecutiveMagang(): bool
+    {
+        return self::canAccessMagangLuarNegeriModule() && !self::isSelfTarunaOnly();
+    }
 }
 

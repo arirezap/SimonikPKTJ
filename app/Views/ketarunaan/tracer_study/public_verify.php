@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= esc($title ?? 'Verifikasi Tracer Study - ECC') ?></title>
+    <title><?= esc($title ?? 'Verifikasi Tracer Study - ECC 2.0') ?></title>
     <link rel="shortcut icon" href="<?= base_url('favicon.ico') ?>">
     <link href="<?= base_url('assets/vendor/bootstrap/bootstrap.min.css') ?>" rel="stylesheet">
     <link rel="stylesheet" href="<?= base_url('assets/vendor/bootstrap-icons/bootstrap-icons.min.css') ?>">
@@ -65,7 +65,7 @@ $preTahun   = (string) old('tahun_lulus', (string) (session()->getFlashdata('pub
     <div class="pub-card">
         <div class="text-center mb-4">
             <img src="<?= base_url('assets/logo_pktj.png') ?>" alt="Logo PKTJ Tegal" width="52" height="52" style="width: 52px; height: 52px; object-fit: contain;" class="mb-2">
-            <div class="small fw-semibold text-primary mb-1">Tracer Study Alumni &bull; PKTJ Tegal</div>
+            <div class="small fw-semibold text-primary mb-1">ECC 2.0 &bull; Tracer Study Alumni &bull; PKTJ Tegal</div>
             <h1 class="h5 fw-bold text-dark mb-1"><?= esc((string) ($periode['nama_periode'] ?? 'Survei Tracer Study')) ?></h1>
             <p class="text-secondary small mb-0">
                 <?= $showDaftar
@@ -175,15 +175,15 @@ $preTahun   = (string) old('tahun_lulus', (string) (session()->getFlashdata('pub
         <?php endif; ?>
 
         <div class="text-center pt-3 border-top">
-            <div class="text-secondary small mb-2">Sudah memiliki akun login ECC Alumni?</div>
+            <div class="text-secondary small mb-2">Sudah memiliki akun login ECC 2.0 Alumni?</div>
             <a href="<?= base_url('ketarunaan/tracer-study/isi/' . $pid) ?>" class="btn btn-light border btn-sm rounded-pill px-3 fw-semibold">
-                Masuk dengan Akun ECC
+                Masuk dengan Akun ECC 2.0
             </a>
         </div>
     </div>
 
     <div class="text-center text-muted small mt-3">
-        &copy; <?= date('Y') ?> Evidence Command Center (ECC) - PKTJ Tegal
+        &copy; <?= date('Y') ?> Evidence Command Center (ECC 2.0) - PKTJ Tegal
     </div>
 </div>
 

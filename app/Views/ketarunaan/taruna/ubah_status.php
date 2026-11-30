@@ -78,7 +78,7 @@
     <!-- 1. BREADCRUMB & HEADER -->
     <div class="mb-3">
         <div class="text-muted small mb-2">
-            <a href="<?= site_url('ketarunaan/dashboard') ?>" class="text-decoration-none text-muted">Ketarunaan</a>
+            <a href="<?= site_url('ketarunaan/dashboard') ?>" class="text-decoration-none fw-semibold text-primary">ECC 2.0 &bull; Ketarunaan</a>
             <span class="mx-1">›</span>
             <a href="<?= site_url('ketarunaan/taruna') ?>" class="text-decoration-none text-muted">Database Taruna</a>
             <span class="mx-1">›</span>
@@ -86,7 +86,10 @@
             <span class="mx-1">›</span>
             <span class="text-dark fw-medium"><?= $isEditDraft ? 'Ubah Draf Status' : 'Ajukan Perubahan Status' ?></span>
         </div>
-        <h1 class="h3 fw-bold text-dark mb-1"><?= $isEditDraft ? 'Ubah Draf Perubahan Status' : 'Ajukan Perubahan Status' ?></h1>
+        <h1 class="h3 fw-bold text-dark mb-1 d-flex flex-wrap align-items-center gap-2">
+            <span><?= $isEditDraft ? 'Ubah Draf Perubahan Status' : 'Ajukan Perubahan Status' ?></span>
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 fw-semibold" style="font-size: 0.75rem;">ECC 2.0</span>
+        </h1>
         <a href="<?= site_url('ketarunaan/taruna/profil/' . urlencode($nomorTaruna) . '?tab=riwayat-status') ?>" class="text-decoration-none small fw-semibold d-inline-flex align-items-center gap-1" style="color: #1e40af;">
             <i class="bi bi-arrow-left"></i>
             <span>Kembali ke Riwayat Status</span>

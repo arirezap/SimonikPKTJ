@@ -5,7 +5,6 @@ namespace App\Controllers\Ketarunaan;
 use App\Controllers\BaseController;
 use App\Libraries\Ketarunaan\KetarunaanPolicy;
 use App\Libraries\Ketarunaan\LowonganService;
-use CodeIgniter\HTTP\Files\UploadedFile;
 
 /**
  * Controller Modul 6: Lowongan Pekerjaan (ECC 2.0).
@@ -288,32 +287,20 @@ class LowonganController extends BaseController
             return $this->response->setStatusCode(403, 'Akses ditolak.');
         }
 
-        $savedFileName = null;
-        $uploadedFile  = $this->request->getFile('berkas_dokumen');
-
-        try {
-            if ($uploadedFile instanceof UploadedFile && $uploadedFile->getError() !== UPLOAD_ERR_NO_FILE) {
-                $savedFileName = $this->storeProofFile($uploadedFile);
-            }
-        } catch (\RuntimeException $e) {
-            return redirect()->back()->withInput()->with('error', $e->getMessage());
+        helper('ketarunaan');
+        $urlSumber = trim((string) $this->request->getPost('url_sumber'));
+        if (!ketarunaan_is_http_url($urlSumber, 2000)) {
+            return redirect()->back()->withInput()->with('error', 'Masukkan tautan dokumen yang valid (http:// atau https://).');
         }
 
         $res = $this->lowonganService->saveDokumen(
             $lowonganId,
             (array) $this->request->getPost(),
-            $savedFileName,
+            null,
             $this->getActorName()
         );
 
         if (!$res['status']) {
-            if ($savedFileName !== null) {
-                $cleanup = FCPATH . 'assets/uploads/ketarunaan/lowongan/' . basename($savedFileName);
-                if (is_file($cleanup)) {
-                    @unlink($cleanup);
-                }
-            }
-
             return redirect()->back()->withInput()->with('error', $res['message']);
         }
 
@@ -540,42 +527,6 @@ class LowonganController extends BaseController
             ->setHeader('Content-Type', 'text/csv; charset=UTF-8')
             ->setHeader('Content-Disposition', 'attachment; filename="lowongan_kerja_ecc_' . date('Ymd') . '.csv"')
             ->setBody((string) $content);
-    }
-
-    /**
-     * Menyimpan berkas pendukung lowongan dengan penamaan acak dan validasi ketat (NFR-01).
-     *
-     * @throws \RuntimeException
-     */
-    private function storeProofFile(UploadedFile $file): string
-    {
-        if (!$file->isValid() || $file->hasMoved()) {
-            throw new \RuntimeException('Berkas unggahan tidak valid atau gagal diproses.');
-        }
-
-        $size = (int) $file->getSize();
-        $ext  = strtolower((string) $file->getClientExtension());
-        $mime = strtolower((string) $file->getMimeType());
-
-        if ($size > 2 * 1024 * 1024) {
-            throw new \RuntimeException('Ukuran berkas melebihi batas maksimal 2 MB.');
-        }
-        if (!in_array($ext, ['pdf', 'jpg', 'jpeg', 'png'], true)) {
-            throw new \RuntimeException('Format berkas harus PDF, JPG, atau PNG.');
-        }
-        if (!in_array($mime, ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'], true)) {
-            throw new \RuntimeException('Jenis konten berkas tidak diizinkan.');
-        }
-
-        $dir = FCPATH . 'assets/uploads/ketarunaan/lowongan';
-        if (!is_dir($dir)) {
-            mkdir($dir, 0755, true);
-        }
-
-        $newName = $file->getRandomName();
-        $file->move($dir, $newName);
-
-        return $newName;
     }
 
     private function canViewStaffBoard(): bool

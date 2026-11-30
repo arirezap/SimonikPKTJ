@@ -1163,7 +1163,43 @@ if (!function_exists('ketarunaan_sanitize_external_url')) {
             return null;
         }
 
-        return filter_var($clean, FILTER_VALIDATE_URL) ? $clean : null;
+        if (filter_var($clean, FILTER_VALIDATE_URL) === false) {
+            return null;
+        }
+
+        return ketarunaan_is_safe_public_host($clean) ? $clean : null;
+    }
+}
+
+if (!function_exists('ketarunaan_is_safe_public_host')) {
+    /**
+     * Memastikan host URL eksternal bukan alamat lokal atau jaringan internal.
+     */
+    function ketarunaan_is_safe_public_host(string $url): bool
+    {
+        $host = strtolower(trim((string) parse_url($url, PHP_URL_HOST)));
+        if ($host === '') {
+            return false;
+        }
+
+        $ipCandidate = trim($host, '[]');
+        if (
+            in_array($ipCandidate, ['localhost', '0.0.0.0', '::1'], true)
+            || str_ends_with($host, '.local')
+            || str_ends_with($host, '.internal')
+        ) {
+            return false;
+        }
+
+        if (filter_var($ipCandidate, FILTER_VALIDATE_IP) !== false) {
+            return filter_var(
+                $ipCandidate,
+                FILTER_VALIDATE_IP,
+                FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
+            ) !== false;
+        }
+
+        return true;
     }
 }
 
@@ -1759,29 +1795,47 @@ if (!function_exists('ketarunaan_ensure_upload_protection')) {
     /**
      * Memastikan direktori unggahan tersedia dengan berkas .htaccess anti-eksekusi skrip.
      */
-    function ketarunaan_ensure_upload_protection(string $uploadDir): void
+    function ketarunaan_ensure_upload_protection(string $uploadDir, bool $denyDirectHttp = false, bool $overwrite = false): void
     {
         if (!is_dir($uploadDir)) {
             mkdir($uploadDir, 0755, true);
         }
 
         $htaccessPath = rtrim($uploadDir, '/\\') . DIRECTORY_SEPARATOR . '.htaccess';
-        if (!is_file($htaccessPath)) {
-            $rules = implode("\n", [
+        if (!is_file($htaccessPath) || $overwrite) {
+            $lines = [
                 '# Evidence Command Center (ECC) - Upload Folder Security Hardening',
+                '<IfModule mod_php8.c>',
+                '    php_flag engine off',
+                '</IfModule>',
                 '<IfModule mod_php7.c>',
                 '    php_flag engine off',
                 '</IfModule>',
                 '<IfModule mod_php.c>',
                 '    php_flag engine off',
                 '</IfModule>',
+                '<IfModule mod_headers.c>',
+                '    Header set X-Content-Type-Options "nosniff"',
+                '</IfModule>',
                 '<FilesMatch "\.(php|phtml|php3|php4|php5|php7|php8|phar|inc|pl|py|cgi|sh|bash)$">',
                 '    Require all denied',
                 '</FilesMatch>',
-                'Options -Indexes -ExecCGI',
-                '',
-            ]);
-            @file_put_contents($htaccessPath, $rules);
+            ];
+
+            if ($denyDirectHttp) {
+                $lines[] = '<IfModule mod_authz_core.c>';
+                $lines[] = '    Require all denied';
+                $lines[] = '</IfModule>';
+                $lines[] = '<IfModule !mod_authz_core.c>';
+                $lines[] = '    Order allow,deny';
+                $lines[] = '    Deny from all';
+                $lines[] = '</IfModule>';
+            }
+
+            $lines[] = 'Options -Indexes -ExecCGI';
+            $lines[] = '';
+
+            @file_put_contents($htaccessPath, implode("\n", $lines));
         }
     }
 }
@@ -1799,8 +1853,11 @@ if (!function_exists('ketarunaan_is_http_url')) {
         if (preg_match('#^https?://#i', $clean) !== 1) {
             return false;
         }
+        if (filter_var($clean, FILTER_VALIDATE_URL) === false) {
+            return false;
+        }
 
-        return filter_var($clean, FILTER_VALIDATE_URL) !== false;
+        return ketarunaan_is_safe_public_host($clean);
     }
 }
 
@@ -2429,6 +2486,158 @@ if (!function_exists('ketarunaan_dosen_kualifikasi_catalog')) {
             'penugasan_khusus'       => 'Penugasan Strategis / Tim Kerja',
             'penghargaan'            => 'Penghargaan & Prestasi',
         ];
+    }
+}
+
+if (!function_exists('ketarunaan_magang_status_program_catalog')) {
+    /**
+     * Katalog status pendaftaran program Magang Luar Negeri.
+     *
+     * @return array<string, array<string, string>>
+     */
+    function ketarunaan_magang_status_program_catalog(): array
+    {
+        return [
+            'draf'    => ['label' => 'Draf',    'badge_class' => 'bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle'],
+            'dibuka'  => ['label' => 'Dibuka',  'badge_class' => 'bg-success-subtle text-success-emphasis border border-success-subtle'],
+            'ditutup' => ['label' => 'Ditutup', 'badge_class' => 'bg-danger-subtle text-danger-emphasis border border-danger-subtle'],
+        ];
+    }
+}
+
+if (!function_exists('ketarunaan_magang_status_program_badge')) {
+    function ketarunaan_magang_status_program_badge(string $status): string
+    {
+        $cat  = ketarunaan_magang_status_program_catalog();
+        $key  = strtolower(trim($status));
+        $meta = $cat[$key] ?? ['label' => ucfirst($key), 'badge_class' => 'bg-light text-dark border'];
+        return sprintf(
+            '<span class="badge rounded-pill px-3 py-1 fw-semibold %s" style="font-size:0.75rem;">%s</span>',
+            esc($meta['badge_class']),
+            esc($meta['label'])
+        );
+    }
+}
+
+if (!function_exists('ketarunaan_magang_tingkat_bahasa_catalog')) {
+    /**
+     * Katalog tingkat kemampuan bahasa awal taruna/i.
+     *
+     * @return array<string, array<string, string>>
+     */
+    function ketarunaan_magang_tingkat_bahasa_catalog(): array
+    {
+        return [
+            'belum_bisa' => ['label' => 'Belum Bisa / Pemula', 'badge_class' => 'bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle'],
+            'dasar'      => ['label' => 'Dasar',               'badge_class' => 'bg-info-subtle text-info-emphasis border border-info-subtle'],
+            'menengah'   => ['label' => 'Menengah',            'badge_class' => 'bg-primary-subtle text-primary-emphasis border border-primary-subtle'],
+            'mahir'      => ['label' => 'Mahir',               'badge_class' => 'bg-success-subtle text-success-emphasis border border-success-subtle'],
+        ];
+    }
+}
+
+if (!function_exists('ketarunaan_magang_tingkat_bahasa_badge')) {
+    function ketarunaan_magang_tingkat_bahasa_badge(string $tingkat): string
+    {
+        $cat  = ketarunaan_magang_tingkat_bahasa_catalog();
+        $key  = strtolower(trim($tingkat));
+        $meta = $cat[$key] ?? ['label' => ucfirst(str_replace('_', ' ', $key)), 'badge_class' => 'bg-light text-dark border'];
+        return sprintf(
+            '<span class="badge rounded-pill px-3 py-1 fw-semibold %s" style="font-size:0.75rem;">%s</span>',
+            esc($meta['badge_class']),
+            esc($meta['label'])
+        );
+    }
+}
+
+if (!function_exists('ketarunaan_magang_status_peminat_catalog')) {
+    /**
+     * Katalog status peminat & peserta pelatihan bahasa Magang Luar Negeri.
+     *
+     * @return array<string, array<string, string>>
+     */
+    function ketarunaan_magang_status_peminat_catalog(): array
+    {
+        return [
+            'diajukan'           => ['label' => 'Diajukan',           'badge_class' => 'bg-warning-subtle text-warning-emphasis border border-warning-subtle'],
+            'diterima_pelatihan' => ['label' => 'Pelatihan Bahasa',   'badge_class' => 'bg-primary-subtle text-primary-emphasis border border-primary-subtle'],
+            'lulus_seleksi'      => ['label' => 'Lulus Seleksi',      'badge_class' => 'bg-info-subtle text-info-emphasis border border-info-subtle'],
+            'berangkat'          => ['label' => 'Berangkat Magang',   'badge_class' => 'bg-success-subtle text-success-emphasis border border-success-subtle'],
+            'selesai'            => ['label' => 'Selesai',            'badge_class' => 'bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle'],
+            'ditolak'            => ['label' => 'Tidak Lolos',        'badge_class' => 'bg-danger-subtle text-danger-emphasis border border-danger-subtle'],
+        ];
+    }
+}
+
+if (!function_exists('ketarunaan_magang_status_peminat_badge')) {
+    function ketarunaan_magang_status_peminat_badge(string $status): string
+    {
+        $cat  = ketarunaan_magang_status_peminat_catalog();
+        $key  = strtolower(trim($status));
+        $meta = $cat[$key] ?? ['label' => ucfirst(str_replace('_', ' ', $key)), 'badge_class' => 'bg-light text-dark border'];
+        return sprintf(
+            '<span class="badge rounded-pill px-3 py-1 fw-semibold %s" style="font-size:0.75rem;">%s</span>',
+            esc($meta['badge_class']),
+            esc($meta['label'])
+        );
+    }
+}
+
+if (!function_exists('ketarunaan_magang_kehadiran_catalog')) {
+    /**
+     * Katalog status kehadiran sesi pelatihan bahasa.
+     *
+     * @return array<string, array<string, string>>
+     */
+    function ketarunaan_magang_kehadiran_catalog(): array
+    {
+        return [
+            'hadir' => ['label' => 'Hadir', 'badge_class' => 'bg-success-subtle text-success-emphasis border border-success-subtle'],
+            'izin'  => ['label' => 'Izin',  'badge_class' => 'bg-info-subtle text-info-emphasis border border-info-subtle'],
+            'sakit' => ['label' => 'Sakit', 'badge_class' => 'bg-warning-subtle text-warning-emphasis border border-warning-subtle'],
+            'alfa'  => ['label' => 'Alfa',  'badge_class' => 'bg-danger-subtle text-danger-emphasis border border-danger-subtle'],
+        ];
+    }
+}
+
+if (!function_exists('ketarunaan_magang_kehadiran_badge')) {
+    function ketarunaan_magang_kehadiran_badge(?string $status): string
+    {
+        $key  = strtolower(trim((string) $status));
+        if ($key === '') {
+            return '<span class="text-muted small">-</span>';
+        }
+        $cat  = ketarunaan_magang_kehadiran_catalog();
+        $meta = $cat[$key] ?? ['label' => ucfirst($key), 'badge_class' => 'bg-light text-dark border'];
+        return sprintf(
+            '<span class="badge rounded-pill px-3 py-1 fw-semibold %s" style="font-size:0.75rem;">%s</span>',
+            esc($meta['badge_class']),
+            esc($meta['label'])
+        );
+    }
+}
+
+if (!function_exists('ketarunaan_is_magang_program_open')) {
+    /**
+     * Memeriksa apakah program magang sedang dibuka untuk pendaftaran taruna/i.
+     *
+     * @param array<string, mixed> $program
+     */
+    function ketarunaan_is_magang_program_open(array $program): bool
+    {
+        if (strtolower(trim((string) ($program['status_pendaftaran'] ?? ''))) !== 'dibuka') {
+            return false;
+        }
+        $today = date('Y-m-d');
+        $buka  = trim((string) ($program['tanggal_buka'] ?? ''));
+        $tutup = trim((string) ($program['tanggal_tutup'] ?? ''));
+        if ($buka !== '' && $today < substr($buka, 0, 10)) {
+            return false;
+        }
+        if ($tutup !== '' && $today > substr($tutup, 0, 10)) {
+            return false;
+        }
+        return true;
     }
 }
 

@@ -41,12 +41,15 @@ $topSubmitJenis     = $isSelfTaruna ? ($firstOpenClaimType ?? 'prestasi') : 'pre
     <div>
         <nav aria-label="breadcrumb" class="mb-1">
             <ol class="breadcrumb mb-0" style="font-size: 0.75rem;">
-                <li class="breadcrumb-item"><a href="<?= esc(ketarunaan_home_url()) ?>" class="text-decoration-none ecc-text-muted-aa">Ketarunaan</a></li>
+                <li class="breadcrumb-item"><a href="<?= esc(ketarunaan_home_url()) ?>" class="text-decoration-none fw-semibold text-primary">ECC 2.0 &bull; Ketarunaan</a></li>
                 <li class="breadcrumb-item"><a href="<?= base_url('ketarunaan/beasiswa') ?>" class="text-decoration-none ecc-text-muted-aa">Beasiswa Taruna</a></li>
                 <li class="breadcrumb-item active text-dark fw-semibold" aria-current="page"><?= esc($activeLabel) ?></li>
             </ol>
         </nav>
-        <h1 class="h3 fw-bold text-dark mb-1">Beasiswa Taruna</h1>
+        <h1 class="h3 fw-bold text-dark mb-1 d-flex flex-wrap align-items-center gap-2">
+            <span>Beasiswa Taruna</span>
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 fw-semibold" style="font-size: 0.75rem;">ECC 2.0</span>
+        </h1>
         <p class="ecc-text-muted-aa mb-0 small">
             <?= $isSelfTaruna
                 ? 'Informasi program beasiswa, pengajuan klaim mandiri, pemantauan verifikasi, dan status penetapan SK.'

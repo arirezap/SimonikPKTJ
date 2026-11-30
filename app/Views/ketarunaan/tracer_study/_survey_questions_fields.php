@@ -15,13 +15,14 @@
  * - $secStartNo (int)        Nomor bagian awal (1 jika tanpa blok statis lama, 2 jika ada blok statis)
  * - $idPrefix (string)       Prefix ID input HTML ('pq_' atau 'q_')
  */
-$groupedQ      = $groupedQ ?? [];
-$sectionIntros = $sectionIntros ?? [];
-$answers       = $answers ?? [];
-$prefills      = $prefills ?? [];
-$codePrefills  = $codePrefills ?? [];
-$secStartNo    = (int) ($secStartNo ?? 1);
-$idPrefix      = (string) ($idPrefix ?? 'q_');
+$groupedQ           = $groupedQ ?? [];
+$sectionIntros      = $sectionIntros ?? [];
+$answers            = $answers ?? [];
+$prefills           = $prefills ?? [];
+$codePrefills       = $codePrefills ?? [];
+$mitraAlumniOptions = $mitraAlumniOptions ?? [];
+$secStartNo         = (int) ($secStartNo ?? 1);
+$idPrefix           = (string) ($idPrefix ?? 'q_');
 
 $secIdx = 0;
 foreach ($groupedQ as $secTitle => $qList):
@@ -312,6 +313,57 @@ foreach ($groupedQ as $secTitle => $qList):
                                data-orig-required="<?= $wajib ? '1' : '0' ?>"
                                <?= $wajib ? 'required' : '' ?>>
 
+                    <?php elseif ($kode === 'TSM25_NAMA_ALUMNI' && !empty($mitraAlumniOptions)): ?>
+                        <?php
+                        $prodiLabelMap = [
+                            'RSTJ' => 'Sarjana Terapan RSTJ',
+                            'TRO'  => 'Sarjana Terapan TRO',
+                            'TO'   => 'Diploma III TO',
+                        ];
+                        $matchedOption = false;
+                        $tahunTargetId = $fieldId . '_tahun';
+                        ?>
+                        <select name="jawaban[<?= $qid ?>]"
+                                id="<?= esc($fieldId) ?>"
+                                class="form-select ecc-control-sm mt-2 js-ts-input js-ts-mitra-alumni"
+                                data-q-kode="<?= esc($kode) ?>"
+                                data-orig-required="<?= $wajib ? '1' : '0' ?>"
+                                data-tahun-target="<?= esc($tahunTargetId) ?>"
+                                <?= $wajib ? 'required' : '' ?>>
+                            <option value="">-- Pilih atau ketik Nama Alumni PKTJ --</option>
+                            <?php foreach ($mitraAlumniOptions as $mao): ?>
+                                <?php
+                                $mNama  = trim((string) ($mao['nama_lengkap'] ?? ''));
+                                $mKode  = strtoupper(trim((string) ($mao['kode_prodi'] ?? '')));
+                                $mTahun = (int) ($mao['tahun_lulus'] ?? 0);
+                                $mLabel = $prodiLabelMap[$mKode] ?? '';
+                                $isSel  = ($curText !== '' && strcasecmp($curText, $mNama) === 0);
+                                if ($isSel) {
+                                    $matchedOption = true;
+                                }
+                                $disp = $mNama;
+                                $metaParts = array_filter([
+                                    $mKode !== '' ? $mKode : null,
+                                    $mTahun > 0 ? ('Lulus ' . $mTahun) : null,
+                                ]);
+                                if (!empty($metaParts)) {
+                                    $disp .= ' (' . implode(' • ', $metaParts) . ')';
+                                }
+                                ?>
+                                <option value="<?= esc($mNama) ?>"
+                                        data-prodi-label="<?= esc($mLabel) ?>"
+                                        data-tahun-lulus="<?= $mTahun > 0 ? $mTahun : '' ?>"
+                                        <?= $isSel ? 'selected' : '' ?>>
+                                    <?= esc($disp) ?>
+                                </option>
+                            <?php endforeach; ?>
+                            <?php if ($curText !== '' && !$matchedOption): ?>
+                                <option value="<?= esc($curText) ?>" selected><?= esc($curText) ?></option>
+                            <?php endif; ?>
+                        </select>
+                        <input type="hidden" name="tahun_lulus_alumni_dinilai" id="<?= esc($tahunTargetId) ?>" value="<?= esc((string) old('tahun_lulus_alumni_dinilai', '')) ?>">
+                        <div class="ecc-text-muted-aa mt-1" style="font-size: 0.75rem;">Ketik nama untuk mencari dari daftar alumni PKTJ, atau ketik langsung jika alumni angkatan sebelumnya.</div>
+
                     <?php else: ?>
                         <input type="<?= esc($inputType) ?>"
                                name="jawaban[<?= $qid ?>]"
@@ -457,6 +509,39 @@ foreach ($groupedQ as $secTitle => $qList):
 
         document.querySelectorAll('form.js-ts-dynamic-form').forEach(function (form) {
             updateDynamicFormState(form);
+
+            if (window.jQuery && jQuery.fn.select2) {
+                jQuery(form).find('.js-ts-mitra-alumni').each(function () {
+                    var $sel = jQuery(this);
+                    if ($sel.hasClass('select2-hidden-accessible')) return;
+                    $sel.select2({
+                        theme: 'bootstrap-5',
+                        width: '100%',
+                        tags: true,
+                        allowClear: true,
+                        placeholder: '-- Pilih atau ketik Nama Alumni PKTJ --'
+                    });
+                    $sel.on('change select2:select select2:clear', function () {
+                        var el = this;
+                        var opt = el.options && el.selectedIndex >= 0 ? el.options[el.selectedIndex] : null;
+                        var prodiLbl = opt ? (opt.getAttribute('data-prodi-label') || '') : '';
+                        var tahunLulus = opt ? (opt.getAttribute('data-tahun-lulus') || '') : '';
+                        var tahunTargetId = el.getAttribute('data-tahun-target');
+                        if (tahunTargetId) {
+                            var tahunInp = document.getElementById(tahunTargetId);
+                            if (tahunInp) tahunInp.value = tahunLulus;
+                        }
+                        if (prodiLbl) {
+                            form.querySelectorAll('.js-ts-input[data-q-kode="TSM25_PRODI_ALUMNI"]').forEach(function (r) {
+                                if (r.value === prodiLbl) {
+                                    r.checked = true;
+                                }
+                            });
+                        }
+                        updateDynamicFormState(form);
+                    });
+                });
+            }
 
             form.addEventListener('change', function (ev) {
                 updateDynamicFormState(form);

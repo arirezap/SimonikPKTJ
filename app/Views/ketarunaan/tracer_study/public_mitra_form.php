@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
     <meta name="referrer" content="strict-origin-when-cross-origin">
-    <title><?= esc($title ?? 'Tracer Study Pengguna Lulusan - ECC') ?></title>
+    <title><?= esc($title ?? 'Tracer Study Pengguna Lulusan - ECC 2.0') ?></title>
     <link rel="shortcut icon" href="<?= base_url('favicon.ico') ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,6 +13,7 @@
     <link href="<?= base_url('assets/vendor/bootstrap/bootstrap.min.css') ?>" rel="stylesheet">
     <link rel="stylesheet" href="<?= base_url('assets/vendor/bootstrap-icons/bootstrap-icons.min.css') ?>">
     <link rel="stylesheet" href="<?= base_url('assets/vendor/flatpickr/flatpickr.min.css') ?>">
+    <?= view('partials/_wilayah_styles') ?>
     <?= $this->include('ketarunaan/tracer_study/_styles') ?>
     <style>
         body {
@@ -68,7 +69,7 @@ $codePrefills  = [
             <div class="d-flex align-items-center gap-3">
                 <img src="<?= base_url('assets/logo_pktj.png') ?>" alt="Logo PKTJ Tegal" width="48" height="48" style="width: 48px; height: 48px; object-fit: contain;">
                 <div>
-                    <div class="small fw-semibold text-primary">Tracer Study Pengguna Lulusan &bull; PKTJ Tegal</div>
+                    <div class="small fw-semibold text-primary">ECC 2.0 &bull; Tracer Study Pengguna Lulusan &bull; PKTJ Tegal</div>
                     <h1 class="h5 fw-bold text-dark mb-0"><?= esc((string) ($periode['nama_periode'] ?? 'Tracer Study Pengguna Lulusan PKTJ')) ?></h1>
                 </div>
             </div>
@@ -105,13 +106,14 @@ $codePrefills  = [
             <input type="text" name="website_url" class="hp-field" tabindex="-1" autocomplete="off">
 
             <?= view('ketarunaan/tracer_study/_survey_questions_fields', [
-                'groupedQ'      => $groupedQ,
-                'sectionIntros' => $sectionIntros,
-                'answers'       => $answers,
-                'prefills'      => [],
-                'codePrefills'  => $codePrefills,
-                'secStartNo'    => 1,
-                'idPrefix'      => 'pm_',
+                'groupedQ'           => $groupedQ,
+                'sectionIntros'      => $sectionIntros,
+                'answers'            => $answers,
+                'prefills'           => [],
+                'codePrefills'       => $codePrefills,
+                'mitraAlumniOptions' => $ctx['mitra_alumni_options'] ?? [],
+                'secStartNo'         => 1,
+                'idPrefix'           => 'pm_',
             ]) ?>
 
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 border-top">
@@ -124,10 +126,12 @@ $codePrefills  = [
     </div>
 
     <div class="text-center text-muted small mt-3">
-        &copy; <?= date('Y') ?> Evidence Command Center (ECC) - PKTJ Tegal
+        &copy; <?= date('Y') ?> Evidence Command Center (ECC 2.0) - PKTJ Tegal
     </div>
 </main>
 
+<script src="<?= base_url('assets/vendor/jquery/jquery.min.js') ?>"></script>
+<script src="<?= base_url('assets/vendor/select2/select2.min.js') ?>"></script>
 <script src="<?= base_url('assets/vendor/flatpickr/flatpickr.min.js') ?>"></script>
 <script src="<?= base_url('assets/vendor/flatpickr/l10n/id.js') ?>"></script>
 </body>
