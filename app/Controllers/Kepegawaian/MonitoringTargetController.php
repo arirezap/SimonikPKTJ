@@ -25,8 +25,43 @@ use Dompdf\Options;
 class MonitoringTargetController extends BaseController
 {
     /**
-     * Halaman Utama Monitoring Target Kinerja Bulanan
+     * Sanitasi parameter periode bulan ('all' atau '1'..'12') dan tahun ('2020'..'2099').
      */
+    private function sanitizePeriodeParams($rawBulan, $rawTahun): array
+    {
+        $bulanStr = strtolower(trim((string)($rawBulan ?? '')));
+        if ($bulanStr === 'all') {
+            $bulan = 'all';
+        } elseif ($bulanStr !== '' && is_numeric($bulanStr) && (int)$bulanStr >= 1 && (int)$bulanStr <= 12) {
+            $bulan = (string)((int)$bulanStr);
+        } else {
+            $bulan = (string)date('n');
+        }
+
+        $tahunStr = trim((string)($rawTahun ?? ''));
+        if ($tahunStr !== '' && is_numeric($tahunStr) && (int)$tahunStr >= 2020 && (int)$tahunStr <= 2099) {
+            $tahun = (string)((int)$tahunStr);
+        } else {
+            $tahun = (string)date('Y');
+        }
+
+        return [$bulan, $tahun];
+    }
+
+    /**
+     * Sanitasi teks filter pencarian dari spasi semu dan karakter kontrol.
+     */
+    private function sanitizeFilterParam($rawVal): string
+    {
+        $clean = (string)($rawVal ?? '');
+        if ($clean === '') {
+            return '';
+        }
+        $clean = preg_replace('/[\x00-\x1F\x7F\x{200B}-\x{200D}\x{FEFF}]/u', '', $clean) ?? $clean;
+        $clean = preg_replace('/[\s\x{00A0}\x{202F}\x{3000}]+/u', ' ', $clean) ?? $clean;
+        return trim($clean);
+    }
+
     /**
      * Halaman Utama Monitoring Target Kinerja Bulanan
      */
@@ -39,11 +74,13 @@ class MonitoringTargetController extends BaseController
 
         helper(['avatar']);
 
-        $bulanTerpilih = $this->request->getGet('bulan') ?? (string)date('n');
-        $tahunTerpilih = $this->request->getGet('tahun') ?? (string)date('Y');
-        $unitFilter    = $this->request->getGet('unit') ?? '';
-        $roleFilter    = $this->request->getGet('role') ?? '';
-        $statusFilter  = $this->request->getGet('status') ?? '';
+        [$bulanTerpilih, $tahunTerpilih] = $this->sanitizePeriodeParams(
+            $this->request->getGet('bulan'),
+            $this->request->getGet('tahun')
+        );
+        $unitFilter   = $this->sanitizeFilterParam($this->request->getGet('unit'));
+        $roleFilter   = $this->sanitizeFilterParam($this->request->getGet('role'));
+        $statusFilter = $this->sanitizeFilterParam($this->request->getGet('status'));
 
         $dataset = $this->prepareMonitoringDataset($bulanTerpilih, $tahunTerpilih, $unitFilter, $roleFilter, $statusFilter);
 
@@ -76,8 +113,10 @@ class MonitoringTargetController extends BaseController
         }
 
         $userId = (int)$this->request->getGet('user_id');
-        $bulan  = $this->request->getGet('bulan') ?? (string)date('n');
-        $tahun  = $this->request->getGet('tahun') ?? (string)date('Y');
+        [$bulan, $tahun] = $this->sanitizePeriodeParams(
+            $this->request->getGet('bulan'),
+            $this->request->getGet('tahun')
+        );
 
         if (!$userId) {
             return $this->response->setStatusCode(400)->setJSON(['success' => false, 'message' => 'Parameter user_id diperlukan']);
@@ -162,11 +201,13 @@ class MonitoringTargetController extends BaseController
             return !empty($referer) ? redirect()->back() : redirect()->to(site_url('kepegawaian/target-kinerja'));
         }
 
-        $bulanTerpilih = $this->request->getGet('bulan') ?? (string)date('n');
-        $tahunTerpilih = $this->request->getGet('tahun') ?? (string)date('Y');
-        $unitFilter    = $this->request->getGet('unit') ?? '';
-        $roleFilter    = $this->request->getGet('role') ?? '';
-        $statusFilter  = $this->request->getGet('status') ?? '';
+        [$bulanTerpilih, $tahunTerpilih] = $this->sanitizePeriodeParams(
+            $this->request->getGet('bulan'),
+            $this->request->getGet('tahun')
+        );
+        $unitFilter   = $this->sanitizeFilterParam($this->request->getGet('unit'));
+        $roleFilter   = $this->sanitizeFilterParam($this->request->getGet('role'));
+        $statusFilter = $this->sanitizeFilterParam($this->request->getGet('status'));
 
         $dataset = $this->prepareMonitoringDataset($bulanTerpilih, $tahunTerpilih, $unitFilter, $roleFilter, $statusFilter);
 
@@ -404,11 +445,13 @@ class MonitoringTargetController extends BaseController
             return !empty($referer) ? redirect()->back() : redirect()->to(site_url('kepegawaian/target-kinerja'));
         }
 
-        $bulanTerpilih = $this->request->getGet('bulan') ?? (string)date('n');
-        $tahunTerpilih = $this->request->getGet('tahun') ?? (string)date('Y');
-        $unitFilter    = $this->request->getGet('unit') ?? '';
-        $roleFilter    = $this->request->getGet('role') ?? '';
-        $statusFilter  = $this->request->getGet('status') ?? '';
+        [$bulanTerpilih, $tahunTerpilih] = $this->sanitizePeriodeParams(
+            $this->request->getGet('bulan'),
+            $this->request->getGet('tahun')
+        );
+        $unitFilter   = $this->sanitizeFilterParam($this->request->getGet('unit'));
+        $roleFilter   = $this->sanitizeFilterParam($this->request->getGet('role'));
+        $statusFilter = $this->sanitizeFilterParam($this->request->getGet('status'));
 
         $dataset = $this->prepareMonitoringDataset($bulanTerpilih, $tahunTerpilih, $unitFilter, $roleFilter, $statusFilter);
 
@@ -692,18 +735,20 @@ class MonitoringTargetController extends BaseController
             foreach ($pTargets as $item) {
                 $bNum = (int)($item['bulan'] ?? 1);
                 $bName = $bulanIndo[$bNum - 1] ?? "Bulan {$bNum}";
+                $isItemKirim = (($item['status'] ?? 'draft') === 'terkirim');
+                $isItemAppr  = (($item['status_approval'] ?? '') === 'disetujui') || ($isDirektur && $isItemKirim);
 
                 $rincianRows[] = [
-                    'nama'        => $p['nama_lengkap'],
-                    'nip'         => $p['nip'] ?? '-',
-                    'unit'        => $p['unit'] ?? '-',
-                    'bulan'       => $bName,
-                    'sasaran'     => $item['sasaran_program'] ?? '',
-                    'indikator'   => $item['indikator_kinerja'] ?? '',
-                    'target'      => (float)($item['target_bulanan'] ?? 0),
-                    'satuan'      => $item['satuan'] ?? '',
-                    'status_kirim'=> ($item['status'] ?? 'draft') === 'terkirim' ? 'Terkirim' : 'Draf',
-                    'status_appr' => ($item['status_approval'] ?? '') === 'disetujui' ? 'Disetujui' : 'Menunggu Persetujuan'
+                    'nama'         => $p['nama_lengkap'],
+                    'nip'          => $p['nip'] ?? '-',
+                    'unit'         => $p['unit'] ?? '-',
+                    'bulan'        => $bName,
+                    'sasaran'      => $item['sasaran_program'] ?? '',
+                    'indikator'    => $item['indikator_kinerja'] ?? '',
+                    'target'       => (float)($item['target_bulanan'] ?? 0),
+                    'satuan'       => $item['satuan'] ?? '',
+                    'status_kirim' => $isItemKirim ? 'Terkirim' : 'Draf',
+                    'status_appr'  => $isItemAppr ? 'Disetujui' : ($isItemKirim ? 'Menunggu Persetujuan' : 'Draf')
                 ];
             }
         }

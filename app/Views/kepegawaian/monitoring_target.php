@@ -1335,8 +1335,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (data.targets && data.targets.length > 0) {
                     let rowsHtml = '';
                     data.targets.forEach((t, idx) => {
-                        const isAppr = (t.status_approval === 'disetujui');
                         const isKirim = (t.status === 'terkirim');
+                        const isAppr = (t.status_approval === 'disetujui') || (data.user.role === 'direktur' && isKirim);
 
                         const badgeKirim = isKirim
                             ? '<span class="badge-status-pill bg-primary-subtle text-primary-emphasis border border-primary-subtle">Terkirim</span>'
@@ -1344,7 +1344,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
                         const badgeAppr = isAppr
                             ? '<span class="badge-status-pill bg-success-subtle text-success-emphasis border border-success-subtle">Disetujui</span>'
-                            : '<span class="badge-status-pill bg-light ecc-text-muted-aa border">Menunggu</span>';
+                            : (isKirim
+                                ? '<span class="badge-status-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle">Menunggu</span>'
+                                : '<span class="badge-status-pill bg-light ecc-text-muted-aa border">Draf</span>');
 
                         const targetValStr = formatTargetDecimal(t.target_bulanan || 0);
                         const monthBadge = isAllYear ? `<td class="text-center"><span class="badge bg-light ecc-text-muted-aa border rounded-pill px-2 py-1 fw-bold">${escapeHtml(t.nama_bulan || ('Bulan ' + t.bulan))}</span></td>` : '';

@@ -3,6 +3,8 @@
 <?= $this->section('title') ?>Target Kinerja Bulanan<?= $this->endSection() ?>
 
 <?= $this->section('styles') ?>
+<link href="<?= base_url('assets/vendor/select2/select2.min.css') ?>" rel="stylesheet">
+<link href="<?= base_url('assets/vendor/select2/select2-bootstrap-5-theme.min.css') ?>" rel="stylesheet">
 <style>
     .ecc-text-muted-aa {
         color: #475569 !important;
@@ -208,6 +210,34 @@
         border-color: #0d6efd !important;
         background-color: #eff6ff !important;
         box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.15) !important;
+    }
+
+    /* Select2 Bootstrap 5 (8-Point Grid Alignment) */
+    .select2-container--bootstrap-5 .select2-selection--single {
+        min-height: 36px !important;
+        padding: 4px 32px 4px 12px !important;
+        border-radius: 8px !important;
+        border-color: #dee2e6 !important;
+        display: flex !important;
+        align-items: center !important;
+        background-color: #ffffff !important;
+        box-shadow: 0 .125rem .25rem rgba(15, 23, 42, .075) !important;
+    }
+    .select2-container--bootstrap-5 .select2-selection--single .select2-selection__rendered {
+        line-height: 1.4 !important;
+        font-size: 0.875rem !important;
+        color: #0f172a !important;
+        padding: 0 !important;
+    }
+    .select2-container--bootstrap-5.select2-container--focus .select2-selection,
+    .select2-container--bootstrap-5.select2-container--open .select2-selection {
+        border-color: #0d6efd !important;
+        box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.15) !important;
+    }
+    .select2-dropdown {
+        border-radius: 8px !important;
+        border-color: #e2e8f0 !important;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08) !important;
     }
 
     /* Kartu Responsif Mobile (< 768px) Tanpa Duplikasi Input */
@@ -421,7 +451,15 @@
                     <input type="hidden" name="tahun" value="<?= esc($tahun_terpilih) ?>">
                     <input type="hidden" name="is_editing_staf" value="0">
                     <input type="hidden" name="action" value="submit">
-                    <div id="containerDeletedTargetIdsSendiri"></div>
+                    <div id="containerDeletedTargetIdsSendiri">
+                        <?php if (old('is_editing_staf') != '1' && is_array(old('deleted_ids'))): ?>
+                            <?php foreach (old('deleted_ids') as $oldDelId): ?>
+                                <?php if (is_numeric($oldDelId) && (int)$oldDelId > 0): ?>
+                                    <input type="hidden" name="deleted_ids[]" value="<?= (int)$oldDelId ?>">
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </div>
 
                     <?php
                         $formatInputDecimal = static function ($val): string {
@@ -597,7 +635,7 @@
                                                 <textarea name="indikator_kinerja[]" maxlength="255" class="form-control form-control-sm auto-grow-textarea" rows="2" placeholder="Tulis indikator kinerja individu..." aria-label="Indikator Kinerja Individu baris <?= $index + 1 ?>" <?= $isRowLocked ? 'readonly' : '' ?>><?= esc($row['indikator_kinerja']) ?></textarea>
                                             </td>
                                             <td data-label="Target <?= esc($nama_bulan) ?>">
-                                                <input type="number" step="any" min="0.0001" max="999999999999999" name="target_bulanan[]" class="form-control form-control-sm text-center num-tabular fw-bold text-primary input-target-val" placeholder="Target" aria-label="Target Kuantitatif baris <?= $index + 1 ?>" value="<?= esc($formatInputDecimal($row['target_bulanan'] ?? null)) ?>" <?= $isRowLocked ? 'readonly' : '' ?>>
+                                                <input type="text" inputmode="decimal" maxlength="20" autocomplete="off" name="target_bulanan[]" class="form-control form-control-sm text-center num-tabular fw-bold text-primary input-target-val" placeholder="Target" aria-label="Target Kuantitatif baris <?= $index + 1 ?>" value="<?= esc($formatInputDecimal($row['target_bulanan'] ?? null)) ?>" <?= $isRowLocked ? 'readonly' : '' ?>>
                                             </td>
                                             <td data-label="Satuan">
                                                 <input type="text" name="satuan[]" maxlength="255" class="form-control form-control-sm text-center input-satuan-val" placeholder="Satuan" list="daftarSatuanStandar" aria-label="Satuan Target baris <?= $index + 1 ?>" value="<?= esc($row['satuan']) ?>" title="<?= esc($row['satuan']) ?>" <?= $isRowLocked ? 'readonly' : '' ?>>
@@ -646,7 +684,7 @@
                                             <textarea name="indikator_kinerja[]" maxlength="255" class="form-control form-control-sm auto-grow-textarea" rows="2" placeholder="Tulis indikator kinerja individu..." aria-label="Indikator Kinerja Individu baris 1"></textarea>
                                         </td>
                                         <td data-label="Target <?= esc($nama_bulan) ?>">
-                                            <input type="number" step="any" min="0.0001" max="999999999999999" name="target_bulanan[]" class="form-control form-control-sm text-center num-tabular fw-bold text-primary input-target-val" placeholder="Target" aria-label="Target Kuantitatif baris 1">
+                                            <input type="text" inputmode="decimal" maxlength="20" autocomplete="off" name="target_bulanan[]" class="form-control form-control-sm text-center num-tabular fw-bold text-primary input-target-val" placeholder="Target" aria-label="Target Kuantitatif baris 1">
                                         </td>
                                         <td data-label="Satuan">
                                             <input type="text" name="satuan[]" maxlength="255" class="form-control form-control-sm text-center input-satuan-val" placeholder="Satuan" list="daftarSatuanStandar" aria-label="Satuan Target baris 1">
@@ -679,10 +717,10 @@
                             <button type="submit" id="btnSubmitTargetSendiri" class="btn btn-primary btn-tactile rounded-pill shadow-sm px-4 py-2 fw-semibold gov-touch-ctrl">
                                 <?php if ($isDirektur): ?>
                                     Simpan Target
-                                <?php elseif ($hasTerkirim && !$hasDraft): ?>
-                                    Perbarui &amp; Ajukan Ulang
+                                <?php elseif ($hasTerkirim): ?>
+                                    <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> Perbarui &amp; Ajukan Ulang
                                 <?php else: ?>
-                                    Ajukan Target
+                                    <i class="bi bi-send me-1" aria-hidden="true"></i> Ajukan Target
                                 <?php endif; ?>
                             </button>
                         </div>
@@ -734,7 +772,7 @@
                         <?php endif; ?>
                         <div class="col-12 <?= (!empty($is_super) && !empty($daftar_unit_grouped)) ? 'col-md-4' : 'col-md-5' ?>">
                             <label for="filterStafId" class="form-label fw-semibold text-dark mb-1" style="font-size: 0.75rem;">Pilih Staf</label>
-                            <select id="filterStafId" name="staf_id" class="form-select ecc-control-sm shadow-sm filter-select" onchange="this.form.submit()">
+                            <select id="filterStafId" name="staf_id" class="form-select ecc-control-sm shadow-sm filter-select-staf">
                                 <option value="">Pilih Staf</option>
                                 <?php if (!empty($daftar_staf_grouped) && count($daftar_staf_grouped) > 1): ?>
                                     <?php foreach ($daftar_staf_grouped as $stafGroup): ?>
@@ -771,6 +809,11 @@
                 </form>
 
                 <?php if (!empty($staf_id_terpilih) && $is_penyetuju): ?>
+                    <?php if (!empty($is_post_tmt_staf) && !empty($post_tmt_reason_staf)): ?>
+                        <div class="alert alert-warning mb-3 py-2 px-3 small rounded-4" role="alert">
+                            <?= esc($post_tmt_reason_staf) ?>
+                        </div>
+                    <?php endif; ?>
                     <?php if (empty($rekap_data_staf)): ?>
                         <div class="card bg-light border-0 rounded-4 p-4 text-center my-3">
                             <h2 class="h6 fw-bold text-dark mb-1">Target Belum Dibuat</h2>
@@ -885,7 +928,15 @@
                             <input type="hidden" name="is_editing_staf" value="1">
                             <input type="hidden" name="staf_id" value="<?= esc($staf_id_terpilih) ?>">
                             <input type="hidden" name="action" value="submit">
-                            <div id="containerDeletedTargetIdsStaf"></div>
+                            <div id="containerDeletedTargetIdsStaf">
+                                <?php if (old('is_editing_staf') == '1' && is_array(old('deleted_ids'))): ?>
+                                    <?php foreach (old('deleted_ids') as $oldDelIdStaf): ?>
+                                        <?php if (is_numeric($oldDelIdStaf) && (int)$oldDelIdStaf > 0): ?>
+                                            <input type="hidden" name="deleted_ids[]" value="<?= (int)$oldDelIdStaf ?>">
+                                        <?php endif; ?>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </div>
 
                             <div class="table-bento-wrap mb-3 border rounded-4 shadow-sm bg-white overflow-hidden">
                                 <table class="table table-bordered align-top table-hover mb-0 table-bento tabel-target">
@@ -916,7 +967,7 @@
                                                     <textarea name="indikator_kinerja[]" maxlength="255" class="form-control form-control-sm auto-grow-textarea staf-input <?= $isStafApproved ? 'locked-approved' : '' ?>" rows="2" placeholder="Tulis indikator kinerja individu..." aria-label="Indikator Kinerja Individu Staf baris <?= $index + 1 ?>" required readonly><?= esc($row['indikator_kinerja']) ?></textarea>
                                                 </td>
                                                 <td data-label="Target">
-                                                    <input type="number" step="any" min="0.0001" max="999999999999999" name="target_bulanan[]" class="form-control form-control-sm text-center num-tabular fw-bold text-primary staf-input input-target-val <?= $isStafApproved ? 'locked-approved' : '' ?>" aria-label="Target Kuantitatif Staf baris <?= $index + 1 ?>" value="<?= esc($formatInputDecimal($row['target_bulanan'] ?? null)) ?>" required readonly>
+                                                    <input type="text" inputmode="decimal" maxlength="20" autocomplete="off" name="target_bulanan[]" class="form-control form-control-sm text-center num-tabular fw-bold text-primary staf-input input-target-val <?= $isStafApproved ? 'locked-approved' : '' ?>" aria-label="Target Kuantitatif Staf baris <?= $index + 1 ?>" value="<?= esc($formatInputDecimal($row['target_bulanan'] ?? null)) ?>" required readonly>
                                                 </td>
                                                 <td data-label="Satuan">
                                                     <input type="text" name="satuan[]" maxlength="255" class="form-control form-control-sm text-center staf-input input-satuan-val <?= $isStafApproved ? 'locked-approved' : '' ?>" list="daftarSatuanStandar" aria-label="Satuan Target Staf baris <?= $index + 1 ?>" value="<?= esc($row['satuan']) ?>" title="<?= esc($row['satuan']) ?>" required readonly>
@@ -956,9 +1007,11 @@
                                     </button>
                                 </div>
                                 <div class="d-flex gap-2 btn-group-mobile">
+                                    <?php if (empty($is_post_tmt_staf)): ?>
                                     <button type="button" id="btnEditStaf" class="btn btn-outline-primary btn-tactile rounded-pill px-4 py-2 fw-semibold gov-touch-ctrl">
                                         Edit Target
                                     </button>
+                                    <?php endif; ?>
                                     <button type="submit" id="btnApproveAll" formaction="<?= site_url('laporan-harian/approve-all') ?>" class="btn btn-primary btn-tactile rounded-pill shadow-sm px-4 py-2 fw-semibold gov-touch-ctrl">
                                         Setujui Semua
                                     </button>
@@ -1065,6 +1118,7 @@
 
 <?= $this->section('scripts') ?>
 <script src="<?= base_url('assets/vendor/jquery/jquery.min.js') ?>"></script>
+<script src="<?= base_url('assets/vendor/select2/select2.min.js') ?>"></script>
 <script>
     $(document).ready(function() {
 
@@ -1195,7 +1249,7 @@
                         <textarea name="indikator_kinerja[]" maxlength="255" class="form-control form-control-sm auto-grow-textarea ${stafInputClass}" rows="2" placeholder="Tulis indikator kinerja individu..."></textarea>
                     </td>
                     <td data-label="${targetLabel}">
-                        <input type="number" step="any" min="0.0001" max="999999999999999" name="target_bulanan[]" class="form-control form-control-sm text-center num-tabular fw-bold text-primary input-target-val ${stafInputClass}" placeholder="Target">
+                        <input type="text" inputmode="decimal" maxlength="20" autocomplete="off" name="target_bulanan[]" class="form-control form-control-sm text-center num-tabular fw-bold text-primary input-target-val ${stafInputClass}" placeholder="Target">
                     </td>
                     <td data-label="Satuan">
                         <input type="text" name="satuan[]" maxlength="255" class="form-control form-control-sm text-center input-satuan-val ${stafInputClass}" placeholder="Satuan" list="daftarSatuanStandar">
@@ -1274,6 +1328,20 @@
             }, 80);
         });
 
+        function cleanInvisibleAndSpaces(str, singleLine) {
+            let val = String(str || '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200D\uFEFF]/g, '')
+                                       .replace(/[\u00A0\u202F\u3000]/g, ' ');
+            if (singleLine) {
+                return val.replace(/\s+/g, ' ').trim();
+            }
+            return val.replace(/\r\n|\r/g, '\n')
+                      .split('\n')
+                      .map(function(l) { return l.replace(/[ \t]+/g, ' ').trim(); })
+                      .join('\n')
+                      .replace(/\n{2,}/g, '\n')
+                      .trim();
+        }
+
         function formatTargetTooltip(el) {
             if (!el) return;
             const raw = String(el.value || '').trim().replace(',', '.');
@@ -1285,20 +1353,48 @@
             el.setAttribute('title', new Intl.NumberFormat('id-ID', { maximumFractionDigits: 4 }).format(num));
         }
 
-        $(document).on('input change', '.input-target-val', function() {
+        $(document).on('input', '.input-target-val', function() {
+            const cleaned = String(this.value || '').replace(/[^0-9.,]/g, '');
+            if (this.value !== cleaned) {
+                this.value = cleaned;
+            }
+            formatTargetTooltip(this);
+        });
+        $(document).on('change blur', '.input-target-val', function() {
+            const cleaned = String(this.value || '').replace(/[\s\u00A0\u200B-\u200D\uFEFF]+/g, '').replace(/[^0-9.,]/g, '');
+            if (this.value !== cleaned) {
+                this.value = cleaned;
+            }
             formatTargetTooltip(this);
         });
         document.querySelectorAll('.input-target-val').forEach(formatTargetTooltip);
 
+        $(document).on('blur', '.tabel-target textarea', function() {
+            if (this.readOnly) return;
+            const cleaned = cleanInvisibleAndSpaces(this.value, false);
+            if (this.value !== cleaned) {
+                this.value = cleaned;
+                autoGrowTextarea(this);
+            }
+        });
+
         $(document).on('input change', '.input-satuan-val', function() {
             $(this).attr('title', $(this).val());
+        });
+        $(document).on('blur', '.input-satuan-val', function() {
+            if (this.readOnly) return;
+            const cleaned = cleanInvisibleAndSpaces(this.value, true);
+            if (this.value !== cleaned) {
+                this.value = cleaned;
+            }
+            $(this).attr('title', cleaned);
         });
 
         function updateRowNumbers(tabel) {
             tabel.find('tr').each(function(index) {
                 const rowNum = index + 1;
                 $(this).find('.nomor-baris').text(rowNum);
-                $(this).find('textarea[name="sasaran_program[]"]').attr('aria-label', 'Sasaran Program Unit baris ' + rowNum);
+                $(this).find('textarea[name="sasaran_program[]"]').attr('aria-label', 'Rencana Hasil Kerja baris ' + rowNum);
                 $(this).find('textarea[name="indikator_kinerja[]"]').attr('aria-label', 'Indikator Kinerja Individu baris ' + rowNum);
                 $(this).find('input[name="target_bulanan[]"]').attr('aria-label', 'Target Kuantitatif baris ' + rowNum);
                 $(this).find('input[name="satuan[]"]').attr('aria-label', 'Satuan Target baris ' + rowNum);
@@ -1313,14 +1409,12 @@
             row.attr('data-approved', '0');
             row.find('input[name="client_row_id[]"]').val(newClientId);
             row.find('input[name="laporan_id[]"]').val('');
-            row.find('input[type="number"]').val('');
-            row.find('input[type="text"]').val('').attr('title', '');
+            row.find('input[name="target_bulanan[]"]').val('').removeAttr('title');
+            row.find('input[name="satuan[]"]').val('').attr('title', '');
             row.find('textarea').val('');
             autoGrowAll(row[0]);
-            row.find('.status-badge')
-                .removeClass('bg-success-subtle text-success-emphasis border-success-subtle bg-warning-subtle text-warning-emphasis border-warning-subtle bg-secondary-subtle text-secondary-emphasis border-secondary-subtle bg-danger-subtle text-danger-emphasis border-danger-subtle')
-                .addClass('bg-primary-subtle text-primary-emphasis border border-primary-subtle')
-                .text('Draf Baru');
+            const statusTd = row.find('.status-badge').closest('td');
+            statusTd.html('<span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle rounded-pill px-3 py-1 status-badge">Draf Baru</span>');
             row.find('.hapus-baris').attr('data-id', '');
         }
 
@@ -1520,19 +1614,29 @@
             let invalidRow = null;
 
             formEl.find('.tabel-target tbody tr').each(function(idx) {
-                const sasaran = $(this).find('textarea[name="sasaran_program[]"]').val().trim();
-                const indikator = $(this).find('textarea[name="indikator_kinerja[]"]').val().trim();
-                const target = $(this).find('input[name="target_bulanan[]"]').val().trim();
-                const satuan = $(this).find('input[name="satuan[]"]').val().trim();
+                const sasaranEl = $(this).find('textarea[name="sasaran_program[]"]');
+                const indikatorEl = $(this).find('textarea[name="indikator_kinerja[]"]');
+                const targetEl = $(this).find('input[name="target_bulanan[]"]');
+                const satuanEl = $(this).find('input[name="satuan[]"]');
 
-                if (sasaran !== '' || indikator !== '' || target !== '' || satuan !== '') {
+                if (!sasaranEl.prop('readonly')) sasaranEl.val(cleanInvisibleAndSpaces(sasaranEl.val(), false));
+                if (!indikatorEl.prop('readonly')) indikatorEl.val(cleanInvisibleAndSpaces(indikatorEl.val(), false));
+                if (!satuanEl.prop('readonly')) satuanEl.val(cleanInvisibleAndSpaces(satuanEl.val(), true));
+
+                const sasaran = cleanInvisibleAndSpaces(sasaranEl.val(), true);
+                const indikator = cleanInvisibleAndSpaces(indikatorEl.val(), true);
+                const target = String(targetEl.val() || '').replace(/[\s\u00A0\u200B-\u200D\uFEFF]+/g, '');
+                const satuan = cleanInvisibleAndSpaces(satuanEl.val(), true);
+                const rowId = String($(this).find('input[name="laporan_id[]"]').val() || '').trim();
+
+                if (sasaran !== '' || indikator !== '' || target !== '' || satuan !== '' || rowId !== '') {
                     hasAtLeastOne = true;
                     if (sasaran === '' || indikator === '' || target === '' || satuan === '') {
                         isValid = false;
                     }
                     if (target !== '') {
-                        const targetNum = parseFloat(target.replace(',', '.'));
-                        if (isNaN(targetNum) || targetNum <= 0 || targetNum >= 1000000000000000) {
+                        const targetNum = Number(target.replace(',', '.'));
+                        if (!Number.isFinite(targetNum) || targetNum <= 0 || targetNum >= 1000000000000000) {
                             isValid = false;
                             isTargetPositive = false;
                             invalidRow = idx + 1;
@@ -1594,7 +1698,7 @@
             e.preventDefault();
 
             const isDirektur = <?= (session()->get('role') === 'direktur') ? 'true' : 'false' ?>;
-            const isAlreadySubmitted = <?= ($hasTerkirim && !$hasDraft && !$isDirektur) ? 'true' : 'false' ?>;
+            const isAlreadySubmitted = <?= ($hasTerkirim && !$isDirektur) ? 'true' : 'false' ?>;
             const confirmTitle = isDirektur ? 'Simpan Target?' : (isAlreadySubmitted ? 'Ajukan Ulang Target?' : 'Ajukan Target?');
             const confirmText = isDirektur
                 ? 'Target periode <?= esc($nama_bulan) ?> <?= esc($tahun_terpilih) ?> akan disimpan dan disetujui.'
@@ -1646,16 +1750,116 @@
             return false;
         });
 
-        $('.form-target-staf').on('submit', function() {
+        $('.form-target-staf').on('submit', function(e) {
+            const formEl = $(this);
+            const submitterEl = e.originalEvent && e.originalEvent.submitter ? $(e.originalEvent.submitter) : $(document.activeElement);
+            const isApproveAllAction = submitterEl.is('#btnApproveAll');
+
+            if (!isApproveAllAction) {
+                let isValid = true;
+                let hasAtLeastOne = false;
+                let isTargetPositive = true;
+                let invalidRow = null;
+
+                formEl.find('.tabel-target tbody tr').each(function(idx) {
+                    const sasaranEl = $(this).find('textarea[name="sasaran_program[]"]');
+                    const indikatorEl = $(this).find('textarea[name="indikator_kinerja[]"]');
+                    const targetEl = $(this).find('input[name="target_bulanan[]"]');
+                    const satuanEl = $(this).find('input[name="satuan[]"]');
+
+                    if (!sasaranEl.prop('readonly')) sasaranEl.val(cleanInvisibleAndSpaces(sasaranEl.val(), false));
+                    if (!indikatorEl.prop('readonly')) indikatorEl.val(cleanInvisibleAndSpaces(indikatorEl.val(), false));
+                    if (!satuanEl.prop('readonly')) satuanEl.val(cleanInvisibleAndSpaces(satuanEl.val(), true));
+
+                    const sasaran = cleanInvisibleAndSpaces(sasaranEl.val(), true);
+                    const indikator = cleanInvisibleAndSpaces(indikatorEl.val(), true);
+                    const target = String(targetEl.val() || '').replace(/[\s\u00A0\u200B-\u200D\uFEFF]+/g, '');
+                    const satuan = cleanInvisibleAndSpaces(satuanEl.val(), true);
+                    const rowId = String($(this).find('input[name="laporan_id[]"]').val() || '').trim();
+
+                    if (sasaran !== '' || indikator !== '' || target !== '' || satuan !== '' || rowId !== '') {
+                        hasAtLeastOne = true;
+                        if (sasaran === '' || indikator === '' || target === '' || satuan === '') {
+                            isValid = false;
+                        }
+                        if (target !== '') {
+                            const targetNum = Number(target.replace(',', '.'));
+                            if (!Number.isFinite(targetNum) || targetNum <= 0 || targetNum >= 1000000000000000) {
+                                isValid = false;
+                                isTargetPositive = false;
+                                invalidRow = idx + 1;
+                            }
+                        }
+                    }
+                });
+
+                if (!hasAtLeastOne) {
+                    e.preventDefault();
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire('Target Kosong', 'Isi minimal 1 target kinerja staf.', 'warning');
+                    } else {
+                        alert('Isi minimal 1 target kinerja staf.');
+                    }
+                    return false;
+                }
+
+                if (!isTargetPositive) {
+                    e.preventDefault();
+                    const errMsg = invalidRow ? `Baris ${invalidRow}: Target harus lebih dari 0 dan di bawah 1.000 triliun.` : 'Target harus lebih dari 0 dan di bawah 1.000 triliun.';
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire('Target Tidak Sesuai', errMsg, 'warning');
+                    } else {
+                        alert(errMsg);
+                    }
+                    return false;
+                }
+
+                if (!isValid) {
+                    e.preventDefault();
+                    const errMsg = 'Lengkapi seluruh kolom sasaran, indikator, target, dan satuan.';
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire('Data Belum Lengkap', errMsg, 'warning');
+                    } else {
+                        alert(errMsg);
+                    }
+                    return false;
+                }
+
+                const dupCheck = checkTableDuplicates(formEl);
+                if (dupCheck.hasDuplicate) {
+                    e.preventDefault();
+                    const d = dupCheck.info;
+                    const msg = `Terdapat duplikasi RHK dan Indikator pada baris ke-${d.firstRow} dan ke-${d.secondRow}.`;
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Target Duplikat',
+                            text: msg,
+                            confirmButtonText: 'Periksa'
+                        });
+                    } else {
+                        alert(msg);
+                    }
+                    return false;
+                }
+            }
+
             isFormDirty = false;
-            $('#btnApproveAll, #btnEditStaf').prop('disabled', true);
-            const activeBtn = $(document.activeElement);
-            if (activeBtn.is('#btnApproveAll')) {
-                activeBtn.html('<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Menyetujui...');
-            } else if (activeBtn.is('#btnEditStaf')) {
-                activeBtn.html('<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Menyimpan...');
+            setTimeout(function() {
+                $('#btnApproveAll, #btnEditStaf').prop('disabled', true);
+            }, 0);
+            if (isApproveAllAction) {
+                submitterEl.html('<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Menyetujui...');
+            } else if (submitterEl.is('#btnEditStaf')) {
+                submitterEl.html('<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Menyimpan...');
             }
         });
+
+        <?php if (old('is_editing_staf') == '1'): ?>
+        if ($('#btnEditStaf').length && $('#btnEditStaf').attr('type') !== 'submit') {
+            $('#btnEditStaf').trigger('click');
+        }
+        <?php endif; ?>
 
         // Simpan Sementara (AJAX)
         $('#btnSimpanSementara').on('click', function() {
@@ -1663,6 +1867,17 @@
             const btn = $(this);
             const originalText = btn.html();
             const form = $('.form-target-sendiri');
+
+            form.find('.tabel-target tbody tr').each(function() {
+                const sasaranEl = $(this).find('textarea[name="sasaran_program[]"]');
+                const indikatorEl = $(this).find('textarea[name="indikator_kinerja[]"]');
+                const targetEl = $(this).find('input[name="target_bulanan[]"]');
+                const satuanEl = $(this).find('input[name="satuan[]"]');
+                if (!sasaranEl.prop('readonly')) sasaranEl.val(cleanInvisibleAndSpaces(sasaranEl.val(), false));
+                if (!indikatorEl.prop('readonly')) indikatorEl.val(cleanInvisibleAndSpaces(indikatorEl.val(), false));
+                if (!targetEl.prop('readonly')) targetEl.val(String(targetEl.val() || '').replace(/[\s\u00A0\u200B-\u200D\uFEFF]+/g, '').replace(/[^0-9.,]/g, ''));
+                if (!satuanEl.prop('readonly')) satuanEl.val(cleanInvisibleAndSpaces(satuanEl.val(), true));
+            });
 
             const dupCheck = checkTableDuplicates(form);
             if (dupCheck.hasDuplicate) {
@@ -1926,8 +2141,8 @@
 
                                 if (isApproved) {
                                     keptApprovedCount++;
-                                    const s = (row.find('textarea[name="sasaran_program[]"]').val() || '').trim().toLowerCase();
-                                    const i = (row.find('textarea[name="indikator_kinerja[]"]').val() || '').trim().toLowerCase();
+                                    const s = cleanInvisibleAndSpaces(row.find('textarea[name="sasaran_program[]"]').val(), true).toLowerCase();
+                                    const i = cleanInvisibleAndSpaces(row.find('textarea[name="indikator_kinerja[]"]').val(), true).toLowerCase();
                                     if (s !== '' || i !== '') {
                                         existingTargetKeys.add(s + '|||' + i);
                                     }
@@ -1942,8 +2157,8 @@
                             tabel.empty();
                         } else {
                             barisSaatIni.each(function() {
-                                const s = ($(this).find('textarea[name="sasaran_program[]"]').val() || '').trim().toLowerCase();
-                                const i = ($(this).find('textarea[name="indikator_kinerja[]"]').val() || '').trim().toLowerCase();
+                                const s = cleanInvisibleAndSpaces($(this).find('textarea[name="sasaran_program[]"]').val(), true).toLowerCase();
+                                const i = cleanInvisibleAndSpaces($(this).find('textarea[name="indikator_kinerja[]"]').val(), true).toLowerCase();
                                 if (s !== '' || i !== '') {
                                     existingTargetKeys.add(s + '|||' + i);
                                 }
@@ -1961,8 +2176,8 @@
                                 return;
                             }
 
-                            const rawSasaran = (item.sasaran_program || '').trim();
-                            const rawIndikator = (item.indikator_kinerja || '').trim();
+                            const rawSasaran = cleanInvisibleAndSpaces(item.sasaran_program, true);
+                            const rawIndikator = cleanInvisibleAndSpaces(item.indikator_kinerja, true);
                             const itemKey = rawSasaran.toLowerCase() + '|||' + rawIndikator.toLowerCase();
 
                             if (existingTargetKeys.has(itemKey)) {
@@ -2080,38 +2295,94 @@
             $(this).data('prev-val', $(this).val());
         });
 
+        function confirmAndSubmitFilter(selectEl, previousVal, isSelect2) {
+            const form = selectEl.closest('form');
+            const revertSelection = function() {
+                if (isSelect2 && typeof $.fn.select2 !== 'undefined') {
+                    selectEl.val(previousVal).trigger('change.select2');
+                } else {
+                    selectEl.val(previousVal);
+                }
+            };
+
+            if (!isFormDirty) {
+                form.submit();
+                return;
+            }
+
+            const proceedFilter = function() {
+                isFormDirty = false;
+                form.submit();
+            };
+
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    title: 'Perubahan Belum Disimpan',
+                    text: 'Ada perubahan target yang belum disimpan. Yakin ingin mengganti periode atau staf?',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Ya, Ganti',
+                    cancelButtonText: 'Batal',
+                    reverseButtons: true
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        proceedFilter();
+                    } else {
+                        revertSelection();
+                    }
+                });
+            } else if (confirm('Ada perubahan target yang belum disimpan. Yakin ingin mengganti filter?')) {
+                proceedFilter();
+            } else {
+                revertSelection();
+            }
+        }
+
+        const $filterStaf = $('#filterStafId');
+        if ($filterStaf.length) {
+            $filterStaf.data('prev-val', $filterStaf.val());
+            if (typeof $.fn.select2 !== 'undefined') {
+                $filterStaf.select2({
+                    theme: 'bootstrap-5',
+                    width: '100%',
+                    placeholder: 'Cari Nama Pegawai / Staf...',
+                    allowClear: false,
+                    language: {
+                        noResults: function() {
+                            return 'Pegawai tidak ditemukan';
+                        }
+                    }
+                });
+                $filterStaf.on('select2:opening', function() {
+                    $(this).data('prev-val', $(this).val());
+                });
+                $filterStaf.on('select2:open', function() {
+                    setTimeout(function() {
+                        const searchField = document.querySelector('.select2-search__field');
+                        if (searchField) searchField.focus();
+                    }, 50);
+                });
+                $filterStaf.on('select2:select', function() {
+                    const prevVal = $(this).data('prev-val') || '';
+                    confirmAndSubmitFilter($(this), prevVal, true);
+                });
+            } else {
+                $filterStaf.on('focus', function() {
+                    $(this).data('prev-val', $(this).val());
+                });
+                $filterStaf.on('change', function() {
+                    const prevVal = $(this).data('prev-val') || '';
+                    confirmAndSubmitFilter($(this), prevVal, false);
+                });
+            }
+        }
+
         $(document).on('change', '.filter-select', function(e) {
             if (isFormDirty) {
                 e.preventDefault();
                 const selectEl = $(this);
                 const previousVal = selectEl.data('prev-val') || selectEl.find('option[selected]').val();
-
-                const proceedFilter = function() {
-                    isFormDirty = false;
-                    selectEl.closest('form').submit();
-                };
-
-                if (typeof Swal !== 'undefined') {
-                    Swal.fire({
-                        title: 'Perubahan Belum Disimpan',
-                        text: 'Ada perubahan target yang belum disimpan. Yakin ingin mengganti periode atau staf?',
-                        icon: 'warning',
-                        showCancelButton: true,
-                        confirmButtonText: 'Ya, Ganti',
-                        cancelButtonText: 'Batal',
-                        reverseButtons: true
-                    }).then((result) => {
-                        if (result.isConfirmed) {
-                            proceedFilter();
-                        } else {
-                            selectEl.val(previousVal);
-                        }
-                    });
-                } else if (confirm('Ada perubahan target yang belum disimpan. Yakin ingin mengganti filter?')) {
-                    proceedFilter();
-                } else {
-                    selectEl.val(previousVal);
-                }
+                confirmAndSubmitFilter(selectEl, previousVal, false);
             }
         });
 

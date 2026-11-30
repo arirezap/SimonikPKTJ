@@ -26,6 +26,49 @@ class LaporanHarianController extends BaseController
     public const MAX_TARGET_ROWS = 30;
 
     /**
+     * Sanitasi teks input dari spasi kosong semu (zero-width, non-breaking space),
+     * karakter kontrol, serta spasi berlebih di awal, tengah, dan akhir kalimat.
+     */
+    public static function sanitizeTextField(?string $value, bool $singleLine = false): string
+    {
+        $clean = (string)($value ?? '');
+        if ($clean === '') {
+            return '';
+        }
+
+        // Hapus karakter kontrol tak terlihat & zero-width spaces (hasil salin Word/PDF/WA)
+        $clean = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\x{200B}-\x{200D}\x{FEFF}]/u', '', $clean) ?? $clean;
+        // Konversi non-breaking space & ideographic space ke spasi biasa
+        $clean = preg_replace('/[\x{00A0}\x{202F}\x{3000}]/u', ' ', $clean) ?? $clean;
+
+        if ($singleLine) {
+            $clean = preg_replace('/\s+/u', ' ', $clean) ?? $clean;
+            return trim($clean);
+        }
+
+        // Normalisasi baris baru & rapikan spasi horizontal per baris
+        $clean = str_replace(["\r\n", "\r"], "\n", $clean);
+        $lines = explode("\n", $clean);
+        $cleanedLines = [];
+        foreach ($lines as $line) {
+            $line = preg_replace('/[ \t]+/u', ' ', $line) ?? $line;
+            $cleanedLines[] = trim($line);
+        }
+        $clean = implode("\n", $cleanedLines);
+        $clean = preg_replace('/\n{2,}/u', "\n", $clean) ?? $clean;
+
+        return trim($clean);
+    }
+
+    /**
+     * Normalisasi kunci teks untuk deteksi duplikasi secara konsisten.
+     */
+    public static function normalizeDuplicateKey(?string $value): string
+    {
+        return mb_strtolower(self::sanitizeTextField($value, true));
+    }
+
+    /**
      * Memeriksa apakah pegawai memiliki izin revisi yang sah dari Superadmin untuk periode tertentu.
      * Izin revisi diverifikasi melalui jejak audit CANCEL_APPROVE_TARGET dalam 14 hari terakhir
      * dan target pada periode tersebut masih berstatus belum disetujui (draf revisi).
@@ -103,13 +146,24 @@ class LaporanHarianController extends BaseController
         $reqUnitKerja = $this->request->getVar('unit_kerja');
         $sourceTab = $this->request->getVar('source_tab');
 
-        if (!empty($reqBulan) && is_numeric($reqBulan)) session()->set('laporan_harian_bulan', (int)$reqBulan);
-        if (!empty($reqTahun) && is_numeric($reqTahun)) session()->set('laporan_harian_tahun', (int)$reqTahun);
+        if ($reqBulan !== null && $reqBulan !== '' && is_numeric($reqBulan)) {
+            $bInt = (int)$reqBulan;
+            if ($bInt >= 1 && $bInt <= 12) {
+                session()->set('laporan_harian_bulan', $bInt);
+            }
+        }
+        if ($reqTahun !== null && $reqTahun !== '' && is_numeric($reqTahun)) {
+            $tInt = (int)$reqTahun;
+            if ($tInt >= 2020 && $tInt <= 2099) {
+                session()->set('laporan_harian_tahun', $tInt);
+            }
+        }
         
         $unitChanged = false;
         if ($reqUnitKerja !== null) {
+            $reqUnitKerja = self::sanitizeTextField((string)$reqUnitKerja, true);
             $prevUnitKerja = (string)(session()->get('laporan_harian_unit_kerja') ?? '');
-            if ((string)$reqUnitKerja !== $prevUnitKerja) {
+            if ($reqUnitKerja !== $prevUnitKerja) {
                 $unitChanged = true;
                 session()->remove('laporan_harian_staf_id');
             }
@@ -127,8 +181,8 @@ class LaporanHarianController extends BaseController
             session()->set('laporan_harian_active_tab', 'staf');
             if ($unitChanged) {
                 session()->remove('laporan_harian_staf_id');
-            } elseif (!empty($reqStafId)) {
-                session()->set('laporan_harian_staf_id', $reqStafId);
+            } elseif (!empty($reqStafId) && is_numeric($reqStafId) && (int)$reqStafId > 0) {
+                session()->set('laporan_harian_staf_id', (int)$reqStafId);
                 if ($reqUnitKerja === null) {
                     session()->remove('laporan_harian_unit_kerja');
                 }
@@ -143,8 +197,16 @@ class LaporanHarianController extends BaseController
             return redirect()->to(site_url('laporan-harian'));
         }
 
-        $bulanTerpilih = session()->get('laporan_harian_bulan') ?? date('n');
-        $tahunTerpilih = session()->get('laporan_harian_tahun') ?? date('Y');
+        $bulanTerpilih = (int)(session()->get('laporan_harian_bulan') ?? date('n'));
+        if ($bulanTerpilih < 1 || $bulanTerpilih > 12) {
+            $bulanTerpilih = (int)date('n');
+            session()->set('laporan_harian_bulan', $bulanTerpilih);
+        }
+        $tahunTerpilih = (int)(session()->get('laporan_harian_tahun') ?? date('Y'));
+        if ($tahunTerpilih < 2020 || $tahunTerpilih > 2099) {
+            $tahunTerpilih = (int)date('Y');
+            session()->set('laporan_harian_tahun', $tahunTerpilih);
+        }
         $stafIdTerpilih = session()->get('laporan_harian_staf_id') ?? '';
         $unitKerjaTerpilih = session()->get('laporan_harian_unit_kerja') ?? '';
 
@@ -291,53 +353,75 @@ class LaporanHarianController extends BaseController
             }
         }
 
-        // Logika Batas Waktu Berdasarkan Pengaturan Sistem
+        // Logika Batas Waktu & Status Kepegawaian Terpisah antara Tab Sendiri ($userId) dan Tab Staf ($stafIdTerpilih)
         $settingModel = new SettingModel();
         $isDeadlineActive = $settingModel->getValue('enable_target_deadline', '0') === '1';
         $batasTarget = (int) $settingModel->getValue('batas_input_target', 5);
         $isLocked = false;
 
-        // Cek apakah periode ini memiliki izin revisi sah yang terverifikasi (K-02 & TKB-11)
-        $targetUserIdContext = !empty($stafIdTerpilih) ? (int)$stafIdTerpilih : (int)$userId;
-        $isRevision = self::hasRevisionPermission($targetUserIdContext, $bulanTerpilih, $tahunTerpilih);
+        $selfUserContext = $userModel->select('id, nama_lengkap, nip, username, role, status_pegawai, tmt_selesai, dispensasi_lampau_sampai')->find((int)$userId);
+        $selfUserStatus = $selfUserContext['status_pegawai'] ?? 'aktif';
+        $selfTmtSelesai = $selfUserContext['tmt_selesai'] ?? null;
+        $hasDispensasiSelf = !empty($selfUserContext['dispensasi_lampau_sampai']) && $selfUserContext['dispensasi_lampau_sampai'] >= date('Y-m-d');
 
-        if ($isDeadlineActive && !hasRole('admin') && !hasRole('direktur')) {
+        // Izin revisi sah khusus untuk Tab Target Saya
+        $isRevision = self::hasRevisionPermission((int)$userId, (int)$bulanTerpilih, (int)$tahunTerpilih);
+
+        if ($isDeadlineActive && !hasRole('admin') && !hasRole('direktur') && !$isRevision && !$hasDispensasiSelf) {
             $now = new \DateTime();
             $targetMonth = new \DateTime(sprintf('%04d-%02d-01', $tahunTerpilih, $bulanTerpilih));
             $currentMonth = new \DateTime(date('Y-m-01'));
 
             if ($targetMonth < $currentMonth) {
-                // Bulan lalu terkunci jika pembatasan deadline aktif (kecuali jika dalam izin revisi sah)
-                $isLocked = !$isRevision;
-            } elseif ($targetMonth == $currentMonth) {
-                // Bulan berjalan: terkunci jika melewati tanggal batas (kecuali jika dalam izin revisi sah)
-                if ((int)$now->format('j') > $batasTarget) {
-                    $isLocked = !$isRevision;
-                }
+                $isLocked = true;
+            } elseif ($targetMonth == $currentMonth && (int)$now->format('j') > $batasTarget) {
+                $isLocked = true;
             }
-            // Bulan ke depan ($targetMonth > $currentMonth) DIPERBOLEHKAN (tidak dikunci)
         }
 
-        // Cek Pembatasan Batas Penugasan (TMT Selesai) untuk Pegawai Mutasi, Pensiun, atau Nonaktif
-        $targetUserContext = $userModel->select('id, nama_lengkap, nip, username, role, status_pegawai, tmt_selesai, dispensasi_lampau_sampai')->find($targetUserIdContext);
-        $targetUserStatus = $targetUserContext['status_pegawai'] ?? 'aktif';
-        $targetTmtSelesai = $targetUserContext['tmt_selesai'] ?? null;
-        
+        $selectedPeriodStr = sprintf('%04d-%02d-01', (int)$tahunTerpilih, (int)$bulanTerpilih);
         $isPostTmt = false;
         $postTmtReason = '';
-        if ($targetUserStatus !== 'aktif' && !empty($targetTmtSelesai)) {
-            $selectedPeriodStr = sprintf('%04d-%02d-01', (int)$tahunTerpilih, (int)$bulanTerpilih);
-            $tmtPeriodStr = date('Y-m-01', strtotime($targetTmtSelesai));
-            if ($selectedPeriodStr > $tmtPeriodStr) {
+        if ($selfUserStatus !== 'aktif') {
+            if (!empty($selfTmtSelesai)) {
+                $tmtPeriodStr = date('Y-m-01', strtotime($selfTmtSelesai));
+                if ($selectedPeriodStr > $tmtPeriodStr) {
+                    $isLocked = true;
+                    $isPostTmt = true;
+                    $tmtMonthFormatted = ($bulanIndo[(int)date('n', strtotime($selfTmtSelesai)) - 1] ?? '') . ' ' . date('Y', strtotime($selfTmtSelesai));
+                    $tmtDateFormatted = date('d/m/Y', strtotime($selfTmtSelesai));
+                    $labelStatus = ($selfUserStatus === 'pensiun') ? 'Pensiun' : (($selfUserStatus === 'nonaktif') ? 'Nonaktif' : 'Mutasi Keluar');
+                    $postTmtReason = "Akun Anda telah berstatus {$labelStatus} per {$tmtDateFormatted}. Pengisian target kinerja hanya dapat dilakukan sampai periode {$tmtMonthFormatted}.";
+                }
+            } elseif (!$hasDispensasiSelf) {
                 $isLocked = true;
                 $isPostTmt = true;
-                $tmtMonthFormatted = ($bulanIndo[(int)date('n', strtotime($targetTmtSelesai)) - 1] ?? '') . ' ' . date('Y', strtotime($targetTmtSelesai));
-                $tmtDateFormatted = date('d/m/Y', strtotime($targetTmtSelesai));
-                $labelStatus = ($targetUserStatus === 'pensiun') ? 'Pensiun' : (($targetUserStatus === 'nonaktif') ? 'Nonaktif' : 'Mutasi Keluar');
-                if (!empty($stafIdTerpilih)) {
-                    $postTmtReason = "Pegawai telah berstatus {$labelStatus} per {$tmtDateFormatted}. Pengisian target kinerja hanya dapat dilakukan sampai periode {$tmtMonthFormatted}.";
-                } else {
-                    $postTmtReason = "Akun Anda telah berstatus {$labelStatus} per {$tmtDateFormatted}. Pengisian target kinerja hanya dapat dilakukan sampai periode {$tmtMonthFormatted}.";
+                $postTmtReason = 'Akun Anda dalam status arsip kepegawaian. Pengisian target kinerja tidak tersedia.';
+            }
+        }
+
+        // Cek terpisah status TMT untuk staf yang sedang dipilih pada Tab Persetujuan Target Staf
+        $isPostTmtStaf = false;
+        $postTmtReasonStaf = '';
+        if ($isPenyetuju && !empty($stafIdTerpilih)) {
+            $stafUserContext = $userModel->select('id, status_pegawai, tmt_selesai, dispensasi_lampau_sampai')->find((int)$stafIdTerpilih);
+            $stafStatus = $stafUserContext['status_pegawai'] ?? 'aktif';
+            $stafTmt = $stafUserContext['tmt_selesai'] ?? null;
+            $hasDispensasiStaf = !empty($stafUserContext['dispensasi_lampau_sampai']) && $stafUserContext['dispensasi_lampau_sampai'] >= date('Y-m-d');
+
+            if ($stafStatus !== 'aktif') {
+                if (!empty($stafTmt)) {
+                    $stafTmtPeriodStr = date('Y-m-01', strtotime($stafTmt));
+                    if ($selectedPeriodStr > $stafTmtPeriodStr) {
+                        $isPostTmtStaf = true;
+                        $stafTmtMonthFormatted = ($bulanIndo[(int)date('n', strtotime($stafTmt)) - 1] ?? '') . ' ' . date('Y', strtotime($stafTmt));
+                        $stafTmtDateFormatted = date('d/m/Y', strtotime($stafTmt));
+                        $labelStatusStaf = ($stafStatus === 'pensiun') ? 'Pensiun' : (($stafStatus === 'nonaktif') ? 'Nonaktif' : 'Mutasi Keluar');
+                        $postTmtReasonStaf = "Pegawai telah berstatus {$labelStatusStaf} per {$stafTmtDateFormatted}. Pengisian target kinerja hanya dapat dilakukan sampai periode {$stafTmtMonthFormatted}.";
+                    }
+                } elseif (!$hasDispensasiStaf) {
+                    $isPostTmtStaf = true;
+                    $postTmtReasonStaf = 'Akun staf dalam status arsip kepegawaian. Tidak dapat menambah atau mengubah target kinerja.';
                 }
             }
         }
@@ -356,6 +440,8 @@ class LaporanHarianController extends BaseController
             'is_revision' => $isRevision,
             'is_post_tmt' => $isPostTmt,
             'post_tmt_reason' => $postTmtReason,
+            'is_post_tmt_staf' => $isPostTmtStaf,
+            'post_tmt_reason_staf' => $postTmtReasonStaf,
             'is_atasan' => $isAtasan,
             'active_tab' => ($isAtasan && (session()->get('laporan_harian_active_tab') === 'staf' || !empty($stafIdTerpilih))) ? 'staf' : 'sendiri',
             'is_penyetuju' => $isPenyetuju,
@@ -779,8 +865,10 @@ class LaporanHarianController extends BaseController
             }
         }
 
-        // Parsing & Validasi Tiap Baris (TKB-10)
-        $status_approval = ($isEditingStaf || $isTargetDirektur) ? 'disetujui' : 'menunggu_persetujuan';
+        // Parsing & Validasi Tiap Baris (TKB-10) + Sanitasi Spasi & Audit Persetujuan (AGENTS.md §4.L)
+        $shouldAutoApprove = (!$isDraft && ($isEditingStaf || $isTargetDirektur));
+        $status_approval = $shouldAutoApprove ? 'disetujui' : 'menunggu_persetujuan';
+        $nowApprovedAt = date('Y-m-d H:i:s');
         $dataToUpdate = [];
         $dataToInsert = [];
         $updatedIdSet = [];
@@ -811,11 +899,12 @@ class LaporanHarianController extends BaseController
                 return redirect()->back()->with('error', $msg);
             }
 
-            $sasaranStr = trim((string)$sasaranRaw);
-            $indikatorStr = trim((string)$indikatorRaw);
-            $targetStr = trim((string)$targetRaw);
-            $satuanStr = trim((string)$satuanRaw);
-            $rowId = (!empty($rowIdRaw) && is_numeric($rowIdRaw)) ? (int)$rowIdRaw : null;
+            $sasaranStr   = self::sanitizeTextField((string)$sasaranRaw, false);
+            $indikatorStr = self::sanitizeTextField((string)$indikatorRaw, false);
+            $targetStr    = preg_replace('/[\s\x{00A0}\x{200B}-\x{200D}\x{FEFF}]+/u', '', (string)$targetRaw) ?? '';
+            $satuanStr    = self::sanitizeTextField((string)$satuanRaw, true);
+            $rowIdRawClean = trim((string)$rowIdRaw);
+            $rowId = ($rowIdRawClean !== '' && is_numeric($rowIdRawClean)) ? (int)$rowIdRawClean : null;
 
             // Abaikan baris yang seluruh isinya kosong tanpa ID
             if ($sasaranStr === '' && $indikatorStr === '' && $targetStr === '' && $satuanStr === '' && $rowId === null) {
@@ -886,6 +975,8 @@ class LaporanHarianController extends BaseController
                 'target_bulanan'    => $targetValNum,
                 'satuan'            => $satuanStr,
                 'status_approval'   => $status_approval,
+                'approved_by'       => $shouldAutoApprove ? (int)$userId : null,
+                'approved_at'       => $shouldAutoApprove ? $nowApprovedAt : null,
                 'status'            => $targetStatus
             ];
 
@@ -894,9 +985,9 @@ class LaporanHarianController extends BaseController
                 $isOldApproved = (($oldRow['status_approval'] ?? '') === 'disetujui');
 
                 $isSubstantiveChanged = (
-                    $sasaranStr !== trim((string)$oldRow['sasaran_program']) ||
-                    $indikatorStr !== trim((string)$oldRow['indikator_kinerja']) ||
-                    $satuanStr !== trim((string)$oldRow['satuan']) ||
+                    $sasaranStr !== self::sanitizeTextField((string)$oldRow['sasaran_program'], false) ||
+                    $indikatorStr !== self::sanitizeTextField((string)$oldRow['indikator_kinerja'], false) ||
+                    $satuanStr !== self::sanitizeTextField((string)$oldRow['satuan'], true) ||
                     (float)$targetValNum !== (float)$oldRow['target_bulanan']
                 );
 
@@ -913,6 +1004,18 @@ class LaporanHarianController extends BaseController
                     // Baris tidak diubah: pertahankan data lama dan status disetujui tanpa menimpanya
                     $updatedIdSet[$rowId] = true;
                     continue;
+                }
+
+                // Khusus Direktur saat klik Simpan Draf: baris lama yang sudah disetujui & tidak diubah tetap dipertahankan
+                if ($isOldApproved && $isTargetDirektur && $isDraft && !$isSubstantiveChanged) {
+                    $updatedIdSet[$rowId] = true;
+                    continue;
+                }
+
+                // Jika Direktur mengubah baris saat Simpan Target tanpa perubahan substantif, pertahankan stempel persetujuan sebelumnya bila sudah ada
+                if ($isOldApproved && $shouldAutoApprove && !$isSubstantiveChanged && !empty($oldRow['approved_by'])) {
+                    $rowData['approved_by'] = (int)$oldRow['approved_by'];
+                    $rowData['approved_at'] = $oldRow['approved_at'] ?? $nowApprovedAt;
                 }
 
                 // K-06: Jika isi substantif berubah pada revisi sah, invalidasi nilai penilaian lama
@@ -992,13 +1095,13 @@ class LaporanHarianController extends BaseController
             return redirect()->back()->withInput()->with('error', $msg);
         }
 
-        // Penegakan keunikan RHK + Indikator pada seluruh keadaan akhir
+        // Penegakan keunikan RHK + Indikator pada seluruh keadaan akhir (normalisasi spasi seragam)
         $seenPairs = [];
         foreach ($finalState as $fsRow) {
-            $sKey = trim((string)($fsRow['sasaran_program'] ?? ''));
-            $iKey = trim((string)($fsRow['indikator_kinerja'] ?? ''));
+            $sKey = self::normalizeDuplicateKey($fsRow['sasaran_program'] ?? '');
+            $iKey = self::normalizeDuplicateKey($fsRow['indikator_kinerja'] ?? '');
             if ($sKey !== '' || $iKey !== '') {
-                $pairHash = mb_strtolower($sKey . '|||' . $iKey);
+                $pairHash = $sKey . '|||' . $iKey;
                 if (isset($seenPairs[$pairHash])) {
                     $dupMsg = 'Terdapat duplikasi target (Rencana Hasil Kerja dan Indikator yang sama). Harap sesuaikan indikator agar tidak tercatat ganda.';
                     if ($this->request->isAJAX()) {
@@ -1048,6 +1151,8 @@ class LaporanHarianController extends BaseController
                 $updateData = ['status' => 'terkirim'];
                 if ($isEditingStaf || $isTargetDirektur) {
                     $updateData['status_approval'] = 'disetujui';
+                    $updateData['approved_by']     = (int)$userId;
+                    $updateData['approved_at']     = $nowApprovedAt;
                 }
                 $laporanModel->where('user_id', $targetUserId)
                              ->where('bulan', $bulan)
@@ -1455,12 +1560,25 @@ class LaporanHarianController extends BaseController
         $targetUserStatusHapus = $targetUser['status_pegawai'] ?? 'aktif';
         $hasDispensasiHapus = !empty($targetUser['dispensasi_lampau_sampai']) && $targetUser['dispensasi_lampau_sampai'] >= date('Y-m-d');
 
-        if ($targetUserStatusHapus !== 'aktif' && !$hasDispensasiHapus) {
-            return $this->response->setJSON([
-                'success' => false,
-                'message' => 'Akun dalam status arsip kepegawaian. Tidak dapat menghapus target kinerja.',
-                'csrf_hash' => csrf_hash()
-            ]);
+        if ($targetUserStatusHapus !== 'aktif') {
+            $targetPeriodeHapus = sprintf('%04d-%02d-01', (int)$laporan['tahun'], (int)$laporan['bulan']);
+            $tmtSelesaiHapus = !empty($targetUser['tmt_selesai']) ? date('Y-m-01', strtotime($targetUser['tmt_selesai'])) : null;
+
+            if ($tmtSelesaiHapus !== null && $targetPeriodeHapus > $tmtSelesaiHapus) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Target kinerja setelah akhir masa tugas pegawai tidak dapat diubah.',
+                    'csrf_hash' => csrf_hash()
+                ]);
+            }
+
+            if ($tmtSelesaiHapus === null && !$hasDispensasiHapus) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Akun dalam status arsip kepegawaian. Tidak dapat menghapus target kinerja.',
+                    'csrf_hash' => csrf_hash()
+                ]);
+            }
         }
 
         $settingModelHapus = new SettingModel();
