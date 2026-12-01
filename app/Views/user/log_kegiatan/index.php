@@ -70,16 +70,16 @@
         padding-right: 8px !important;
     }
     .col-target-log {
-        width: 24%;
+        width: 23%;
     }
     .col-deskripsi-log {
         width: auto;
     }
     .col-capaian-log {
-        width: 20%;
+        width: 22%;
     }
     .col-bukti-log {
-        width: 18%;
+        width: 17%;
     }
     .col-aksi-log {
         width: 64px;
@@ -88,16 +88,16 @@
         padding-right: 8px !important;
     }
     .tabel-log-bento.is-locked-table .col-target-log {
-        width: 26%;
+        width: 25%;
     }
     .tabel-log-bento.is-locked-table .col-deskripsi-log {
         width: auto;
     }
     .tabel-log-bento.is-locked-table .col-capaian-log {
-        width: 20%;
+        width: 22%;
     }
     .tabel-log-bento.is-locked-table .col-bukti-log {
-        width: 18%;
+        width: 17%;
     }
 
     .input-capaian-num::-webkit-outer-spin-button,
@@ -163,9 +163,8 @@
         box-shadow: none !important;
     }
     .capaian-input-group .badge-capaian-satuan {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
+        display: block;
+        line-height: 28px;
         font-weight: 600;
         transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, color 0.2s ease;
     }
@@ -389,6 +388,126 @@
         background-color: #eff6ff !important;
         color: #0d6efd !important;
         font-weight: 700;
+    }
+
+    /* Live Progres Stacked Bar (Terkirim + Draf + Input Aktif) — 8-Point Grid & Token ECC */
+    .rhk-progress-box {
+        margin-top: 8px;
+        padding: 8px 12px;
+        border-radius: 8px;
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        text-align: left;
+        transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .rhk-progress-box.is-complete {
+        background-color: var(--bs-success-bg-subtle);
+        border-color: var(--bs-success-border-subtle);
+    }
+    .rhk-progress-header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 0.75rem;
+        line-height: 1.35;
+        margin-bottom: 4px;
+    }
+    .rhk-progress-numbers {
+        color: #334155;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .rhk-prog-current {
+        display: inline-block;
+        font-weight: 700;
+        color: var(--bs-primary, #0d6efd);
+        transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), color 0.18s ease;
+    }
+    .rhk-progress-box.is-complete .rhk-prog-current {
+        color: var(--bs-success-text-emphasis);
+    }
+    .rhk-prog-current.rhk-val-bump {
+        transform: scale(1.12);
+    }
+    .rhk-prog-target {
+        font-weight: 700;
+        color: #0f172a;
+    }
+    .rhk-prog-pct {
+        flex-shrink: 0;
+        font-weight: 700;
+        font-size: 0.75rem;
+        color: var(--bs-primary-text-emphasis);
+    }
+    .rhk-progress-box.is-complete .rhk-prog-pct {
+        color: var(--bs-success-text-emphasis);
+    }
+    .rhk-progress-track {
+        display: flex;
+        width: 100%;
+        height: 8px;
+        border-radius: 9999px;
+        background-color: #e2e8f0;
+        overflow: hidden;
+    }
+    .rhk-seg {
+        height: 100%;
+        width: 0;
+        flex-shrink: 0;
+        transition: width 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .rhk-seg-sent {
+        background-color: #10b981;
+    }
+    .rhk-seg-draft {
+        background-color: #f59e0b;
+    }
+    .rhk-seg-input {
+        background-color: var(--bs-primary, #0d6efd);
+    }
+    .rhk-progress-breakdown {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 8px;
+        margin-top: 8px;
+        font-size: 0.75rem;
+        line-height: 1.3;
+        color: #475569;
+    }
+    .rhk-bk-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        white-space: nowrap;
+    }
+    .rhk-bk-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        display: inline-block;
+        flex-shrink: 0;
+    }
+    .rhk-bk-dot-sent {
+        background-color: #10b981;
+    }
+    .rhk-bk-dot-draft {
+        background-color: #f59e0b;
+    }
+    .rhk-bk-dot-input {
+        background-color: var(--bs-primary, #0d6efd);
+    }
+    .rhk-progress-meta {
+        margin-top: 4px;
+        font-size: 0.75rem;
+        line-height: 1.35;
+        color: #475569;
+    }
+    .rhk-progress-box.is-complete .rhk-progress-meta {
+        color: var(--bs-success-text-emphasis);
     }
 
     .btn-tactile {
@@ -714,6 +833,9 @@
             min-height: 44px;
             font-size: var(--bs-body-font-size, 1rem) !important;
         }
+        .capaian-input-group .badge-capaian-satuan {
+            line-height: 36px;
+        }
         .select2-container--bootstrap-5 .select2-selection--single.target-rhk-selection {
             min-height: 44px !important;
             padding: 12px 32px 12px 12px !important;
@@ -808,6 +930,9 @@
         .row-tugas-tambahan.row-slide-in,
         .row-slide-out,
         .badge-satuan-pop,
+        .rhk-progress-box,
+        .rhk-prog-current,
+        .rhk-seg,
         .btn-tactile,
         .flatpickr-calendar,
         .date-nav-btn,
@@ -851,10 +976,12 @@ $formatDisplayDecimal = static function ($val): string {
     return $formatted === '' ? '0' : $formatted;
 };
 
-$prevDay        = date('Y-m-d', strtotime($tanggal_terpilih . ' -1 day'));
-$nextDay        = date('Y-m-d', strtotime($tanggal_terpilih . ' +1 day'));
-$today          = $today ?? date('Y-m-d');
-$maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
+$prevDay               = date('Y-m-d', strtotime($tanggal_terpilih . ' -1 day'));
+$nextDay               = date('Y-m-d', strtotime($tanggal_terpilih . ' +1 day'));
+$today                 = $today ?? date('Y-m-d');
+$maxAllowedDate        = $max_future_date ?? date('Y-m-t', strtotime($today));
+$allowEditSubmittedLog = !empty($allow_edit_submitted_log);
+$isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_submitted_logs));
 ?>
 
 <div class="container-fluid px-2 px-md-3">
@@ -958,6 +1085,10 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
                 <div class="alert alert-info border-info-subtle bg-info-subtle text-info-emphasis mb-3 shadow-sm py-3 px-3 small rounded-4" role="status">
                     <strong>Rencana Kegiatan.</strong> Simpan sebagai draf terlebih dahulu. Laporan baru dapat dikirim saat hari kegiatan tiba.
                 </div>
+            <?php elseif ($isEditingSubmittedLog): ?>
+                <div class="alert alert-info border-info-subtle bg-info-subtle text-info-emphasis mb-3 shadow-sm py-3 px-3 small rounded-4" role="status">
+                    <strong>Laporan Sudah Terkirim.</strong> Anda masih dapat mengubah kegiatan, lalu klik <strong>Perbarui Laporan</strong> untuk menyimpan perubahan.
+                </div>
             <?php elseif (isset($target_status) && $target_status === 'belum_ada'): ?>
                 <div class="alert alert-danger mb-3 shadow-sm py-3 px-3 small rounded-4" role="alert">
                     <strong>Target Belum Ada.</strong> Buat target di menu <strong>Target Kinerja Bulanan</strong> terlebih dahulu.
@@ -1020,7 +1151,7 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
                             <?php if (!empty($rekap_data)): ?>
                                 <?php foreach ($rekap_data as $row): ?>
                                     <?php $currentNum = $rowIndex++; ?>
-                                    <?php $isPokokRowLocked = ($is_locked || (isset($row['status']) && $row['status'] === 'terkirim')); ?>
+                                    <?php $isPokokRowLocked = ($is_locked || (!$allowEditSubmittedLog && isset($row['status']) && $row['status'] === 'terkirim')); ?>
                                     <tr class="row-tugas-pokok">
                                         <td class="td-no text-center fw-bold ecc-text-muted-aa" data-label="Baris">
                                             <span class="nomor-baris"><?= $currentNum ?></span>
@@ -1044,7 +1175,7 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
                                                     }
                                                 }
                                                 ?>
-                                                <input type="hidden" class="target-select-hidden" value="<?= esc($row['target_id']) ?>">
+                                                <input type="hidden" class="target-select-hidden" value="<?= esc($row['target_id']) ?>" data-capaian-locked="<?= esc((float) ($row['jumlah_capaian'] ?? 0)) ?>">
                                                 <div class="readonly-box text-dark fw-semibold"><?= $targetName ?></div>
                                             </td>
                                             <td data-label="Deskripsi Kegiatan">
@@ -1054,6 +1185,7 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
                                                 <div class="readonly-box text-center fw-bold text-primary-emphasis num-tabular readonly-capaian-box" title="<?= $formatDisplayDecimal($row['jumlah_capaian']) ?> <?= esc($row['satuan'] ?? '') ?>">
                                                     <?= $formatDisplayDecimal($row['jumlah_capaian']) ?> <?= esc($row['satuan'] ?? '') ?>
                                                 </div>
+                                                <div class="rhk-progress-box d-none"></div>
                                             </td>
                                             <td data-label="Bukti Pekerjaan">
                                                 <?php
@@ -1103,9 +1235,10 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
                                             </td>
                                             <td class="col-capaian-log" data-label="Capaian">
                                                 <div class="capaian-input-group">
-                                                    <input type="number" step="0.0001" min="0.0001" max="999999999999999" name="jumlah_capaian[]" class="form-control input-capaian-num input-target-val text-center num-tabular fw-bold text-primary" placeholder="0" value="<?= esc($formatInputDecimal($row['jumlah_capaian'])) ?>" title="<?= $formatDisplayDecimal($row['jumlah_capaian']) ?>" aria-label="Jumlah Capaian Pokok baris <?= $currentNum ?>">
+                                                    <input type="text" inputmode="decimal" maxlength="20" autocomplete="off" name="jumlah_capaian[]" class="form-control input-capaian-num input-target-val text-center num-tabular fw-bold text-primary" placeholder="0" value="<?= esc($formatInputDecimal($row['jumlah_capaian'])) ?>" title="<?= $formatDisplayDecimal($row['jumlah_capaian']) ?>" aria-label="Jumlah Capaian Pokok baris <?= $currentNum ?>">
                                                     <span class="badge-capaian-satuan" title="<?= esc($row['satuan'] ?? '-') ?>"><?= esc($row['satuan'] ?? '-') ?></span>
                                                 </div>
+                                                <div class="rhk-progress-box d-none"></div>
                                             </td>
                                             <td data-label="Bukti Pekerjaan">
                                                 <input type="url" name="link_bukti[]" class="form-control form-control-sm" placeholder="https://..." value="<?= esc($row['link_bukti']) ?>" title="<?= esc($row['link_bukti']) ?>" aria-label="Tautan Bukti Pekerjaan Pokok baris <?= $currentNum ?>">
@@ -1147,9 +1280,10 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
                                     </td>
                                     <td class="col-capaian-log" data-label="Capaian">
                                         <div class="capaian-input-group">
-                                            <input type="number" step="0.0001" min="0.0001" max="999999999999999" name="jumlah_capaian[]" class="form-control input-capaian-num input-target-val text-center num-tabular fw-bold text-primary" placeholder="0" aria-label="Jumlah Capaian Pokok baris 1">
+                                            <input type="text" inputmode="decimal" maxlength="20" autocomplete="off" name="jumlah_capaian[]" class="form-control input-capaian-num input-target-val text-center num-tabular fw-bold text-primary" placeholder="0" aria-label="Jumlah Capaian Pokok baris 1">
                                             <span class="badge-capaian-satuan" title="-">-</span>
                                         </div>
+                                        <div class="rhk-progress-box d-none"></div>
                                     </td>
                                     <td data-label="Bukti Pekerjaan">
                                         <input type="url" name="link_bukti[]" class="form-control form-control-sm" placeholder="https://..." aria-label="Tautan Bukti Pekerjaan Pokok baris 1">
@@ -1181,7 +1315,7 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
                             <?php if (!empty($rekap_data_tambahan)): ?>
                                 <?php foreach ($rekap_data_tambahan as $rowTmb): ?>
                                     <?php $currentTmbNum = $rowTmbIndex++; ?>
-                                    <?php $isTmbRowLocked = ($is_locked || (isset($rowTmb['status']) && $rowTmb['status'] === 'terkirim')); ?>
+                                    <?php $isTmbRowLocked = ($is_locked || (!$allowEditSubmittedLog && isset($rowTmb['status']) && $rowTmb['status'] === 'terkirim')); ?>
                                     <tr class="row-tugas-tambahan">
                                         <td class="td-no text-center fw-bold ecc-text-muted-aa" data-label="Baris">
                                             <span class="nomor-baris-tmb"><?= $currentTmbNum ?></span>
@@ -1236,7 +1370,7 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
                                             </td>
                                             <td class="col-capaian-log" data-label="Capaian">
                                                 <div class="capaian-input-group">
-                                                    <input type="number" step="0.0001" min="0.0001" max="999999999999999" name="jumlah_capaian_tambahan[]" class="form-control input-capaian-num input-target-val text-center num-tabular fw-bold text-success-emphasis" placeholder="0" value="<?= isset($rowTmb['jumlah_capaian']) ? esc($formatInputDecimal($rowTmb['jumlah_capaian'])) : '' ?>" title="<?= isset($rowTmb['jumlah_capaian']) ? $formatDisplayDecimal($rowTmb['jumlah_capaian']) : '' ?>" aria-label="Jumlah Capaian Tambahan baris <?= $currentTmbNum ?>">
+                                                    <input type="text" inputmode="decimal" maxlength="20" autocomplete="off" name="jumlah_capaian_tambahan[]" class="form-control input-capaian-num input-target-val text-center num-tabular fw-bold text-success-emphasis" placeholder="0" value="<?= isset($rowTmb['jumlah_capaian']) ? esc($formatInputDecimal($rowTmb['jumlah_capaian'])) : '' ?>" title="<?= isset($rowTmb['jumlah_capaian']) ? $formatDisplayDecimal($rowTmb['jumlah_capaian']) : '' ?>" aria-label="Jumlah Capaian Tambahan baris <?= $currentTmbNum ?>">
                                                     <input type="text" name="satuan_tambahan[]" class="form-control input-satuan-val input-satuan-tambahan text-center" placeholder="Satuan" list="daftarSatuanStandar" value="<?= esc($rowTmb['satuan'] ?? '') ?>" title="<?= esc($rowTmb['satuan'] ?? '') ?>" aria-label="Satuan Capaian Tambahan baris <?= $currentTmbNum ?>">
                                                 </div>
                                             </td>
@@ -1261,12 +1395,14 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
                 <!-- SINGLE UNIFIED BUTTON TOOLBAR AT BOTTOM -->
                 <?php if (!$is_locked): ?>
                     <div class="d-flex justify-content-end align-items-center mt-4 gap-2 btn-action-container bento-stagger bento-stagger-3">
-                        <button type="button" id="btnSimpanSementara" class="btn <?= empty($is_future_date) ? 'btn-outline-primary fw-semibold' : 'btn-primary fw-bold' ?> btn-tactile rounded-pill shadow-sm px-4 py-2">
-                            Simpan Draf
-                        </button>
+                        <?php if (!$isEditingSubmittedLog): ?>
+                            <button type="button" id="btnSimpanSementara" class="btn <?= empty($is_future_date) ? 'btn-outline-primary fw-semibold' : 'btn-primary fw-bold' ?> btn-tactile rounded-pill shadow-sm px-4 py-2">
+                                Simpan Draf
+                            </button>
+                        <?php endif; ?>
                         <?php if (empty($is_future_date)): ?>
                             <button type="submit" class="btn btn-primary btn-tactile rounded-pill shadow-sm px-4 py-2 fw-bold">
-                                Kirim Laporan
+                                <?= $isEditingSubmittedLog ? 'Perbarui Laporan' : 'Kirim Laporan' ?>
                             </button>
                         <?php endif; ?>
                     </div>
@@ -1300,9 +1436,10 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
                     </td>
                     <td class="col-capaian-log" data-label="Capaian">
                         <div class="capaian-input-group">
-                            <input type="number" step="0.0001" min="0.0001" max="999999999999999" name="jumlah_capaian[]" class="form-control input-capaian-num input-target-val text-center num-tabular fw-bold text-primary" placeholder="0" aria-label="Jumlah Capaian Pokok">
+                            <input type="text" inputmode="decimal" maxlength="20" autocomplete="off" name="jumlah_capaian[]" class="form-control input-capaian-num input-target-val text-center num-tabular fw-bold text-primary" placeholder="0" aria-label="Jumlah Capaian Pokok">
                             <span class="badge-capaian-satuan" title="-">-</span>
                         </div>
+                        <div class="rhk-progress-box d-none"></div>
                     </td>
                     <td data-label="Bukti Pekerjaan">
                         <input type="url" name="link_bukti[]" class="form-control form-control-sm" placeholder="https://..." aria-label="Tautan Bukti Pekerjaan Pokok">
@@ -1331,7 +1468,7 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
                     </td>
                     <td class="col-capaian-log" data-label="Capaian">
                         <div class="capaian-input-group">
-                            <input type="number" step="0.0001" min="0.0001" max="999999999999999" name="jumlah_capaian_tambahan[]" class="form-control input-capaian-num input-target-val text-center num-tabular fw-bold text-success-emphasis" placeholder="0" aria-label="Jumlah Capaian Tambahan">
+                            <input type="text" inputmode="decimal" maxlength="20" autocomplete="off" name="jumlah_capaian_tambahan[]" class="form-control input-capaian-num input-target-val text-center num-tabular fw-bold text-success-emphasis" placeholder="0" aria-label="Jumlah Capaian Tambahan">
                             <input type="text" name="satuan_tambahan[]" class="form-control input-satuan-val input-satuan-tambahan text-center" placeholder="Satuan" list="daftarSatuanStandar" aria-label="Satuan Capaian Tambahan">
                         </div>
                     </td>
@@ -1360,6 +1497,198 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
     $(document).ready(function() {
         const tabelLog = $('#tabelLog tbody');
         const idNumberFormatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 4 });
+        const pctFormatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
+        const targetProgressMap = <?= json_encode($target_progress_map ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+        const isFutureDateLog = <?= !empty($is_future_date) ? 'true' : 'false' ?>;
+
+        function round4(num) {
+            return Math.round((Number(num) || 0) * 10000) / 10000;
+        }
+
+        function parseCapaianNum(raw) {
+            const cleaned = String(raw ?? '').trim().replace(',', '.');
+            if (cleaned === '') return 0;
+            const parsed = parseFloat(cleaned);
+            if (!Number.isFinite(parsed) || parsed < 0) return 0;
+            return round4(parsed);
+        }
+
+        function getRowTargetId($row) {
+            const $sel = $row.find('select[name="target_id[]"]');
+            if ($sel.length) {
+                return String($sel.val() || '').trim();
+            }
+            const $hidden = $row.find('.target-select-hidden');
+            if ($hidden.length) {
+                return String($hidden.val() || '').trim();
+            }
+            return '';
+        }
+
+        function isRowLockedSent($row) {
+            return $row.find('.target-select-hidden').length > 0 && $row.find('input[name="jumlah_capaian[]"]').length === 0;
+        }
+
+        function getRowCapaianValue($row) {
+            const $input = $row.find('input[name="jumlah_capaian[]"]');
+            if ($input.length) {
+                return parseCapaianNum($input.val());
+            }
+            const $hidden = $row.find('.target-select-hidden');
+            if ($hidden.length) {
+                return parseCapaianNum($hidden.attr('data-capaian-locked'));
+            }
+            return 0;
+        }
+
+        function recalculateAllRhkProgress(highlightTargetId) {
+            const lockedTodayByTarget = {};
+            const editingTodayByTarget = {};
+
+            tabelLog.find('tr.row-tugas-pokok').each(function() {
+                const $row = $(this);
+                const tid = getRowTargetId($row);
+                if (!tid) return;
+                const val = getRowCapaianValue($row);
+                if (isRowLockedSent($row)) {
+                    lockedTodayByTarget[tid] = round4((lockedTodayByTarget[tid] || 0) + val);
+                } else {
+                    editingTodayByTarget[tid] = round4((editingTodayByTarget[tid] || 0) + val);
+                }
+            });
+
+            tabelLog.find('tr.row-tugas-pokok').each(function() {
+                const $row = $(this);
+                const $box = $row.find('.rhk-progress-box');
+                if (!$box.length) return;
+
+                const tid = getRowTargetId($row);
+                const info = tid ? targetProgressMap[tid] : null;
+                if (!info) {
+                    $box.addClass('d-none').removeClass('is-complete').removeAttr('title').empty();
+                    return;
+                }
+
+                const targetVal = round4(info.target || 0);
+                const sentTotal = round4((Number(info.terkirim_lain) || 0) + (lockedTodayByTarget[tid] || 0));
+                const draftOther = round4(Number(info.draft_lain) || 0);
+                const editingToday = round4(editingTodayByTarget[tid] || 0);
+                const combinedTotal = round4(sentTotal + draftOther + editingToday);
+
+                const pctCombinedRaw = targetVal > 0 ? (combinedTotal / targetVal) * 100 : 0;
+                const pctDisplay = Math.round(pctCombinedRaw * 10) / 10;
+
+                // Lebar berjenjang 3 segmen (Terkirim -> Draf -> Input Aktif) tanpa melampaui 100%
+                const sentPctRaw = targetVal > 0 ? Math.max(0, (sentTotal / targetVal) * 100) : 0;
+                const draftPctRaw = targetVal > 0 ? Math.max(0, (draftOther / targetVal) * 100) : 0;
+                const inputPctRaw = targetVal > 0 ? Math.max(0, (editingToday / targetVal) * 100) : 0;
+
+                const wSent = Math.min(100, sentPctRaw);
+                const wDraft = Math.min(Math.max(0, 100 - wSent), draftPctRaw);
+                const wInput = Math.min(Math.max(0, 100 - wSent - wDraft), inputPctRaw);
+
+                const isSentComplete = targetVal > 0 && sentTotal >= targetVal;
+                const isCombinedComplete = targetVal > 0 && combinedTotal >= targetVal;
+                const isCombinedOver = targetVal > 0 && combinedTotal > targetVal;
+                const sisa = round4(Math.max(0, targetVal - combinedTotal));
+                const lebih = round4(Math.max(0, combinedTotal - targetVal));
+
+                const currentStr = idNumberFormatter.format(combinedTotal);
+                const targetStr = idNumberFormatter.format(targetVal);
+                const pctStr = pctFormatter.format(pctDisplay) + '%';
+                const inputLabel = isFutureDateLog ? 'Rencana' : 'Input';
+
+                let metaText = '';
+                if (targetVal > 0) {
+                    if (isSentComplete && sentTotal > targetVal) {
+                        metaText = 'Melebihi target (+' + idNumberFormatter.format(round4(sentTotal - targetVal)) + ')';
+                    } else if (isSentComplete) {
+                        metaText = 'Target terkirim tercapai';
+                    } else if (isCombinedOver) {
+                        metaText = 'Proyeksi melebihi target (+' + idNumberFormatter.format(lebih) + ')';
+                    } else if (isCombinedComplete) {
+                        metaText = 'Target terpenuhi setelah dikirim';
+                    } else {
+                        metaText = 'Sisa ' + idNumberFormatter.format(sisa);
+                    }
+                }
+
+                const tooltipParts = [
+                    'Terkirim: ' + idNumberFormatter.format(sentTotal),
+                    'Draf lain: ' + idNumberFormatter.format(draftOther),
+                    inputLabel + ' ini: ' + idNumberFormatter.format(editingToday)
+                ];
+                if (info.satuan) {
+                    tooltipParts.push('Satuan: ' + info.satuan);
+                }
+
+                if (!$box.find('.rhk-progress-track').length) {
+                    $box.html(
+                        '<div class="rhk-progress-header">' +
+                            '<div class="rhk-progress-numbers">' +
+                                'Total <span class="rhk-prog-current num-tabular"></span>' +
+                                ' / <span class="rhk-prog-target num-tabular"></span>' +
+                            '</div>' +
+                            '<span class="rhk-prog-pct num-tabular"></span>' +
+                        '</div>' +
+                        '<div class="rhk-progress-track" role="progressbar" aria-valuemin="0" aria-label="Progres gabungan capaian RHK">' +
+                            '<div class="rhk-seg rhk-seg-sent"></div>' +
+                            '<div class="rhk-seg rhk-seg-draft"></div>' +
+                            '<div class="rhk-seg rhk-seg-input"></div>' +
+                        '</div>' +
+                        '<div class="rhk-progress-breakdown num-tabular">' +
+                            '<span class="rhk-bk-item rhk-bk-sent"><span class="rhk-bk-dot rhk-bk-dot-sent" aria-hidden="true"></span><span class="rhk-bk-text"></span></span>' +
+                            '<span class="rhk-bk-item rhk-bk-draft d-none"><span class="rhk-bk-dot rhk-bk-dot-draft" aria-hidden="true"></span><span class="rhk-bk-text"></span></span>' +
+                            '<span class="rhk-bk-item rhk-bk-input d-none"><span class="rhk-bk-dot rhk-bk-dot-input" aria-hidden="true"></span><span class="rhk-bk-text"></span></span>' +
+                        '</div>' +
+                        '<div class="rhk-progress-meta num-tabular"></div>'
+                    );
+                }
+
+                $box.removeClass('d-none')
+                    .toggleClass('is-complete', isSentComplete)
+                    .attr('title', tooltipParts.join(' · '));
+
+                $box.find('.rhk-prog-current').text(currentStr);
+                $box.find('.rhk-prog-target').text(targetStr);
+                $box.find('.rhk-prog-pct').text(pctStr);
+                $box.find('.rhk-progress-track')
+                    .attr('aria-valuemax', targetVal)
+                    .attr('aria-valuenow', combinedTotal);
+                $box.find('.rhk-seg-sent').css('width', wSent.toFixed(1) + '%');
+                $box.find('.rhk-seg-draft').css('width', wDraft.toFixed(1) + '%');
+                $box.find('.rhk-seg-input').css('width', wInput.toFixed(1) + '%');
+
+                $box.find('.rhk-bk-sent .rhk-bk-text').text('Terkirim ' + idNumberFormatter.format(sentTotal));
+                const $bkDraft = $box.find('.rhk-bk-draft');
+                if (draftOther > 0) {
+                    $bkDraft.removeClass('d-none').find('.rhk-bk-text').text('Draf ' + idNumberFormatter.format(draftOther));
+                } else {
+                    $bkDraft.addClass('d-none');
+                }
+                const $bkInput = $box.find('.rhk-bk-input');
+                if (editingToday > 0) {
+                    $bkInput.removeClass('d-none').find('.rhk-bk-text').text(inputLabel + ' +' + idNumberFormatter.format(editingToday));
+                } else {
+                    $bkInput.addClass('d-none');
+                }
+
+                const $meta = $box.find('.rhk-progress-meta');
+                if (metaText) {
+                    $meta.text(metaText).removeClass('d-none');
+                } else {
+                    $meta.text('').addClass('d-none');
+                }
+
+                if (highlightTargetId && String(highlightTargetId) === tid) {
+                    const $valEl = $box.find('.rhk-prog-current');
+                    $valEl.addClass('rhk-val-bump');
+                    setTimeout(function() {
+                        $valEl.removeClass('rhk-val-bump');
+                    }, 180);
+                }
+            });
+        }
 
         const supportsFieldSizing = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('field-sizing', 'content');
 
@@ -1436,7 +1765,15 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
         });
 
         tabelLog.on('input change', '.input-capaian-num', function() {
+            const cleaned = String(this.value || '').replace(/[^0-9.,]/g, '');
+            if (this.value !== cleaned) {
+                this.value = cleaned;
+            }
             updateCapaianTooltip(this);
+            const $row = $(this).closest('tr.row-tugas-pokok');
+            if ($row.length) {
+                recalculateAllRhkProgress(getRowTargetId($row));
+            }
         });
         tabelLog.find('.input-capaian-num').each(function() {
             updateCapaianTooltip(this);
@@ -1485,11 +1822,14 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
             $('#formLog button[type="submit"]').prop('disabled', disabled);
         }
 
+        const isEditingSubmittedLogPage = <?= $isEditingSubmittedLog ? 'true' : 'false' ?>;
+        const defaultSubmitBtnLabel = isEditingSubmittedLogPage ? 'Perbarui Laporan' : 'Kirim Laporan';
+
         // Pulihkan tombol jika pengguna kembali lewat tombol Back browser
         window.addEventListener('pageshow', function() {
             const $submitBtn = $('#formLog button[type="submit"]');
             if ($submitBtn.length) {
-                $submitBtn.prop('disabled', false).text('Kirim Laporan');
+                $submitBtn.prop('disabled', false).text(defaultSubmitBtnLabel);
             }
             const $draftBtn = $('#btnSimpanSementara');
             if ($draftBtn.length) {
@@ -1530,7 +1870,7 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
             const deskripsiVal = row.find('textarea[name="deskripsi_kegiatan[]"]').val();
             const isRowEmpty = !targetVal && (!deskripsiVal || !deskripsiVal.trim());
             const hasTambahan = tabelLog.find('tr.row-tugas-tambahan').length > 0;
-            const canDelete = pokokRows.length > 1 || isRowEmpty || hasTambahan;
+            const canDelete = pokokRows.length > 1 || isRowEmpty || hasTambahan || Boolean(idLog);
 
             const animateRemoveRow = function() {
                 row.addClass('row-slide-out');
@@ -1539,8 +1879,21 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
                         row.find('select.select2-hidden-accessible').select2('destroy');
                     }
                     row.remove();
+                    if (tabelLog.find('tr.row-tugas-pokok').length === 0 && tabelLog.find('tr.row-tugas-tambahan').length === 0) {
+                        if (isEditingSubmittedLogPage) {
+                            window.location.href = '<?= site_url('log-kegiatan') ?>?tanggal=<?= urlencode($tanggal_terpilih) ?>';
+                            return;
+                        }
+                        const tpl = document.getElementById('templateRowPokok');
+                        if (tpl) {
+                            const emptyRow = $(tpl.content.cloneNode(true)).find('tr');
+                            $('#rowHeaderTambahan').before(emptyRow);
+                            initTargetRhkSelect(emptyRow);
+                        }
+                    }
                     updateRowNumbers();
                     updateDropdownOptions();
+                    recalculateAllRhkProgress();
                 }, 220);
             };
 
@@ -1632,7 +1985,7 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
                 newRow = templateRowTmb.clone();
                 newRow.removeClass('row-slide-out').addClass('row-slide-in');
                 newRow.find('input[name="log_tambahan_id[]"]').val('');
-                newRow.find('input[type="number"]').val('').removeAttr('title');
+                newRow.find('input.input-capaian-num').val('').removeAttr('title');
                 newRow.find('input[name="satuan_tambahan[]"]').val('').attr('title', '');
                 newRow.find('input[type="url"]').val('').removeAttr('title');
                 newRow.find('textarea').val('').css('height', '');
@@ -1664,6 +2017,10 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
                 tr.addClass('row-slide-out');
                 setTimeout(() => {
                     tr.remove();
+                    if (isEditingSubmittedLogPage && tabelLog.find('tr.row-tugas-pokok').length === 0 && tabelLog.find('tr.row-tugas-tambahan').length === 0) {
+                        window.location.href = '<?= site_url('log-kegiatan') ?>?tanggal=<?= urlencode($tanggal_terpilih) ?>';
+                        return;
+                    }
                     updateRowNumbers();
                 }, 220);
             };
@@ -1754,10 +2111,12 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
                 badge.removeClass('badge-satuan-pop');
             }, 200);
             updateDropdownOptions();
+            recalculateAllRhkProgress($sel.val());
         });
 
         initTargetRhkSelect(tabelLog);
         updateDropdownOptions();
+        recalculateAllRhkProgress();
 
         function checkUpperBounds() {
             let valid = true;
@@ -1897,9 +2256,12 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
 
             if (!isValid) {
                 e.preventDefault();
+                let draftHint = $('#btnSimpanSementara').length
+                    ? `<p class="mt-2 ecc-text-muted-aa mb-0">Gunakan tombol <b>Simpan Draf</b> jika belum selesai.</p>`
+                    : '';
                 let hintHtml = `<div class="text-start small mt-2"><p class="mb-2 text-danger fw-bold">Periksa kembali kolom berikut:</p><ul class="ps-3 mb-0">` +
                     errorHints.map(h => `<li class="mb-1">${h}</li>`).join('') +
-                    `</ul><p class="mt-2 ecc-text-muted-aa mb-0">Gunakan tombol <b>Simpan Draf</b> jika belum selesai.</p></div>`;
+                    `</ul>${draftHint}</div>`;
 
                 if (typeof Swal !== 'undefined') {
                     Swal.fire({
@@ -1915,7 +2277,7 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
             }
 
             let submitBtn = $(this).find('button[type="submit"]');
-            submitBtn.html('<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Mengirim...').prop('disabled', true);
+            submitBtn.html('<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> ' + (isEditingSubmittedLogPage ? 'Menyimpan...' : 'Mengirim...')).prop('disabled', true);
             $('#btnSimpanSementara').prop('disabled', true);
             setRowControlsDisabled(true);
         });
@@ -1934,6 +2296,9 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
 
             let btn = $(this);
             let originalText = btn.html();
+            let isSolidPrimary = btn.hasClass('btn-primary');
+            let baseVariantClass = isSolidPrimary ? 'btn-primary' : 'btn-outline-primary';
+            let successVariantClass = isSolidPrimary ? 'btn-success' : 'btn-outline-success';
 
             setRowControlsDisabled(true);
             btn.html('<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Menyimpan...').prop('disabled', true);
@@ -1950,7 +2315,7 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
                     }
 
                     if (response.success) {
-                        btn.html('Tersimpan').removeClass('btn-outline-primary').addClass('btn-outline-success');
+                        btn.html('Tersimpan').removeClass(baseVariantClass).addClass(successVariantClass);
 
                         if (response.new_ids) {
                             tabelLog.find('tr.row-tugas-pokok').each(function(idx) {
@@ -1987,7 +2352,7 @@ $maxAllowedDate = $max_future_date ?? date('Y-m-t', strtotime($today));
                         }
 
                         setTimeout(() => {
-                            btn.html(originalText).removeClass('btn-outline-success').addClass('btn-outline-primary').prop('disabled', false);
+                            btn.html(originalText).removeClass(successVariantClass).addClass(baseVariantClass).prop('disabled', false);
                         }, 2500);
                     } else {
                         if (typeof Swal !== 'undefined') {

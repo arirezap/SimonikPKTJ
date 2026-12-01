@@ -337,7 +337,39 @@
                 </div>
             </div>
 
-            <!-- 5. TAMPILAN KALENDER HEATMAP & LAPORAN HARIAN BERBASIS TAHUN -->
+            <!-- 5. IZIN UBAH LAPORAN HARIAN TERKIRIM -->
+            <div class="col-12">
+                <div class="card border-0 shadow-sm rounded-4 overflow-hidden setting-card <?= !empty($isEditSubmittedLogActive) ? 'border-success-subtle' : '' ?>" id="cardEditSubmittedLog">
+                    <div class="card-header bg-light-subtle py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center gap-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-circle d-flex align-items-center justify-content-center fw-bold" style="width: 32px; height: 32px; font-size: 0.85rem;">5</span>
+                            <div>
+                                <h6 class="fw-bold text-dark mb-0">Izin Ubah Laporan Harian Terkirim</h6>
+                                <span class="text-muted" style="font-size: 0.75rem;">Izinkan semua pegawai mengubah laporan harian setelah dikirim ke atasan langsung masing-masing</span>
+                            </div>
+                        </div>
+                        <div class="form-check form-switch fs-5 m-0">
+                            <input class="form-check-input cursor-pointer" type="checkbox" role="switch" name="enable_edit_submitted_log" value="1" id="switchEditSubmittedLog" aria-label="Saklar izin ubah laporan harian terkirim" <?= !empty($isEditSubmittedLogActive) ? 'checked' : '' ?>>
+                        </div>
+                    </div>
+                    <div class="card-body p-3 p-md-4">
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                            <span class="badge <?= !empty($isEditSubmittedLogActive) ? 'bg-success-subtle text-success-emphasis border border-success-subtle' : 'bg-secondary-subtle text-secondary border border-secondary-subtle' ?> px-3 py-1 rounded-pill small fw-semibold" id="badgeEditSubmittedLog">
+                                <?= !empty($isEditSubmittedLogActive) ? 'Aktif (ON) — Pegawai Dapat Ubah' : 'Nonaktif (OFF) — Terkunci Setelah Kirim' ?>
+                            </span>
+                            <span class="text-muted small" style="font-size: 0.75rem;">Menu: Lapor Kegiatan Harian</span>
+                        </div>
+                        <p class="text-muted small mb-2">
+                            Jika <strong>Aktif (ON)</strong>, semua pegawai dapat mengubah, menambah, atau menghapus laporan hariannya meskipun sudah dikirim ke atasan langsung masing-masing. Jika <strong>Nonaktif (OFF)</strong>, laporan harian yang sudah dikirim otomatis terkunci hingga dibuka izin revisi oleh atasan.
+                        </p>
+                        <div class="form-text text-muted small mt-2 pt-2 border-top" style="font-size: 0.75rem;">
+                            Batas waktu pelaporan (Kunci Laporan Bulan Lalu dan Toleransi Harian) tetap berlaku sesuai pengaturan di atas.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6. TAMPILAN KALENDER HEATMAP & LAPORAN HARIAN BERBASIS TAHUN -->
             <div class="col-12">
                 <div class="card border-0 shadow-sm rounded-4 overflow-hidden setting-card" id="cardHeatmapSettings">
                     <div class="card-header bg-light-subtle py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center">
@@ -598,6 +630,28 @@
                 if (cardMaint) {
                     cardMaint.style.border = '';
                     cardMaint.classList.remove('border-warning', 'shadow');
+                }
+            }
+        });
+    }
+
+    const switchEditSubmitted = document.getElementById('switchEditSubmittedLog');
+    const badgeEditSubmitted  = document.getElementById('badgeEditSubmittedLog');
+    const cardEditSubmitted   = document.getElementById('cardEditSubmittedLog');
+
+    if (switchEditSubmitted && badgeEditSubmitted) {
+        switchEditSubmitted.addEventListener('change', function() {
+            if (this.checked) {
+                badgeEditSubmitted.className = 'badge bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-1 rounded-pill small fw-semibold';
+                badgeEditSubmitted.textContent = 'Aktif (ON) — Pegawai Dapat Ubah';
+                if (cardEditSubmitted) {
+                    cardEditSubmitted.classList.add('border-success-subtle');
+                }
+            } else {
+                badgeEditSubmitted.className = 'badge bg-secondary-subtle text-secondary border border-secondary-subtle px-3 py-1 rounded-pill small fw-semibold';
+                badgeEditSubmitted.textContent = 'Nonaktif (OFF) — Terkunci Setelah Kirim';
+                if (cardEditSubmitted) {
+                    cardEditSubmitted.classList.remove('border-success-subtle');
                 }
             }
         });

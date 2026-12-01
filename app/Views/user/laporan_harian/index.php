@@ -213,6 +213,9 @@
     }
 
     /* Select2 Bootstrap 5 (8-Point Grid Alignment) */
+    .select2-container--bootstrap-5 {
+        width: 100% !important;
+    }
     .select2-container--bootstrap-5 .select2-selection--single {
         min-height: 36px !important;
         padding: 4px 32px 4px 12px !important;
@@ -234,10 +237,22 @@
         border-color: #0d6efd !important;
         box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.15) !important;
     }
+    .select2-container--open .select2-dropdown {
+        z-index: 1060;
+    }
     .select2-dropdown {
         border-radius: 8px !important;
         border-color: #e2e8f0 !important;
         box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08) !important;
+    }
+    .select2-container--bootstrap-5 .select2-dropdown .select2-search {
+        padding: 8px !important;
+    }
+    .select2-container--bootstrap-5 .select2-dropdown .select2-search .select2-search__field {
+        min-height: 36px !important;
+        border-radius: 8px !important;
+        padding: 6px 12px !important;
+        font-size: 0.875rem !important;
     }
 
     /* Kartu Responsif Mobile (< 768px) Tanpa Duplikasi Input */
@@ -756,12 +771,12 @@
                         <?php if (!empty($is_super) && !empty($daftar_unit_grouped)): ?>
                         <div class="col-12 col-md-3">
                             <label for="filterStafUnit" class="form-label fw-semibold text-dark mb-1" style="font-size: 0.75rem;">Unit Kerja</label>
-                            <select id="filterStafUnit" name="unit_kerja" class="form-select ecc-control-sm shadow-sm filter-select" onchange="this.form.submit()">
+                            <select id="filterStafUnit" name="unit_kerja" class="form-select ecc-control-sm shadow-sm filter-select-unit">
                                 <option value="">Semua Unit Kerja</option>
                                 <?php foreach ($daftar_unit_grouped as $groupLabel => $groupUnits): ?>
                                     <optgroup label="<?= esc($groupLabel) ?>">
                                         <?php foreach ($groupUnits as $u): ?>
-                                            <option value="<?= esc($u['nama_unit']) ?>" <?= ($unit_kerja_terpilih == $u['nama_unit']) ? 'selected' : '' ?>>
+                                            <option value="<?= esc($u['nama_unit']) ?>" data-search="<?= esc($u['nama_unit'] . ' ' . $groupLabel) ?>" <?= ($unit_kerja_terpilih == $u['nama_unit']) ? 'selected' : '' ?>>
                                                 <?= esc($u['label']) ?>
                                             </option>
                                         <?php endforeach; ?>
@@ -773,12 +788,13 @@
                         <div class="col-12 <?= (!empty($is_super) && !empty($daftar_unit_grouped)) ? 'col-md-4' : 'col-md-5' ?>">
                             <label for="filterStafId" class="form-label fw-semibold text-dark mb-1" style="font-size: 0.75rem;">Pilih Staf</label>
                             <select id="filterStafId" name="staf_id" class="form-select ecc-control-sm shadow-sm filter-select-staf">
-                                <option value="">Pilih Staf</option>
+                                <option value="">Cari &amp; Pilih Staf...</option>
                                 <?php if (!empty($daftar_staf_grouped) && count($daftar_staf_grouped) > 1): ?>
                                     <?php foreach ($daftar_staf_grouped as $stafGroup): ?>
                                         <optgroup label="<?= esc($stafGroup['label']) ?>">
                                             <?php foreach ($stafGroup['members'] as $s): ?>
-                                                <option value="<?= esc($s['id']) ?>" <?= ($s['id'] == $staf_id_terpilih) ? 'selected' : '' ?>>
+                                                <?php $searchTokens = trim(($s['nama_lengkap'] ?? '') . ' ' . ($s['nip'] ?? '') . ' ' . ($s['jabatan'] ?? '') . ' ' . ($s['unit'] ?? '') . ' ' . ($stafGroup['label'] ?? '')); ?>
+                                                <option value="<?= esc($s['id']) ?>" data-search="<?= esc($searchTokens) ?>" <?= ($s['id'] == $staf_id_terpilih) ? 'selected' : '' ?>>
                                                     <?= esc($s['nama_lengkap']) ?> - <?= esc($s['jabatan']) ?>
                                                 </option>
                                             <?php endforeach; ?>
@@ -786,7 +802,8 @@
                                     <?php endforeach; ?>
                                 <?php else: ?>
                                     <?php foreach ($daftar_staf as $s): ?>
-                                        <option value="<?= esc($s['id']) ?>" <?= ($s['id'] == $staf_id_terpilih) ? 'selected' : '' ?>>
+                                        <?php $searchTokens = trim(($s['nama_lengkap'] ?? '') . ' ' . ($s['nip'] ?? '') . ' ' . ($s['jabatan'] ?? '') . ' ' . ($s['unit'] ?? '')); ?>
+                                        <option value="<?= esc($s['id']) ?>" data-search="<?= esc($searchTokens) ?>" <?= ($s['id'] == $staf_id_terpilih) ? 'selected' : '' ?>>
                                             <?= esc($s['nama_lengkap']) ?> - <?= esc($s['jabatan']) ?>
                                         </option>
                                     <?php endforeach; ?>
@@ -2338,44 +2355,99 @@
             }
         }
 
-        const $filterStaf = $('#filterStafId');
-        if ($filterStaf.length) {
-            $filterStaf.data('prev-val', $filterStaf.val());
+        function customMultiKeywordMatcher(params, data) {
+            const term = $.trim(params.term || '').toLowerCase();
+            if (term === '') {
+                return data;
+            }
+            const keywords = term.split(/\s+/).filter(Boolean);
+
+            if (Array.isArray(data.children)) {
+                const groupLabel = String(data.text || '').toLowerCase();
+                const filteredChildren = [];
+                data.children.forEach(function(child) {
+                    const el = child.element;
+                    const extraSearch = el ? String($(el).attr('data-search') || '') : '';
+                    const haystack = (String(child.text || '') + ' ' + extraSearch + ' ' + groupLabel).toLowerCase();
+                    if (keywords.every(function(kw) { return haystack.indexOf(kw) !== -1; })) {
+                        filteredChildren.push(child);
+                    }
+                });
+                if (filteredChildren.length) {
+                    return $.extend({}, data, { children: filteredChildren });
+                }
+                return null;
+            }
+
+            const el = data.element;
+            const extraSearch = el ? String($(el).attr('data-search') || '') : '';
+            const haystack = (String(data.text || '') + ' ' + extraSearch).toLowerCase();
+            return keywords.every(function(kw) { return haystack.indexOf(kw) !== -1; }) ? data : null;
+        }
+
+        function initSearchableFilter($el, opts) {
+            if (!$el.length) return;
+            $el.data('prev-val', $el.val());
             if (typeof $.fn.select2 !== 'undefined') {
-                $filterStaf.select2({
+                if ($el.hasClass('select2-hidden-accessible')) {
+                    $el.select2('destroy');
+                }
+                $el.select2({
                     theme: 'bootstrap-5',
                     width: '100%',
-                    placeholder: 'Cari Nama Pegawai / Staf...',
+                    minimumResultsForSearch: 0,
+                    placeholder: opts.placeholder,
                     allowClear: false,
+                    matcher: customMultiKeywordMatcher,
                     language: {
                         noResults: function() {
-                            return 'Pegawai tidak ditemukan';
+                            return opts.noResultsText;
                         }
                     }
                 });
-                $filterStaf.on('select2:opening', function() {
+                $el.off('.eccSearch').on('select2:opening.eccSearch', function() {
                     $(this).data('prev-val', $(this).val());
-                });
-                $filterStaf.on('select2:open', function() {
+                }).on('select2:open.eccSearch', function() {
                     setTimeout(function() {
-                        const searchField = document.querySelector('.select2-search__field');
-                        if (searchField) searchField.focus();
-                    }, 50);
-                });
-                $filterStaf.on('select2:select', function() {
+                        const searchField = document.querySelector('.select2-container--open .select2-search__field');
+                        if (searchField) {
+                            searchField.setAttribute('placeholder', opts.searchPlaceholder);
+                            searchField.focus();
+                        }
+                    }, 30);
+                }).on('select2:select.eccSearch', function() {
                     const prevVal = $(this).data('prev-val') || '';
                     confirmAndSubmitFilter($(this), prevVal, true);
                 });
             } else {
-                $filterStaf.on('focus', function() {
+                $el.off('.eccSearch').on('focus.eccSearch', function() {
                     $(this).data('prev-val', $(this).val());
-                });
-                $filterStaf.on('change', function() {
+                }).on('change.eccSearch', function() {
                     const prevVal = $(this).data('prev-val') || '';
                     confirmAndSubmitFilter($(this), prevVal, false);
                 });
             }
         }
+
+        function setupStafSearchFilters() {
+            initSearchableFilter($('#filterStafUnit'), {
+                placeholder: 'Semua Unit Kerja',
+                searchPlaceholder: 'Ketik nama unit kerja...',
+                noResultsText: 'Unit kerja tidak ditemukan'
+            });
+            initSearchableFilter($('#filterStafId'), {
+                placeholder: 'Cari & Pilih Staf...',
+                searchPlaceholder: 'Ketik nama, NIP, jabatan, atau unit...',
+                noResultsText: 'Pegawai tidak ditemukan'
+            });
+        }
+
+        setupStafSearchFilters();
+
+        // Pastikan lebar & kotak pencarian Select2 terinisialisasi sempurna saat tab Persetujuan Target Staf dibuka
+        $('#staf-tab').on('shown.bs.tab', function() {
+            setupStafSearchFilters();
+        });
 
         $(document).on('change', '.filter-select', function(e) {
             if (isFormDirty) {

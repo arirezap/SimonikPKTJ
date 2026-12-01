@@ -250,7 +250,7 @@ class LaporanHarianController extends BaseController
             $periodDate = sprintf('%04d-%02d-01', (int)$tahunTerpilih, (int)$bulanTerpilih);
             $periodMonth = date('Y-m', strtotime($periodDate));
 
-            $builder = $userModel->select('id, nama_lengkap, jabatan, unit, role, status_pegawai, tmt_selesai, atasan_id')
+            $builder = $userModel->select('id, nama_lengkap, nip, jabatan, unit, role, status_pegawai, tmt_selesai, atasan_id')
                                  ->where('id !=', $userId)
                                  ->where('username !=', 'admin')
                                  ->groupStart()
@@ -284,7 +284,7 @@ class LaporanHarianController extends BaseController
             if (hasRole('kepegawaian')) {
                 $db = \Config\Database::connect();
                 $tubelIds = array_column($db->table('user_roles')->select('user_id')->where('role_name', 'tugas_belajar')->get()->getResultArray(), 'user_id');
-                $tubelBuilder = $userModel->select('id, nama_lengkap, jabatan, unit, role, status_pegawai, tmt_selesai, atasan_id')
+                $tubelBuilder = $userModel->select('id, nama_lengkap, nip, jabatan, unit, role, status_pegawai, tmt_selesai, atasan_id')
                                           ->groupStart()
                                           ->where('role', 'tugas_belajar');
                 if (!empty($tubelIds)) {

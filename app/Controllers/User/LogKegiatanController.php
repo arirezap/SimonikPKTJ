@@ -92,6 +92,80 @@ class LogKegiatanController extends BaseController
         $logTambahanModel = new LogTugasTambahan();
         $rekapDataTambahan = $logTambahanModel->getLogByDate($userId, $tanggalTerpilih);
 
+        // Hitung akumulasi realisasi bulanan per Target RHK dari tanggal lain di bulan yang sama
+        // (tanggal terpilih dihitung secara live di sisi klien agar tidak terjadi penghitungan ganda)
+        $startDateMonth = sprintf('%04d-%02d-01', $tahunTerpilih, $bulanTerpilih);
+        $endDateMonth   = date('Y-m-t', strtotime($startDateMonth));
+
+        $targetIdsMonth = [];
+        foreach ($daftarTarget as $tRow) {
+            $tid = (int) ($tRow['id'] ?? 0);
+            if ($tid > 0) {
+                $targetIdsMonth[$tid] = $tid;
+            }
+        }
+        foreach ($rekapData as $rRow) {
+            $tid = (int) ($rRow['target_id'] ?? 0);
+            if ($tid > 0) {
+                $targetIdsMonth[$tid] = $tid;
+            }
+        }
+
+        $otherDatesAgg = [];
+        if (!empty($targetIdsMonth)) {
+            $aggRows = $logModel->select("target_id,
+                    SUM(CASE WHEN status = 'terkirim' THEN COALESCE(jumlah_capaian, 0) ELSE 0 END) AS total_terkirim_lain,
+                    SUM(CASE WHEN status = 'draft' THEN COALESCE(jumlah_capaian, 0) ELSE 0 END) AS total_draft_lain,
+                    SUM(COALESCE(jumlah_capaian, 0)) AS total_lain")
+                ->where('user_id', $userId)
+                ->whereIn('target_id', array_values($targetIdsMonth))
+                ->where('tanggal_kegiatan >=', $startDateMonth)
+                ->where('tanggal_kegiatan <=', $endDateMonth)
+                ->where('tanggal_kegiatan !=', $tanggalTerpilih)
+                ->groupBy('target_id')
+                ->findAll();
+
+            foreach ($aggRows as $ar) {
+                $tid = (int) $ar['target_id'];
+                $otherDatesAgg[$tid] = [
+                    'terkirim_lain' => round((float) ($ar['total_terkirim_lain'] ?? 0), 4),
+                    'draft_lain'    => round((float) ($ar['total_draft_lain'] ?? 0), 4),
+                    'total_lain'    => round((float) ($ar['total_lain'] ?? 0), 4),
+                ];
+            }
+        }
+
+        $targetProgressMap = [];
+        foreach ($daftarTarget as $tRow) {
+            $tid = (int) ($tRow['id'] ?? 0);
+            if ($tid <= 0) {
+                continue;
+            }
+            $agg = $otherDatesAgg[$tid] ?? ['terkirim_lain' => 0.0, 'draft_lain' => 0.0, 'total_lain' => 0.0];
+            $targetProgressMap[$tid] = [
+                'id'            => $tid,
+                'target'        => round((float) ($tRow['target_bulanan'] ?? 0), 4),
+                'satuan'        => (string) ($tRow['satuan'] ?? ''),
+                'terkirim_lain' => $agg['terkirim_lain'],
+                'draft_lain'    => $agg['draft_lain'],
+                'base_lain'     => $agg['total_lain'],
+            ];
+        }
+        foreach ($rekapData as $rRow) {
+            $tid = (int) ($rRow['target_id'] ?? 0);
+            if ($tid > 0 && !isset($targetProgressMap[$tid])) {
+                $agg = $otherDatesAgg[$tid] ?? ['terkirim_lain' => 0.0, 'draft_lain' => 0.0, 'total_lain' => 0.0];
+                $targetProgressMap[$tid] = [
+                    'id'            => $tid,
+                    'target'        => round((float) ($rRow['target_bulanan'] ?? 0), 4),
+                    'satuan'        => (string) ($rRow['satuan'] ?? ''),
+                    'terkirim_lain' => $agg['terkirim_lain'],
+                    'draft_lain'    => $agg['draft_lain'],
+                    'base_lain'     => $agg['total_lain'],
+                ];
+            }
+        }
+
         $today = date('Y-m-d');
         $tomorrow = date('Y-m-d', strtotime('+1 day'));
         $endOfMonth = date('Y-m-t', strtotime($today));
@@ -109,26 +183,27 @@ class LogKegiatanController extends BaseController
 
         $isLocked = false;
         $lockReason = '';
+        $allowEditSubmittedLog = $this->isEditSubmittedLogAllowed();
 
-        // Deteksi apakah ada data eksisting berstatus draf revisi (izin buka kunci atasan) pada tanggal lampau
+        // Deteksi apakah ada data eksisting berstatus terkirim atau draf revisi (izin buka kunci atasan)
+        $hasSubmittedLogs = false;
         $isRevision = false;
         if (!empty($rekapData) || !empty($rekapDataTambahan)) {
-            $hasSent = false;
             foreach ($rekapData as $r) {
                 if (isset($r['status']) && $r['status'] === 'terkirim') {
-                    $hasSent = true;
+                    $hasSubmittedLogs = true;
                     break;
                 }
             }
-            if (!$hasSent) {
+            if (!$hasSubmittedLogs) {
                 foreach ($rekapDataTambahan as $rT) {
                     if (isset($rT['status']) && $rT['status'] === 'terkirim') {
-                        $hasSent = true;
+                        $hasSubmittedLogs = true;
                         break;
                     }
                 }
             }
-            if (!$hasSent && $tanggalTerpilih <= $today) {
+            if (!$hasSubmittedLogs && $tanggalTerpilih <= $today) {
                 $isRevision = true;
             }
         }
@@ -153,7 +228,7 @@ class LogKegiatanController extends BaseController
                 $lockReason = ($targetStatus === 'belum_ada') 
                     ? 'Target Kinerja Bulanan untuk bulan ini belum dibuat.' 
                     : 'Target Kinerja Bulanan untuk bulan ini belum disetujui atasan.';
-            } else {
+            } elseif (!$allowEditSubmittedLog) {
                 // 4. Cek apakah laporan pada tanggal terpilih sudah pernah dikirim ke atasan
                 if (!empty($rekapData)) {
                     foreach ($rekapData as $row) {
@@ -234,11 +309,14 @@ class LogKegiatanController extends BaseController
             'is_future_date'      => $isFutureDate,
             'is_tomorrow'         => $isTomorrow,
             'daftar_target'       => $daftarTarget,
+            'target_progress_map' => $targetProgressMap,
             'rekap_data'          => $rekapData,
             'rekap_data_tambahan' => $rekapDataTambahan,
-            'is_locked'           => $isLocked,
-            'lock_reason'         => $lockReason,
-            'target_status'       => $targetStatus,
+            'is_locked'                => $isLocked,
+            'lock_reason'              => $lockReason,
+            'allow_edit_submitted_log' => $allowEditSubmittedLog,
+            'has_submitted_logs'       => $hasSubmittedLogs,
+            'target_status'            => $targetStatus,
             'date_status_map'     => $flatpickrDateStatus,
             'holiday_map'         => $holidayMap
         ];
@@ -261,26 +339,27 @@ class LogKegiatanController extends BaseController
         $logTambahanModel = new LogTugasTambahan();
         $existingData = $logModel->getLogWithTarget($userId, $tanggal);
         $existingTambahanData = $logTambahanModel->getLogByDate($userId, $tanggal);
+        $allowEditSubmittedLog = $this->isEditSubmittedLogAllowed();
 
-        // Deteksi apakah ada data eksisting berstatus draf revisi (izin buka kunci atasan) pada tanggal lampau
+        // Deteksi apakah ada data eksisting berstatus terkirim atau draf revisi (izin buka kunci atasan)
+        $hasSubmittedLogs = false;
         $isRevision = false;
         if (!empty($existingData) || !empty($existingTambahanData)) {
-            $hasSent = false;
             foreach ($existingData as $r) {
                 if (isset($r['status']) && $r['status'] === 'terkirim') {
-                    $hasSent = true;
+                    $hasSubmittedLogs = true;
                     break;
                 }
             }
-            if (!$hasSent) {
+            if (!$hasSubmittedLogs) {
                 foreach ($existingTambahanData as $rT) {
                     if (isset($rT['status']) && $rT['status'] === 'terkirim') {
-                        $hasSent = true;
+                        $hasSubmittedLogs = true;
                         break;
                     }
                 }
             }
-            if (!$hasSent && $tanggal <= date('Y-m-d')) {
+            if (!$hasSubmittedLogs && $tanggal <= date('Y-m-d')) {
                 $isRevision = true;
             }
         }
@@ -365,30 +444,29 @@ class LogKegiatanController extends BaseController
         }
 
         // Pengecekan keamanan: Apakah laporan hari ini telah dikunci?
-        if (!hasRole('admin')) {
-            foreach ($existingData as $row) {
-                if (isset($row['status']) && $row['status'] === 'terkirim') {
-                    if ($this->request->isAJAX()) {
-                        return $this->response->setJSON(['success' => false, 'message' => 'Laporan tanggal ini sudah dikunci.', 'csrf_hash' => csrf_hash()]);
-                    }
-                    return redirect()->back()->with('error', 'Laporan tanggal ini sudah dikunci.');
-                }
+        if (!hasRole('admin') && !$allowEditSubmittedLog && $hasSubmittedLogs) {
+            if ($this->request->isAJAX()) {
+                return $this->response->setJSON(['success' => false, 'message' => 'Laporan tanggal ini sudah dikunci.', 'csrf_hash' => csrf_hash()]);
             }
-            foreach ($existingTambahanData as $rowTmb) {
-                if (isset($rowTmb['status']) && $rowTmb['status'] === 'terkirim') {
-                    if ($this->request->isAJAX()) {
-                        return $this->response->setJSON(['success' => false, 'message' => 'Laporan tanggal ini sudah dikunci.', 'csrf_hash' => csrf_hash()]);
-                    }
-                    return redirect()->back()->with('error', 'Laporan tanggal ini sudah dikunci.');
-                }
-            }
+            return redirect()->back()->with('error', 'Laporan tanggal ini sudah dikunci.');
         }
 
-        // Buat lookup status Tambahan yang sudah terkirim (agar tidak di-overwrite)
+        // Laporan yang sudah terkirim tidak boleh diturunkan kembali menjadi draf melalui simpan sementara
+        if ($hasSubmittedLogs && $isDraft) {
+            $msg = 'Laporan yang sudah dikirim hanya dapat diperbarui melalui tombol Perbarui Laporan.';
+            if ($this->request->isAJAX()) {
+                return $this->response->setJSON(['success' => false, 'message' => $msg, 'csrf_hash' => csrf_hash()]);
+            }
+            return redirect()->back()->with('error', $msg);
+        }
+
+        // Buat lookup status Tambahan eksisting (dan daftar terkunci jika mode ubah terkirim nonaktif)
         $lockedTambahanIds = [];
+        $existingTambahanById = [];
         foreach ($existingTambahanData as $row) {
-            if (isset($row['status']) && $row['status'] === 'terkirim') {
-                $lockedTambahanIds[] = $row['id'];
+            $existingTambahanById[(int) $row['id']] = $row;
+            if (!$allowEditSubmittedLog && !hasRole('admin') && isset($row['status']) && $row['status'] === 'terkirim') {
+                $lockedTambahanIds[] = (int) $row['id'];
             }
         }
 
@@ -696,6 +774,28 @@ class LogKegiatanController extends BaseController
                 ];
 
                 if ($candidateTmbId > 0 && isset($validExistingTambahanIds[$candidateTmbId])) {
+                    $oldTmb = $existingTambahanById[$candidateTmbId] ?? null;
+                    $isUnchangedSubmitted = $oldTmb !== null
+                        && ($oldTmb['status'] ?? '') === 'terkirim'
+                        && trim((string) ($oldTmb['deskripsi_kegiatan'] ?? '')) === $cleanDescTmb
+                        && abs((float) ($oldTmb['jumlah_capaian'] ?? 0) - (float) $capaianValNumTmb) < 0.00001
+                        && trim((string) ($oldTmb['satuan'] ?? '')) === $satuanTmb
+                        && trim((string) ($oldTmb['link_bukti'] ?? '')) === (string) ($linkBuktiTmb ?? '');
+
+                    if ($isUnchangedSubmitted) {
+                        $rowTmbData['status_approval']  = $oldTmb['status_approval'] ?? ($isDirektur ? 'disetujui' : 'menunggu_persetujuan');
+                        $rowTmbData['nilai_capaian']    = $oldTmb['nilai_capaian'] ?? null;
+                        $rowTmbData['status_penilaian'] = $oldTmb['status_penilaian'] ?? null;
+                        $rowTmbData['penilai_id']       = $oldTmb['penilai_id'] ?? null;
+                        $rowTmbData['penilaian_at']     = $oldTmb['penilaian_at'] ?? null;
+                    } else {
+                        // Reset nilai capaian bila isi tugas tambahan yang sudah dinilai diubah
+                        $rowTmbData['nilai_capaian']    = null;
+                        $rowTmbData['status_penilaian'] = null;
+                        $rowTmbData['penilai_id']       = null;
+                        $rowTmbData['penilaian_at']     = null;
+                    }
+
                     $rowTmbData['id'] = $candidateTmbId;
                     $dataTambahanToUpdate[] = $rowTmbData;
                     $allTambahanIds[$index] = $candidateTmbId; // Catat ID existing
@@ -767,10 +867,14 @@ class LogKegiatanController extends BaseController
         if (!$isDraft && $atasanIdPeriode !== null) {
             try {
                 helper('notification');
+                $notifTitle = $hasSubmittedLogs ? 'Pembaruan Laporan Harian' : 'Laporan Harian Baru';
+                $notifText  = $hasSubmittedLogs
+                    ? $currentUser['nama_lengkap'] . " memperbarui Laporan Harian untuk tanggal $tanggal."
+                    : $currentUser['nama_lengkap'] . " mengirimkan Laporan Harian untuk tanggal $tanggal.";
                 send_notification(
                     $atasanIdPeriode,
-                    'Laporan Harian Baru',
-                    $currentUser['nama_lengkap'] . " mengirimkan Laporan Harian untuk tanggal $tanggal.",
+                    $notifTitle,
+                    $notifText,
                     site_url('penilaian-kinerja')
                 );
             } catch (\Throwable $e) {
@@ -804,21 +908,26 @@ class LogKegiatanController extends BaseController
 
         if (function_exists('log_audit')) {
             log_audit(
-                'SUBMIT_LOG_HARIAN',
+                $hasSubmittedLogs ? 'UPDATE_SUBMITTED_LOG_HARIAN' : 'SUBMIT_LOG_HARIAN',
                 'log_kegiatan_harian',
                 $userId,
                 null,
                 [
-                    'tanggal'         => $tanggal,
-                    'jumlah_pokok'    => count($dataToUpdate) + count($dataToInsert),
-                    'jumlah_tambahan' => count($dataTambahanToUpdate) + count($dataTambahanToInsert),
-                    'mode'            => 'terkirim'
+                    'tanggal'            => $tanggal,
+                    'jumlah_pokok'       => count($dataToUpdate) + count($dataToInsert),
+                    'jumlah_tambahan'    => count($dataTambahanToUpdate) + count($dataTambahanToInsert),
+                    'mode'               => 'terkirim',
+                    'is_edit_submitted'  => $hasSubmittedLogs
                 ]
             );
         }
 
-        return redirect()->to('/log-kegiatan')
-                         ->with('success', 'Laporan kegiatan berhasil dikirim.');
+        $successMsg = $hasSubmittedLogs
+            ? 'Perubahan laporan kegiatan berhasil disimpan.'
+            : 'Laporan kegiatan berhasil dikirim.';
+
+        return redirect()->to('/log-kegiatan?tanggal=' . urlencode($tanggal))
+                         ->with('success', $successMsg);
     }
     
     public function hapus()
@@ -837,7 +946,7 @@ class LogKegiatanController extends BaseController
                 if ($lockCheck['is_locked']) {
                     return $this->response->setJSON(['success' => false, 'message' => 'Laporan terkunci: ' . $lockCheck['reason'], 'csrf_hash' => csrf_hash()]);
                 }
-                if (!hasRole('admin') && isset($row['status']) && $row['status'] === 'terkirim') {
+                if (!hasRole('admin') && !$this->isEditSubmittedLogAllowed() && isset($row['status']) && $row['status'] === 'terkirim') {
                     return $this->response->setJSON(['success' => false, 'message' => 'Laporan yang sudah terkirim tidak dapat dihapus.', 'csrf_hash' => csrf_hash()]);
                 }
                 $logModel->delete($id);
@@ -890,7 +999,7 @@ class LogKegiatanController extends BaseController
         $existingTambahan = $logTambahanModel->where('user_id', $userId)->where('tanggal_kegiatan', $tanggal)->findAll();
 
         // LKH-02: Pengecekan apakah laporan pada tanggal ini sudah dikirim/terkunci
-        if (!hasRole('admin') && !$isDirektur) {
+        if (!hasRole('admin') && !$isDirektur && !$this->isEditSubmittedLogAllowed()) {
             $isAnySent = false;
             foreach ($existingPokok as $r) {
                 if (isset($r['status']) && $r['status'] === 'terkirim') {
@@ -1156,7 +1265,7 @@ class LogKegiatanController extends BaseController
                 if ($lockCheck['is_locked']) {
                     return $this->response->setJSON(['success' => false, 'message' => 'Laporan terkunci: ' . $lockCheck['reason'], 'csrf_hash' => csrf_hash()]);
                 }
-                if (!hasRole('admin') && isset($row['status']) && $row['status'] === 'terkirim') {
+                if (!hasRole('admin') && !$this->isEditSubmittedLogAllowed() && isset($row['status']) && $row['status'] === 'terkirim') {
                     return $this->response->setJSON(['success' => false, 'message' => 'Tugas tambahan yang sudah terkirim tidak dapat dihapus.', 'csrf_hash' => csrf_hash()]);
                 }
                 $logTambahanModel->delete($id);
@@ -1427,6 +1536,15 @@ class LogKegiatanController extends BaseController
         }
 
         return ['is_locked' => false, 'reason' => ''];
+    }
+
+    /**
+     * Cek kebijakan sistem apakah pegawai diizinkan mengubah laporan kegiatan
+     * yang sudah dikirim ke atasan langsung.
+     */
+    private function isEditSubmittedLogAllowed(): bool
+    {
+        return (new SettingModel())->getValue('enable_edit_submitted_log', '0') === '1';
     }
 
     /**

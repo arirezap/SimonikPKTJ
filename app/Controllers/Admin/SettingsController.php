@@ -51,6 +51,11 @@ class SettingsController extends BaseController
                 'setting_value' => '10',
                 'description'   => 'Tanggal maksimal di bulan berikutnya bagi atasan langsung untuk memberikan nilai capaian kinerja staf (Contoh: Tanggal 10).'
             ],
+            'enable_edit_submitted_log' => [
+                'setting_name'  => 'Izin Ubah Laporan Harian Terkirim',
+                'setting_value' => '0',
+                'description'   => 'Aktifkan (ON) agar semua pegawai dapat mengubah laporan hariannya setelah dikirim ke atasan langsung masing-masing, atau Non-aktifkan (OFF) agar laporan terkirim otomatis terkunci.'
+            ],
             'enable_maintenance_mode' => [
                 'setting_name'  => 'Status Mode Pemeliharaan (Maintenance Mode)',
                 'setting_value' => '0',
@@ -117,6 +122,7 @@ class SettingsController extends BaseController
             'isMonthlyLogDeadlineActive' => ($settingsMap['enable_monthly_log_deadline']['setting_value'] ?? '1') === '1',
             'isLogDeadlineActive'        => ($settingsMap['enable_log_deadline']['setting_value'] ?? '0') === '1',
             'isPenilaianDeadlineActive'  => ($settingsMap['enable_penilaian_deadline']['setting_value'] ?? '0') === '1',
+            'isEditSubmittedLogActive'   => ($settingsMap['enable_edit_submitted_log']['setting_value'] ?? '0') === '1',
             'isMaintenanceActive'        => ($settingsMap['enable_maintenance_mode']['setting_value'] ?? '0') === '1',
             'maintenanceMessage'         => $settingsMap['maintenance_message']['setting_value'] ?? 'Layanan sedang diperbarui untuk sementara. Silakan coba kembali beberapa saat lagi.',
             'hiddenHeatmapYears'         => $hiddenHeatmapYears,
@@ -150,6 +156,7 @@ class SettingsController extends BaseController
                 'enable_monthly_log_deadline' => $this->request->getPost('enable_monthly_log_deadline') ? '1' : '0',
                 'enable_log_deadline'         => $this->request->getPost('enable_log_deadline') ? '1' : '0',
                 'enable_penilaian_deadline'   => $this->request->getPost('enable_penilaian_deadline') ? '1' : '0',
+                'enable_edit_submitted_log'   => $this->request->getPost('enable_edit_submitted_log') ? '1' : '0',
                 'enable_maintenance_mode'     => $this->request->getPost('enable_maintenance_mode') ? '1' : '0',
             ];
 
