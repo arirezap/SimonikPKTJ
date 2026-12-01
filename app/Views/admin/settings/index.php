@@ -4,33 +4,144 @@
 
 <?= $this->section('styles') ?>
 <style>
+    .num-tabular {
+        font-variant-numeric: tabular-nums;
+        font-feature-settings: "tnum";
+    }
+    .ecc-text-secondary {
+        color: #475569;
+    }
+    .ecc-text-muted {
+        color: #64748b;
+    }
+    .setting-card {
+        border: 1px solid #e2e8f0 !important;
+        transition: border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .setting-card.active-deadline {
+        border-color: #dc2626 !important;
+    }
+    .setting-card.active-maintenance {
+        border: 2px solid #f59e0b !important;
+    }
+    .setting-card.active-permission {
+        border-color: #10b981 !important;
+    }
+    .setting-card-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        font-size: 0.95rem;
+        font-weight: 700;
+    }
+    .setting-card-title {
+        font-size: 0.95rem;
+        font-weight: 600;
+        line-height: 1.4;
+        color: #0f172a;
+    }
+    .setting-meta {
+        font-size: 0.75rem;
+        line-height: 1.4;
+        color: #475569;
+    }
+    .setting-body-text {
+        font-size: 0.875rem;
+        line-height: 1.5;
+        color: #475569;
+    }
+    .setting-param-box {
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 12px 16px;
+        transition: opacity 0.2s ease;
+    }
+    .setting-param-group {
+        width: 136px;
+    }
+    .setting-card .form-control:focus,
+    .setting-card .form-select:focus,
+    .setting-card .form-check-input:focus {
+        border-color: #0d6efd;
+        box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.15);
+    }
+    .setting-switch-wrap {
+        min-height: 36px;
+        display: inline-flex;
+        align-items: center;
+    }
+    .setting-switch-wrap .form-check-input {
+        cursor: pointer;
+        width: 44px;
+        height: 24px;
+        margin-top: 0;
+    }
+    .year-pill-label {
+        min-height: 36px;
+        padding: 8px 16px;
+        font-size: 0.875rem;
+    }
+    .settings-select-group {
+        width: auto;
+    }
+    .settings-select-group > .form-select {
+        width: auto;
+        flex: 0 0 auto;
+        min-height: 36px;
+        padding-right: 36px;
+        font-size: 0.875rem;
+    }
+    .settings-select-group > .input-group-text {
+        min-height: 36px;
+        font-size: 0.75rem;
+    }
+    .settings-link-action {
+        min-height: 32px;
+        padding: 4px 12px;
+        font-size: 0.75rem;
+    }
     @media (max-width: 767.98px) {
-        .form-control, .form-select {
-            font-size: 16px !important;
+        .form-control,
+        .form-select {
+            font-size: var(--bs-body-font-size, 1rem) !important;
+        }
+        .setting-switch-wrap,
+        .year-pill-label,
+        .settings-select-group > .form-select,
+        .settings-select-group > .input-group-text,
+        .setting-param-group > .form-control,
+        .setting-param-group > .input-group-text,
+        .settings-link-action,
+        .setting-action-btn {
+            min-height: 44px;
         }
     }
     @media (max-width: 575.98px) {
-        .input-group-sm > .form-control,
-        .input-group-sm > .input-group-text,
-        .input-group-sm > .form-select {
-            min-height: 40px;
+        .settings-select-group {
+            width: 100%;
+        }
+        .settings-select-group > .form-select {
+            flex: 1 1 auto;
+            width: 1%;
+        }
+        .setting-action-btn {
+            width: 100%;
+            justify-content: center;
         }
     }
-    .setting-card {
-        transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-        border: 1px solid rgba(226, 232, 240, 0.8) !important;
-    }
-    .setting-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06) !important;
-    }
-    .setting-card.active-deadline {
-        border-color: #fca5a5 !important;
-        box-shadow: 0 4px 16px rgba(239, 68, 68, 0.08) !important;
-    }
-    .setting-card .form-control:focus {
-        border-color: #0d6efd;
-        box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.15);
+    @media (prefers-reduced-motion: reduce) {
+        .setting-card,
+        .setting-param-box,
+        .btn-tactile {
+            transition: none !important;
+            transform: none !important;
+            animation: none !important;
+        }
     }
 </style>
 <?= $this->endSection() ?>
@@ -38,43 +149,36 @@
 <?= $this->section('content') ?>
 <div class="container-fluid px-2 px-md-3">
     <!-- PAGE HEADER -->
-    <div class="d-flex justify-content-between flex-wrap align-items-center pt-2 pb-2 mb-3 border-bottom gap-2">
-        <div class="d-flex align-items-center gap-2">
-            <h1 class="h4 mb-0 fw-bold text-dark"><i class="bi bi-sliders text-primary me-2"></i>Pengaturan Sistem</h1>
-            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2.5 py-1 small">
-                Batas Waktu Kinerja
-            </span>
-        </div>
-        
+    <div class="d-flex justify-content-between flex-wrap align-items-center pt-2 pb-3 mb-3 border-bottom gap-2">
         <div>
-            <span class="badge bg-light text-muted border rounded-pill px-3 py-1.5 small">
-                <i class="bi bi-shield-lock-fill me-1 text-primary"></i> Kontrol Mandiri Administrator
+            <h1 class="h3 mb-1 fw-bold text-dark">Pengaturan Sistem</h1>
+            <p class="setting-body-text mb-0">Kelola batas waktu pelaporan, izin perubahan laporan harian, pemeliharaan, dan retensi data.</p>
+        </div>
+        <div>
+            <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle rounded-pill px-3 py-1 fw-semibold">
+                Khusus Administrator
             </span>
         </div>
     </div>
 
     <?php if (session()->getFlashdata('success')) : ?>
-        <div class="alert alert-success alert-dismissible fade show shadow-sm py-2 px-3 small mb-3" role="alert">
-            <i class="bi bi-check-circle-fill me-2"></i> <?= session()->getFlashdata('success') ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        <div class="alert alert-success alert-dismissible fade show shadow-sm py-2 px-3 small mb-3 rounded-3" role="alert">
+            <?= esc(session()->getFlashdata('success')) ?>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
         </div>
     <?php endif; ?>
 
     <?php if (session()->getFlashdata('error')) : ?>
-        <div class="alert alert-danger alert-dismissible fade show shadow-sm py-2 px-3 small mb-3" role="alert">
-            <i class="bi bi-exclamation-triangle-fill me-2"></i> <?= session()->getFlashdata('error') ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        <div class="alert alert-danger alert-dismissible fade show shadow-sm py-2 px-3 small mb-3 rounded-3" role="alert">
+            <?= esc(session()->getFlashdata('error')) ?>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
         </div>
     <?php endif; ?>
 
     <!-- PANDUAN RINGKAS SISTEM -->
-    <div class="alert alert-info border border-info-subtle bg-info-subtle text-info-emphasis d-flex align-items-start gap-2 mb-3 shadow-sm py-2.5 px-3 rounded-3">
-        <i class="bi bi-info-circle-fill fs-5 flex-shrink-0 mt-0.5"></i>
-        <div class="small">
-            <strong>Kebijakan Saklar Batas Waktu:</strong>
-            <span class="d-block mt-0.5">
-                Jika saklar <strong>Aktif (ON)</strong>, pengisian dibatasi tanggal/hari maksimal. Jika <strong>Nonaktif (OFF)</strong>, pengisian dapat dilakukan kapan saja (bebas).
-            </span>
+    <div class="alert alert-info border border-info-subtle bg-info-subtle text-info-emphasis mb-3 shadow-sm py-3 px-3 rounded-4" role="note">
+        <div class="setting-body-text text-info-emphasis">
+            <strong>Panduan Saklar:</strong> Kartu <strong>1–4</strong> mengatur batas waktu pengisian dan penilaian (<strong>ON</strong> = dibatasi tanggal/hari, <strong>OFF</strong> = bebas). Kartu <strong>5</strong> mengatur izin ubah laporan harian yang sudah dikirim. Klik <strong>Simpan Pengaturan</strong> setelah selesai mengubah.
         </div>
     </div>
 
@@ -82,46 +186,45 @@
         <?= csrf_field() ?>
 
         <div class="row g-3 g-md-4 mb-4">
-            <!-- 0. MODE PEMELIHARAAN (MAINTENANCE MODE) -->
+            <!-- 0. MODE PEMELIHARAAN SISTEM -->
             <div class="col-12">
-                <div class="card border-0 shadow-sm rounded-4 overflow-hidden setting-card <?= $isMaintenanceActive ? 'border-warning shadow' : '' ?>" id="cardMaintenance" style="<?= $isMaintenanceActive ? 'border: 2px solid #f59e0b !important;' : '' ?>">
-                    <div class="card-header <?= $isMaintenanceActive ? 'bg-warning-subtle text-dark' : 'bg-light-subtle' ?> py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center">
-                        <div class="d-flex align-items-center gap-2.5">
-                            <span class="badge <?= $isMaintenanceActive ? 'bg-warning text-dark' : 'bg-secondary-subtle text-secondary' ?> border rounded-circle d-flex align-items-center justify-content-center fw-bold" style="width: 32px; height: 32px; font-size: 1rem;">
-                                <i class="bi bi-tools"></i>
+                <div class="card border-0 shadow-sm rounded-4 overflow-hidden setting-card <?= $isMaintenanceActive ? 'active-maintenance' : '' ?>" id="cardMaintenance">
+                    <div class="card-header <?= $isMaintenanceActive ? 'bg-warning-subtle text-dark' : 'bg-light-subtle' ?> py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center gap-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="setting-card-icon <?= $isMaintenanceActive ? 'bg-warning text-dark border border-warning-subtle' : 'bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle' ?>" id="iconMaintenance" aria-hidden="true">
+                                <i class="bi bi-tools" aria-hidden="true"></i>
                             </span>
                             <div>
-                                <h6 class="fw-bold text-dark mb-0">Mode Pemeliharaan Sistem (Maintenance Mode)</h6>
-                                <span class="text-muted" style="font-size: 0.72rem;">Kunci akses seluruh pengguna biasa selama pembaruan kode / basis data</span>
+                                <h2 class="setting-card-title mb-0">Mode Pemeliharaan Sistem</h2>
+                                <span class="setting-meta d-block">Batasi akses pengguna sementara selama pembaruan sistem berlangsung</span>
                             </div>
                         </div>
-                        <div class="form-check form-switch fs-4 m-0">
-                            <input class="form-check-input cursor-pointer" type="checkbox" role="switch" name="enable_maintenance_mode" value="1" id="switchMaintenance" aria-label="Saklar mode pemeliharaan sistem" <?= $isMaintenanceActive ? 'checked' : '' ?>>
+                        <div class="form-check form-switch setting-switch-wrap m-0">
+                            <input class="form-check-input" type="checkbox" role="switch" name="enable_maintenance_mode" value="1" id="switchMaintenance" aria-label="Saklar mode pemeliharaan sistem" <?= $isMaintenanceActive ? 'checked' : '' ?>>
                         </div>
                     </div>
                     <div class="card-body p-3 p-md-4">
                         <div class="row g-3 align-items-center">
                             <div class="col-12 col-md-7">
-                                <div class="d-flex align-items-center gap-2 mb-2">
-                                    <span class="badge <?= $isMaintenanceActive ? 'bg-warning text-dark border border-warning-subtle' : 'bg-success-subtle text-success border border-success-subtle' ?> px-2.5 py-1 rounded-pill small fw-semibold" id="badgeMaintenance">
-                                        <i class="bi <?= $isMaintenanceActive ? 'bi-cone-striped' : 'bi-check-circle-fill' ?> me-1"></i>
-                                        <span><?= $isMaintenanceActive ? 'Mode Pemeliharaan AKTIF' : 'Sistem Aktif Normal' ?></span>
+                                <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+                                    <span class="badge <?= $isMaintenanceActive ? 'bg-warning text-dark border border-warning-subtle' : 'bg-success-subtle text-success-emphasis border border-success-subtle' ?> px-3 py-1 rounded-pill fw-semibold" id="badgeMaintenance" role="status">
+                                        <?= $isMaintenanceActive ? 'Mode Pemeliharaan Aktif' : 'Sistem Aktif Normal' ?>
                                     </span>
-                                    <span class="text-muted small" style="font-size: 0.75rem;">
-                                        <i class="bi bi-info-circle me-1"></i> Administrator tetap dapat masuk & mengelola sistem.
+                                    <span class="setting-meta">
+                                        Administrator tetap dapat masuk dan mengelola sistem.
                                     </span>
                                 </div>
-                                <p class="text-muted small mb-0 leading-relaxed">
-                                    Ketika saklar ini aktif, seluruh pengguna selain Administrator dialihkan ke halaman pemeliharaan sementara.
+                                <p class="setting-body-text mb-0">
+                                    Saat saklar aktif, seluruh pengguna selain Administrator diarahkan ke halaman pemberitahuan pemeliharaan sementara.
                                 </p>
                             </div>
                             <div class="col-12 col-md-5">
-                                <div class="p-3 bg-light rounded-3 border border-light-subtle">
-                                    <label class="form-label fw-bold text-dark small mb-1.5 d-flex align-items-center justify-content-between">
-                                        <span>Pesan untuk Pengguna</span>
-                                        <span class="text-muted" style="font-size: 0.7rem;">Opsional</span>
-                                    </label>
-                                    <textarea name="settings[maintenance_message]" rows="2" class="form-control form-control-sm" placeholder="Sistem sedang dalam pembaruan..." style="font-size: 0.82rem; resize: none;"><?= esc($maintenanceMessage) ?></textarea>
+                                <div class="setting-param-box">
+                                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                                        <label class="form-label fw-semibold text-dark small mb-0" for="input_maintenance_message">Pesan untuk Pengguna</label>
+                                        <span class="setting-meta">Opsional</span>
+                                    </div>
+                                    <textarea name="settings[maintenance_message]" id="input_maintenance_message" rows="2" class="form-control form-control-sm setting-body-text" placeholder="Layanan sedang diperbarui sementara..." style="resize: none;"><?= esc($maintenanceMessage) ?></textarea>
                                 </div>
                             </div>
                         </div>
@@ -131,206 +234,198 @@
 
             <!-- 1. TARGET BULANAN -->
             <div class="col-12 col-lg-6">
-                <div class="card border-0 shadow-sm h-100 rounded-4 overflow-hidden setting-card" id="cardTarget">
-                    <div class="card-header bg-light-subtle py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center">
-                        <div class="d-flex align-items-center gap-2.5">
-                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-circle d-flex align-items-center justify-content-center fw-bold" style="width: 32px; height: 32px; font-size: 0.85rem;">1</span>
+                <div class="card border-0 shadow-sm h-100 rounded-4 overflow-hidden setting-card <?= $isTargetDeadlineActive ? 'active-deadline' : '' ?>" id="cardTarget">
+                    <div class="card-header bg-light-subtle py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center gap-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="setting-card-icon bg-primary-subtle text-primary-emphasis border border-primary-subtle num-tabular" aria-hidden="true">1</span>
                             <div>
-                                <h6 class="fw-bold text-dark mb-0">Target Kinerja Bulanan</h6>
-                                <span class="text-muted" style="font-size: 0.72rem;">Batas waktu penyusunan RHK</span>
+                                <h2 class="setting-card-title mb-0">Target Kinerja Bulanan</h2>
+                                <span class="setting-meta d-block">Batas waktu penyusunan RHK bulanan</span>
                             </div>
                         </div>
-                        <div class="form-check form-switch fs-5 m-0">
-                            <input class="form-check-input cursor-pointer toggle-deadline" type="checkbox" role="switch" name="enable_target_deadline" value="1" id="switchTarget" data-target="cardTarget" data-status="badgeTarget" data-input="input_batas_target" aria-label="Saklar batas waktu target bulanan" <?= $isTargetDeadlineActive ? 'checked' : '' ?>>
+                        <div class="form-check form-switch setting-switch-wrap m-0">
+                            <input class="form-check-input toggle-deadline" type="checkbox" role="switch" name="enable_target_deadline" value="1" id="switchTarget" data-target="cardTarget" data-status="badgeTarget" data-input="input_batas_target" data-active-label="Batas Waktu Aktif" aria-label="Saklar batas waktu target bulanan" <?= $isTargetDeadlineActive ? 'checked' : '' ?>>
                         </div>
                     </div>
                     <div class="card-body p-3 p-md-4 d-flex flex-column justify-content-between">
                         <div>
-                            <div class="d-flex align-items-center justify-content-between mb-2.5">
-                                <span class="badge <?= $isTargetDeadlineActive ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-success-subtle text-success border border-success-subtle' ?> px-2.5 py-1 rounded-pill small fw-semibold" id="badgeTarget">
-                                    <i class="bi <?= $isTargetDeadlineActive ? 'bi-lock-fill' : 'bi-unlock-fill' ?> me-1"></i>
-                                    <span><?= $isTargetDeadlineActive ? 'Batas Waktu Aktif' : 'Mode Bebas' ?></span>
+                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                                <span class="badge <?= $isTargetDeadlineActive ? 'bg-danger-subtle text-danger-emphasis border border-danger-subtle' : 'bg-success-subtle text-success-emphasis border border-success-subtle' ?> px-3 py-1 rounded-pill fw-semibold" id="badgeTarget" role="status">
+                                    <?= $isTargetDeadlineActive ? 'Batas Waktu Aktif' : 'Mode Bebas' ?>
                                 </span>
-                                <span class="text-muted small" style="font-size: 0.75rem;">Menu: Target Kinerja Bulanan</span>
+                                <span class="setting-meta">Menu: Target Kinerja Bulanan</span>
                             </div>
-                            <p class="text-muted small mb-3 leading-relaxed">
-                                Batas tanggal tiap bulan berjalan bagi pegawai untuk menyusun dan mengajukan target RHK bulanan kepada atasan langsung.
+                            <p class="setting-body-text mb-3">
+                                Batas tanggal di bulan berjalan bagi pegawai untuk menyusun dan mengajukan target RHK bulanan kepada atasan langsung.
                             </p>
                         </div>
-                        
-                        <!-- PARAMETER CONTROL BOX -->
-                        <div class="p-3 bg-light rounded-3 border border-light-subtle">
+
+                        <div class="setting-param-box <?= !$isTargetDeadlineActive ? 'opacity-50' : '' ?>">
                             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                                 <div>
-                                    <label class="form-label fw-bold text-dark small mb-0">Tanggal Maksimal</label>
-                                    <span class="text-muted d-block" style="font-size: 0.72rem;">Setiap bulan berjalan</span>
+                                    <label class="form-label fw-semibold text-dark small mb-0" for="input_batas_target">Tanggal Maksimal</label>
+                                    <span class="setting-meta d-block">Setiap bulan berjalan</span>
                                 </div>
                                 <div class="d-flex align-items-center gap-2">
-                                    <div class="input-group input-group-sm shadow-sm" style="width: 130px;">
-                                        <span class="input-group-text bg-white text-muted fw-semibold">Tgl</span>
-                                        <input type="number" min="1" max="31" name="settings[batas_input_target]" id="input_batas_target" class="form-control text-center fw-bold text-primary fs-6" value="<?= esc($settingsMap['batas_input_target']['setting_value'] ?? '5') ?>" required>
+                                    <div class="input-group input-group-sm shadow-sm setting-param-group">
+                                        <span class="input-group-text bg-white ecc-text-secondary fw-semibold">Tgl</span>
+                                        <input type="number" min="1" max="31" name="settings[batas_input_target]" id="input_batas_target" class="form-control text-center fw-bold text-primary num-tabular" value="<?= esc($settingsMap['batas_input_target']['setting_value'] ?? '5') ?>" required>
                                     </div>
-                                    <span class="text-muted small fw-medium">tiap bulan</span>
+                                    <span class="setting-meta fw-medium">tiap bulan</span>
                                 </div>
                             </div>
-                            <div class="form-text text-muted small mt-2 pt-1 border-top" style="font-size: 0.72rem;">
-                                <i class="bi bi-info-circle me-1"></i> Default sistem: Tanggal 5 setiap bulan berjalan
+                            <div class="setting-meta mt-2 pt-2 border-top num-tabular">
+                                Standar bawaan: Tanggal 5 setiap bulan berjalan.
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- 2. KUNCI PENGISIAN BULAN LALU (BATAS AKHIR BULAN) -->
+            <!-- 2. KUNCI PENGISIAN BULAN LALU -->
             <div class="col-12 col-lg-6">
-                <div class="card border-0 shadow-sm h-100 rounded-4 overflow-hidden setting-card" id="cardMonthlyLog">
-                    <div class="card-header bg-light-subtle py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center">
-                        <div class="d-flex align-items-center gap-2.5">
-                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-circle d-flex align-items-center justify-content-center fw-bold" style="width: 32px; height: 32px; font-size: 0.85rem;">2</span>
+                <div class="card border-0 shadow-sm h-100 rounded-4 overflow-hidden setting-card <?= $isMonthlyLogDeadlineActive ? 'active-deadline' : '' ?>" id="cardMonthlyLog">
+                    <div class="card-header bg-light-subtle py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center gap-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="setting-card-icon bg-primary-subtle text-primary-emphasis border border-primary-subtle num-tabular" aria-hidden="true">2</span>
                             <div>
-                                <h6 class="fw-bold text-dark mb-0">Kunci Laporan Bulan Lalu</h6>
-                                <span class="text-muted" style="font-size: 0.72rem;">Batas pengisian akhir bulan (Cutoff)</span>
+                                <h2 class="setting-card-title mb-0">Kunci Laporan Bulan Lalu</h2>
+                                <span class="setting-meta d-block">Batas pengisian laporan akhir bulan</span>
                             </div>
                         </div>
-                        <div class="form-check form-switch fs-5 m-0">
-                            <input class="form-check-input cursor-pointer toggle-deadline" type="checkbox" role="switch" name="enable_monthly_log_deadline" value="1" id="switchMonthlyLog" data-target="cardMonthlyLog" data-status="badgeMonthlyLog" data-input="input_toleransi_bulan_lalu" aria-label="Saklar kunci laporan bulan lalu" <?= $isMonthlyLogDeadlineActive ? 'checked' : '' ?>>
+                        <div class="form-check form-switch setting-switch-wrap m-0">
+                            <input class="form-check-input toggle-deadline" type="checkbox" role="switch" name="enable_monthly_log_deadline" value="1" id="switchMonthlyLog" data-target="cardMonthlyLog" data-status="badgeMonthlyLog" data-input="input_toleransi_bulan_lalu" data-active-label="Kunci Aktif" aria-label="Saklar kunci laporan bulan lalu" <?= $isMonthlyLogDeadlineActive ? 'checked' : '' ?>>
                         </div>
                     </div>
                     <div class="card-body p-3 p-md-4 d-flex flex-column justify-content-between">
                         <div>
-                            <div class="d-flex align-items-center justify-content-between mb-2.5">
-                                <span class="badge <?= $isMonthlyLogDeadlineActive ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-success-subtle text-success border border-success-subtle' ?> px-2.5 py-1 rounded-pill small fw-semibold" id="badgeMonthlyLog">
-                                    <i class="bi <?= $isMonthlyLogDeadlineActive ? 'bi-lock-fill' : 'bi-unlock-fill' ?> me-1"></i>
-                                    <span><?= $isMonthlyLogDeadlineActive ? 'Kunci Aktif' : 'Mode Bebas' ?></span>
+                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                                <span class="badge <?= $isMonthlyLogDeadlineActive ? 'bg-danger-subtle text-danger-emphasis border border-danger-subtle' : 'bg-success-subtle text-success-emphasis border border-success-subtle' ?> px-3 py-1 rounded-pill fw-semibold" id="badgeMonthlyLog" role="status">
+                                    <?= $isMonthlyLogDeadlineActive ? 'Kunci Aktif' : 'Mode Bebas' ?>
                                 </span>
-                                <span class="text-muted small" style="font-size: 0.75rem;">Menu: Lapor Kegiatan Harian</span>
+                                <span class="setting-meta">Menu: Lapor Kegiatan Harian</span>
                             </div>
-                            <p class="text-muted small mb-3 leading-relaxed">
-                                Seluruh tanggal di bulan berjalan bebas diisi kapan saja. Begitu memasuki bulan berikutnya, pengisian bulan lalu otomatis terkunci.
+                            <p class="setting-body-text mb-3">
+                                Seluruh tanggal di bulan berjalan bebas diisi kapan saja. Memasuki bulan berikutnya, pengisian bulan lalu otomatis terkunci sesuai hari tambahan.
                             </p>
                         </div>
 
-                        <!-- PARAMETER CONTROL BOX -->
-                        <div class="p-3 bg-light rounded-3 border border-light-subtle">
+                        <div class="setting-param-box <?= !$isMonthlyLogDeadlineActive ? 'opacity-50' : '' ?>">
                             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                                 <div>
-                                    <label class="form-label fw-bold text-dark small mb-0">Toleransi Tambahan</label>
-                                    <span class="text-muted d-block" style="font-size: 0.72rem;">Setelah tanggal akhir bulan</span>
+                                    <label class="form-label fw-semibold text-dark small mb-0" for="input_toleransi_bulan_lalu">Hari Tambahan</label>
+                                    <span class="setting-meta d-block">Setelah tanggal akhir bulan</span>
                                 </div>
                                 <div class="d-flex align-items-center gap-2">
-                                    <div class="input-group input-group-sm shadow-sm" style="width: 130px;">
-                                        <span class="input-group-text bg-white text-muted fw-semibold">+</span>
-                                        <input type="number" min="0" max="30" name="settings[toleransi_hari_bulan_lalu]" id="input_toleransi_bulan_lalu" class="form-control text-center fw-bold text-primary fs-6" value="<?= esc($settingsMap['toleransi_hari_bulan_lalu']['setting_value'] ?? '0') ?>" required>
+                                    <div class="input-group input-group-sm shadow-sm setting-param-group">
+                                        <span class="input-group-text bg-white ecc-text-secondary fw-semibold">+</span>
+                                        <input type="number" min="0" max="30" name="settings[toleransi_hari_bulan_lalu]" id="input_toleransi_bulan_lalu" class="form-control text-center fw-bold text-primary num-tabular" value="<?= esc($settingsMap['toleransi_hari_bulan_lalu']['setting_value'] ?? '0') ?>" required>
                                     </div>
-                                    <span class="text-muted small fw-medium">hari ekstra</span>
+                                    <span class="setting-meta fw-medium">hari</span>
                                 </div>
                             </div>
-                            <div class="form-text text-muted small mt-2 pt-1 border-top" style="font-size: 0.72rem;">
-                                <i class="bi bi-info-circle me-1"></i> <strong>0 Hari:</strong> Tepat tgl 1 jam 00:00 terkunci (Misal: 1 Sept untuk bulan Agustus)
+                            <div class="setting-meta mt-2 pt-2 border-top num-tabular">
+                                Nilai 0 berarti terkunci tepat tanggal 1 bulan berikutnya pukul 00:00.
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- 3. TOLERANSI HARIAN LOG KEGIATAN -->
+            <!-- 3. TOLERANSI HARIAN PELAPORAN -->
             <div class="col-12 col-lg-6">
-                <div class="card border-0 shadow-sm h-100 rounded-4 overflow-hidden setting-card" id="cardLog">
-                    <div class="card-header bg-light-subtle py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center">
-                        <div class="d-flex align-items-center gap-2.5">
-                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-circle d-flex align-items-center justify-content-center fw-bold" style="width: 32px; height: 32px; font-size: 0.85rem;">3</span>
+                <div class="card border-0 shadow-sm h-100 rounded-4 overflow-hidden setting-card <?= $isLogDeadlineActive ? 'active-deadline' : '' ?>" id="cardLog">
+                    <div class="card-header bg-light-subtle py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center gap-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="setting-card-icon bg-primary-subtle text-primary-emphasis border border-primary-subtle num-tabular" aria-hidden="true">3</span>
                             <div>
-                                <h6 class="fw-bold text-dark mb-0">Toleransi Harian Pelaporan</h6>
-                                <span class="text-muted" style="font-size: 0.72rem;">Batas bergulir per tanggal kegiatan</span>
+                                <h2 class="setting-card-title mb-0">Toleransi Harian Pelaporan</h2>
+                                <span class="setting-meta d-block">Batas hari pengisian per tanggal kegiatan</span>
                             </div>
                         </div>
-                        <div class="form-check form-switch fs-5 m-0">
-                            <input class="form-check-input cursor-pointer toggle-deadline" type="checkbox" role="switch" name="enable_log_deadline" value="1" id="switchLog" data-target="cardLog" data-status="badgeLog" data-input="input_batas_log" aria-label="Saklar batas waktu log harian" <?= $isLogDeadlineActive ? 'checked' : '' ?>>
+                        <div class="form-check form-switch setting-switch-wrap m-0">
+                            <input class="form-check-input toggle-deadline" type="checkbox" role="switch" name="enable_log_deadline" value="1" id="switchLog" data-target="cardLog" data-status="badgeLog" data-input="input_batas_log" data-active-label="Batas Harian Aktif" aria-label="Saklar batas waktu log harian" <?= $isLogDeadlineActive ? 'checked' : '' ?>>
                         </div>
                     </div>
                     <div class="card-body p-3 p-md-4 d-flex flex-column justify-content-between">
                         <div>
-                            <div class="d-flex align-items-center justify-content-between mb-2.5">
-                                <span class="badge <?= $isLogDeadlineActive ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-success-subtle text-success border border-success-subtle' ?> px-2.5 py-1 rounded-pill small fw-semibold" id="badgeLog">
-                                    <i class="bi <?= $isLogDeadlineActive ? 'bi-lock-fill' : 'bi-unlock-fill' ?> me-1"></i>
-                                    <span><?= $isLogDeadlineActive ? 'Batas Harian Aktif' : 'Mode Bebas' ?></span>
+                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                                <span class="badge <?= $isLogDeadlineActive ? 'bg-danger-subtle text-danger-emphasis border border-danger-subtle' : 'bg-success-subtle text-success-emphasis border border-success-subtle' ?> px-3 py-1 rounded-pill fw-semibold" id="badgeLog" role="status">
+                                    <?= $isLogDeadlineActive ? 'Batas Harian Aktif' : 'Mode Bebas' ?>
                                 </span>
-                                <span class="text-muted small" style="font-size: 0.75rem;">Rolling Daily Limit</span>
+                                <span class="setting-meta">Menu: Lapor Kegiatan Harian</span>
                             </div>
-                            <p class="text-muted small mb-3 leading-relaxed">
-                                Membatasi pengisian laporan harian maksimal N hari setelah masing-masing tanggal kegiatan berlangsung (Masa depan tetap dilarang).
+                            <p class="setting-body-text mb-3">
+                                Membatasi pengisian laporan harian maksimal sejumlah hari setelah tanggal kegiatan berlangsung.
                             </p>
                         </div>
 
-                        <!-- PARAMETER CONTROL BOX -->
-                        <div class="p-3 bg-light rounded-3 border border-light-subtle">
+                        <div class="setting-param-box <?= !$isLogDeadlineActive ? 'opacity-50' : '' ?>">
                             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                                 <div>
-                                    <label class="form-label fw-bold text-dark small mb-0">Toleransi Hari Pelaporan</label>
-                                    <span class="text-muted d-block" style="font-size: 0.72rem;">Setelah tanggal kegiatan</span>
+                                    <label class="form-label fw-semibold text-dark small mb-0" for="input_batas_log">Batas Hari Pelaporan</label>
+                                    <span class="setting-meta d-block">Setelah tanggal kegiatan</span>
                                 </div>
                                 <div class="d-flex align-items-center gap-2">
-                                    <div class="input-group input-group-sm shadow-sm" style="width: 130px;">
-                                        <span class="input-group-text bg-white text-muted fw-semibold">Maks</span>
-                                        <input type="number" min="1" max="60" name="settings[batas_input_log]" id="input_batas_log" class="form-control text-center fw-bold text-primary fs-6" value="<?= esc($settingsMap['batas_input_log']['setting_value'] ?? '3') ?>" required>
+                                    <div class="input-group input-group-sm shadow-sm setting-param-group">
+                                        <span class="input-group-text bg-white ecc-text-secondary fw-semibold">Maks</span>
+                                        <input type="number" min="1" max="60" name="settings[batas_input_log]" id="input_batas_log" class="form-control text-center fw-bold text-primary num-tabular" value="<?= esc($settingsMap['batas_input_log']['setting_value'] ?? '3') ?>" required>
                                     </div>
-                                    <span class="text-muted small fw-medium">hari setelahnya</span>
+                                    <span class="setting-meta fw-medium">hari</span>
                                 </div>
                             </div>
-                            <div class="form-text text-muted small mt-2 pt-1 border-top" style="font-size: 0.72rem;">
-                                <i class="bi bi-info-circle me-1"></i> Default sistem: H+3 hari per tanggal kegiatan
+                            <div class="setting-meta mt-2 pt-2 border-top num-tabular">
+                                Standar bawaan: Maksimal 3 hari setelah tanggal kegiatan.
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- 4. PENILAIAN OLEH ATASAN -->
+            <!-- 4. PENILAIAN KINERJA STAF -->
             <div class="col-12 col-lg-6">
-                <div class="card border-0 shadow-sm h-100 rounded-4 overflow-hidden setting-card" id="cardPenilaian">
-                    <div class="card-header bg-light-subtle py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center">
-                        <div class="d-flex align-items-center gap-2.5">
-                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-circle d-flex align-items-center justify-content-center fw-bold" style="width: 32px; height: 32px; font-size: 0.85rem;">4</span>
+                <div class="card border-0 shadow-sm h-100 rounded-4 overflow-hidden setting-card <?= $isPenilaianDeadlineActive ? 'active-deadline' : '' ?>" id="cardPenilaian">
+                    <div class="card-header bg-light-subtle py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center gap-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="setting-card-icon bg-primary-subtle text-primary-emphasis border border-primary-subtle num-tabular" aria-hidden="true">4</span>
                             <div>
-                                <h6 class="fw-bold text-dark mb-0">Penilaian Kinerja Staf</h6>
-                                <span class="text-muted" style="font-size: 0.72rem;">Batas waktu verifikasi atasan</span>
+                                <h2 class="setting-card-title mb-0">Penilaian Kinerja Staf</h2>
+                                <span class="setting-meta d-block">Batas waktu penilaian oleh atasan langsung</span>
                             </div>
                         </div>
-                        <div class="form-check form-switch fs-5 m-0">
-                            <input class="form-check-input cursor-pointer toggle-deadline" type="checkbox" role="switch" name="enable_penilaian_deadline" value="1" id="switchPenilaian" data-target="cardPenilaian" data-status="badgePenilaian" data-input="input_batas_penilaian" aria-label="Saklar batas waktu penilaian atasan" <?= $isPenilaianDeadlineActive ? 'checked' : '' ?>>
+                        <div class="form-check form-switch setting-switch-wrap m-0">
+                            <input class="form-check-input toggle-deadline" type="checkbox" role="switch" name="enable_penilaian_deadline" value="1" id="switchPenilaian" data-target="cardPenilaian" data-status="badgePenilaian" data-input="input_batas_penilaian" data-active-label="Batas Waktu Aktif" aria-label="Saklar batas waktu penilaian atasan" <?= $isPenilaianDeadlineActive ? 'checked' : '' ?>>
                         </div>
                     </div>
                     <div class="card-body p-3 p-md-4 d-flex flex-column justify-content-between">
                         <div>
-                            <div class="d-flex align-items-center justify-content-between mb-2.5">
-                                <span class="badge <?= $isPenilaianDeadlineActive ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-success-subtle text-success border border-success-subtle' ?> px-2.5 py-1 rounded-pill small fw-semibold" id="badgePenilaian">
-                                    <i class="bi <?= $isPenilaianDeadlineActive ? 'bi-lock-fill' : 'bi-unlock-fill' ?> me-1"></i>
-                                    <span><?= $isPenilaianDeadlineActive ? 'Batas Waktu Aktif' : 'Mode Bebas' ?></span>
+                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                                <span class="badge <?= $isPenilaianDeadlineActive ? 'bg-danger-subtle text-danger-emphasis border border-danger-subtle' : 'bg-success-subtle text-success-emphasis border border-success-subtle' ?> px-3 py-1 rounded-pill fw-semibold" id="badgePenilaian" role="status">
+                                    <?= $isPenilaianDeadlineActive ? 'Batas Waktu Aktif' : 'Mode Bebas' ?>
                                 </span>
-                                <span class="text-muted small" style="font-size: 0.75rem;">Menu: Penilaian Staf</span>
+                                <span class="setting-meta">Menu: Penilaian Staf</span>
                             </div>
-                            <p class="text-muted small mb-3 leading-relaxed">
-                                Batas tanggal di bulan berikutnya bagi atasan langsung untuk memberikan nilai capaian target kinerja staf di bawahnya.
+                            <p class="setting-body-text mb-3">
+                                Batas tanggal di bulan berikutnya bagi atasan langsung untuk memberikan nilai capaian kinerja staf.
                             </p>
                         </div>
 
-                        <!-- PARAMETER CONTROL BOX -->
-                        <div class="p-3 bg-light rounded-3 border border-light-subtle">
+                        <div class="setting-param-box <?= !$isPenilaianDeadlineActive ? 'opacity-50' : '' ?>">
                             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                                 <div>
-                                    <label class="form-label fw-bold text-dark small mb-0">Tanggal Maksimal</label>
-                                    <span class="text-muted d-block" style="font-size: 0.72rem;">Di bulan berikutnya</span>
+                                    <label class="form-label fw-semibold text-dark small mb-0" for="input_batas_penilaian">Tanggal Maksimal</label>
+                                    <span class="setting-meta d-block">Di bulan berikutnya</span>
                                 </div>
                                 <div class="d-flex align-items-center gap-2">
-                                    <div class="input-group input-group-sm shadow-sm" style="width: 130px;">
-                                        <span class="input-group-text bg-white text-muted fw-semibold">Tgl</span>
-                                        <input type="number" min="1" max="31" name="settings[batas_penilaian_kinerja]" id="input_batas_penilaian" class="form-control text-center fw-bold text-primary fs-6" value="<?= esc($settingsMap['batas_penilaian_kinerja']['setting_value'] ?? '10') ?>" required>
+                                    <div class="input-group input-group-sm shadow-sm setting-param-group">
+                                        <span class="input-group-text bg-white ecc-text-secondary fw-semibold">Tgl</span>
+                                        <input type="number" min="1" max="31" name="settings[batas_penilaian_kinerja]" id="input_batas_penilaian" class="form-control text-center fw-bold text-primary num-tabular" value="<?= esc($settingsMap['batas_penilaian_kinerja']['setting_value'] ?? '10') ?>" required>
                                     </div>
-                                    <span class="text-muted small fw-medium">bulan depan</span>
+                                    <span class="setting-meta fw-medium">bulan depan</span>
                                 </div>
                             </div>
-                            <div class="form-text text-muted small mt-2 pt-1 border-top" style="font-size: 0.72rem;">
-                                <i class="bi bi-info-circle me-1"></i> Default sistem: Tanggal 10 di bulan berikutnya
+                            <div class="setting-meta mt-2 pt-2 border-top num-tabular">
+                                Standar bawaan: Tanggal 10 di bulan berikutnya.
                             </div>
                         </div>
                     </div>
@@ -339,30 +434,30 @@
 
             <!-- 5. IZIN UBAH LAPORAN HARIAN TERKIRIM -->
             <div class="col-12">
-                <div class="card border-0 shadow-sm rounded-4 overflow-hidden setting-card <?= !empty($isEditSubmittedLogActive) ? 'border-success-subtle' : '' ?>" id="cardEditSubmittedLog">
-                    <div class="card-header bg-light-subtle py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center gap-2">
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-circle d-flex align-items-center justify-content-center fw-bold" style="width: 32px; height: 32px; font-size: 0.85rem;">5</span>
+                <div class="card border-0 shadow-sm rounded-4 overflow-hidden setting-card <?= !empty($isEditSubmittedLogActive) ? 'active-permission' : '' ?>" id="cardEditSubmittedLog">
+                    <div class="card-header bg-light-subtle py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center gap-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="setting-card-icon bg-primary-subtle text-primary-emphasis border border-primary-subtle num-tabular" aria-hidden="true">5</span>
                             <div>
-                                <h6 class="fw-bold text-dark mb-0">Izin Ubah Laporan Harian Terkirim</h6>
-                                <span class="text-muted" style="font-size: 0.75rem;">Izinkan semua pegawai mengubah laporan harian setelah dikirim ke atasan langsung masing-masing</span>
+                                <h2 class="setting-card-title mb-0">Izin Ubah Laporan Harian Terkirim</h2>
+                                <span class="setting-meta d-block">Izinkan semua pegawai mengubah laporan harian setelah dikirim ke atasan langsung masing-masing</span>
                             </div>
                         </div>
-                        <div class="form-check form-switch fs-5 m-0">
-                            <input class="form-check-input cursor-pointer" type="checkbox" role="switch" name="enable_edit_submitted_log" value="1" id="switchEditSubmittedLog" aria-label="Saklar izin ubah laporan harian terkirim" <?= !empty($isEditSubmittedLogActive) ? 'checked' : '' ?>>
+                        <div class="form-check form-switch setting-switch-wrap m-0">
+                            <input class="form-check-input" type="checkbox" role="switch" name="enable_edit_submitted_log" value="1" id="switchEditSubmittedLog" aria-label="Saklar izin ubah laporan harian terkirim" <?= !empty($isEditSubmittedLogActive) ? 'checked' : '' ?>>
                         </div>
                     </div>
                     <div class="card-body p-3 p-md-4">
                         <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-                            <span class="badge <?= !empty($isEditSubmittedLogActive) ? 'bg-success-subtle text-success-emphasis border border-success-subtle' : 'bg-secondary-subtle text-secondary border border-secondary-subtle' ?> px-3 py-1 rounded-pill small fw-semibold" id="badgeEditSubmittedLog">
+                            <span class="badge <?= !empty($isEditSubmittedLogActive) ? 'bg-success-subtle text-success-emphasis border border-success-subtle' : 'bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle' ?> px-3 py-1 rounded-pill fw-semibold" id="badgeEditSubmittedLog" role="status">
                                 <?= !empty($isEditSubmittedLogActive) ? 'Aktif (ON) — Pegawai Dapat Ubah' : 'Nonaktif (OFF) — Terkunci Setelah Kirim' ?>
                             </span>
-                            <span class="text-muted small" style="font-size: 0.75rem;">Menu: Lapor Kegiatan Harian</span>
+                            <span class="setting-meta">Menu: Lapor Kegiatan Harian</span>
                         </div>
-                        <p class="text-muted small mb-2">
+                        <p class="setting-body-text mb-2">
                             Jika <strong>Aktif (ON)</strong>, semua pegawai dapat mengubah, menambah, atau menghapus laporan hariannya meskipun sudah dikirim ke atasan langsung masing-masing. Jika <strong>Nonaktif (OFF)</strong>, laporan harian yang sudah dikirim otomatis terkunci hingga dibuka izin revisi oleh atasan.
                         </p>
-                        <div class="form-text text-muted small mt-2 pt-2 border-top" style="font-size: 0.75rem;">
+                        <div class="setting-meta mt-2 pt-2 border-top">
                             Batas waktu pelaporan (Kunci Laporan Bulan Lalu dan Toleransi Harian) tetap berlaku sesuai pengaturan di atas.
                         </div>
                     </div>
@@ -372,35 +467,35 @@
             <!-- 6. TAMPILAN KALENDER HEATMAP & LAPORAN HARIAN BERBASIS TAHUN -->
             <div class="col-12">
                 <div class="card border-0 shadow-sm rounded-4 overflow-hidden setting-card" id="cardHeatmapSettings">
-                    <div class="card-header bg-light-subtle py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center">
-                        <div class="d-flex align-items-center gap-2.5">
-                            <span class="badge bg-secondary-subtle text-secondary border rounded-circle d-flex align-items-center justify-content-center fw-bold" style="width: 32px; height: 32px; font-size: 1rem;">
-                                <i class="bi bi-calendar-x"></i>
+                    <div class="card-header bg-light-subtle py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center gap-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="setting-card-icon bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle" aria-hidden="true">
+                                <i class="bi bi-calendar-x" aria-hidden="true"></i>
                             </span>
                             <div>
-                                <h6 class="fw-bold text-dark mb-0">Tampilan Kalender Heatmap & Laporan Harian</h6>
-                                <span class="text-muted" style="font-size: 0.72rem;">Sembunyikan heatmap dan tampilkan tabel laporan harian pada tahun tertentu</span>
+                                <h2 class="setting-card-title mb-0">Tampilan Kalender Heatmap &amp; Laporan Harian</h2>
+                                <span class="setting-meta d-block">Sembunyikan kalender heatmap dan tampilkan tabel laporan harian pada tahun tertentu</span>
                             </div>
                         </div>
                     </div>
                     <div class="card-body p-3 p-md-4">
-                        <p class="text-muted small mb-3">
-                            Pilih tahun di bawah ini jika ingin <strong>menyembunyikan kalender heatmap</strong> pada menu Rekap & Penilaian Kinerja untuk seluruh pengguna. Pada tahun yang dipilih, tampilan otomatis digantikan dengan <strong>tabel laporan kegiatan harian</strong>.
+                        <p class="setting-body-text mb-3">
+                            Pilih tahun di bawah ini jika ingin <strong>menyembunyikan kalender heatmap</strong> pada menu Rekap &amp; Penilaian Kinerja untuk seluruh pengguna. Pada tahun yang dipilih, tampilan otomatis digantikan dengan <strong>tabel laporan kegiatan harian</strong>.
                         </p>
                         <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
                             <?php foreach ($availableYears as $yearOpt): ?>
                                 <?php $isChecked = in_array((string)$yearOpt, $hiddenHeatmapYears, true); ?>
                                 <div>
                                     <input type="checkbox" class="btn-check input-heatmap-year" name="hide_heatmap_years[]" id="year_<?= $yearOpt ?>" value="<?= $yearOpt ?>" <?= $isChecked ? 'checked' : '' ?> autocomplete="off">
-                                    <label class="btn btn-outline-primary btn-sm rounded-pill px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5" for="year_<?= $yearOpt ?>">
-                                        <i class="bi <?= $isChecked ? 'bi-check-circle-fill' : 'bi-calendar' ?>"></i>
+                                    <label class="btn btn-outline-primary rounded-pill fw-semibold d-inline-flex align-items-center gap-2 year-pill-label num-tabular" for="year_<?= $yearOpt ?>">
+                                        <i class="bi <?= $isChecked ? 'bi-check-circle-fill' : 'bi-calendar' ?>" aria-hidden="true"></i>
                                         <span><?= $yearOpt ?></span>
                                     </label>
                                 </div>
                             <?php endforeach; ?>
                         </div>
-                        <div class="form-text text-muted small mt-2 pt-1 border-top" style="font-size: 0.72rem;">
-                            <i class="bi bi-info-circle me-1"></i> Klik pada angka tahun untuk memilih atau membatalkan pilihan. Anda dapat memilih lebih dari satu tahun. Jika tidak ada tahun yang dipilih, heatmap akan tetap tampil di semua tahun.
+                        <div class="setting-meta mt-2 pt-2 border-top">
+                            Klik angka tahun untuk memilih atau membatalkan pilihan. Jika tidak ada tahun yang dipilih, kalender heatmap tetap tampil di semua tahun.
                         </div>
                     </div>
                 </div>
@@ -408,77 +503,74 @@
         </div>
 
         <!-- BOTTOM ACTION BAR -->
-        <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card border-0 shadow-sm rounded-4 mb-4 setting-card">
             <div class="card-body p-3 p-md-4 d-flex flex-column flex-sm-row justify-content-between align-items-center gap-3">
-                <div class="d-flex align-items-center gap-2 text-muted small">
-                    <i class="bi bi-shield-check fs-5 text-primary"></i>
-                    <span>Perubahan saklar dan angka parameter akan langsung diberlakukan ke sistem dan dicatat ke dalam audit trail.</span>
+                <div class="setting-body-text">
+                    Perubahan saklar dan angka batas waktu langsung berlaku serta dicatat ke dalam log aktivitas.
                 </div>
-                <button type="submit" class="btn btn-primary btn-tactile rounded-pill px-4 py-2 fw-bold shadow-sm d-flex align-items-center gap-2 flex-shrink-0" id="btnSubmitSettings">
-                    <i class="bi bi-check-circle-fill"></i> Simpan Pengaturan
+                <button type="submit" class="btn btn-primary btn-tactile rounded-pill px-4 py-2 fw-bold shadow-sm d-inline-flex align-items-center gap-2 flex-shrink-0 setting-action-btn" id="btnSubmitSettings">
+                    <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                    <span>Simpan Pengaturan</span>
                 </button>
             </div>
         </div>
     </form>
 
-    <!-- 5. UTILITAS CADANGAN BASIS DATA (DATABASE BACKUP) -->
+    <!-- UTILITAS CADANGAN DATA SISTEM -->
     <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4 setting-card" id="cardBackupDatabase">
-        <div class="card-header bg-light-subtle py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center">
-            <div class="d-flex align-items-center gap-2.5">
-                <span class="badge bg-primary text-white rounded-circle d-flex align-items-center justify-content-center shadow-sm" style="width: 32px; height: 32px; font-size: 1rem;">
-                    <i class="bi bi-database-fill-gear"></i>
+        <div class="card-header bg-light-subtle py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-3">
+                <span class="setting-card-icon bg-primary text-white shadow-sm" aria-hidden="true">
+                    <i class="bi bi-database-down" aria-hidden="true"></i>
                 </span>
                 <div>
-                    <h6 class="fw-bold text-dark mb-0">Cadangan Basis Data (Database Backup)</h6>
-                    <span class="text-muted" style="font-size: 0.72rem;">Pencadangan data untuk pemulihan sewaktu-waktu</span>
+                    <h2 class="setting-card-title mb-0">Cadangan Data Sistem</h2>
+                    <span class="setting-meta d-block">Unduh salinan data sistem untuk pemulihan sewaktu-waktu</span>
                 </div>
             </div>
-            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2.5 py-1 small fw-semibold">
-                <i class="bi bi-shield-check me-1"></i> Format SQL Standar
+            <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle rounded-pill px-3 py-1 fw-semibold">
+                Berkas Cadangan (.sql)
             </span>
         </div>
         <div class="card-body p-3 p-md-4">
             <div class="d-flex flex-column flex-lg-row justify-content-between align-items-start align-items-lg-center gap-3">
                 <div class="flex-grow-1">
-                    <div class="d-flex align-items-center gap-2 mb-1.5 flex-wrap">
-                        <span class="badge bg-light text-dark border px-2.5 py-1 rounded-pill small">
-                            <i class="bi bi-hdd-network text-primary me-1"></i> Basis Data: <strong><?= esc($databaseName ?? 'ekinerja_kinerja') ?></strong>
+                    <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                        <span class="badge bg-light text-dark border px-3 py-1 rounded-pill">
+                            Nama Data: <strong><?= esc($databaseName ?? 'ekinerja_kinerja') ?></strong>
                         </span>
-                        <span class="badge bg-light text-dark border px-2.5 py-1 rounded-pill small">
-                            <i class="bi bi-table text-primary me-1"></i> Total: <strong><?= esc($totalTables ?? 23) ?> Tabel</strong>
-                        </span>
-                        <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1 rounded-pill small">
-                            <i class="bi bi-check-circle-fill me-1"></i> Kompatibel phpMyAdmin
+                        <span class="badge bg-light text-dark border px-3 py-1 rounded-pill num-tabular">
+                            Total: <strong><?= esc($totalTables ?? 25) ?> Tabel</strong>
                         </span>
                     </div>
-                    <p class="text-muted small mb-0 leading-relaxed">
-                        Unduh salinan cadangan struktur tabel dan seluruh data sistem ke dalam satu berkas (<code class="text-primary fw-semibold">.sql</code>). Berkas ini dapat dipulihkan kembali kapan saja.
+                    <p class="setting-body-text mb-0">
+                        Unduh salinan struktur dan seluruh data sistem ke dalam satu berkas cadangan yang siap dipulihkan kapan saja.
                     </p>
                 </div>
                 <div class="flex-shrink-0 align-self-stretch align-self-lg-auto d-flex justify-content-end">
-                    <button type="button" class="btn btn-primary btn-tactile rounded-pill px-3.5 py-2 fw-semibold shadow-sm d-inline-flex align-items-center gap-2" id="btnBackupDb">
-                        <i class="bi bi-database-down fs-5"></i>
-                        <span>Unduh Cadangan Basis Data (.sql)</span>
+                    <button type="button" class="btn btn-primary btn-tactile rounded-pill px-4 py-2 fw-semibold shadow-sm d-inline-flex align-items-center gap-2 setting-action-btn" id="btnBackupDb">
+                        <i class="bi bi-download" aria-hidden="true"></i>
+                        <span>Unduh Cadangan (.sql)</span>
                     </button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- 6. PEMELIHARAAN & RETENSI LOG SISTEM (HOUSEKEEPING) -->
+    <!-- PEMBERSIHAN & RETENSI LOG SISTEM -->
     <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4 setting-card" id="cardHousekeeping">
-        <div class="card-header bg-light-subtle py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center">
-            <div class="d-flex align-items-center gap-2.5">
-                <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-circle d-flex align-items-center justify-content-center fw-bold shadow-sm" style="width: 32px; height: 32px; font-size: 1rem;">
-                    <i class="bi bi-trash3-fill"></i>
+        <div class="card-header bg-light-subtle py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-3">
+                <span class="setting-card-icon bg-danger-subtle text-danger-emphasis border border-danger-subtle" aria-hidden="true">
+                    <i class="bi bi-trash3" aria-hidden="true"></i>
                 </span>
                 <div>
-                    <h6 class="fw-bold text-dark mb-0">Pemeliharaan & Retensi Log Sistem (Housekeeping)</h6>
-                    <span class="text-muted" style="font-size: 0.72rem;">Pembersihan log lama untuk menjaga efisiensi ruang penyimpanan dan performa kueri</span>
+                    <h2 class="setting-card-title mb-0">Pembersihan &amp; Retensi Log Sistem</h2>
+                    <span class="setting-meta d-block">Bersihkan catatan log lama agar ruang penyimpanan tetap lega</span>
                 </div>
             </div>
-            <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2.5 py-1 small fw-semibold">
-                <i class="bi bi-shield-exclamation me-1"></i> Tindakan Terkendali
+            <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle rounded-pill px-3 py-1 fw-semibold">
+                Tindakan Terkendali
             </span>
         </div>
         <div class="card-body p-3 p-md-4">
@@ -487,41 +579,41 @@
                 <div class="d-flex flex-column flex-lg-row justify-content-between align-items-start align-items-lg-center gap-3">
                     <div class="flex-grow-1">
                         <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-                            <span class="badge bg-light text-dark border px-2.5 py-1 rounded-pill small">
-                                <i class="bi bi-journal-text text-primary me-1"></i> Audit Log: <strong><?= number_format($totalAuditLogs ?? 0, 0, ',', '.') ?> Catatan</strong>
+                            <span class="badge bg-light text-dark border px-3 py-1 rounded-pill num-tabular">
+                                Audit Log: <strong><?= number_format($totalAuditLogs ?? 0, 0, ',', '.') ?> Catatan</strong>
                             </span>
-                            <span class="badge bg-light text-dark border px-2.5 py-1 rounded-pill small">
-                                <i class="bi bi-bell-fill text-warning me-1"></i> Notifikasi: <strong><?= number_format($totalNotifications ?? 0, 0, ',', '.') ?> Catatan</strong>
+                            <span class="badge bg-light text-dark border px-3 py-1 rounded-pill num-tabular">
+                                Notifikasi: <strong><?= number_format($totalNotifications ?? 0, 0, ',', '.') ?> Catatan</strong>
                             </span>
-                            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2.5 py-1 rounded-pill small">
-                                <i class="bi bi-clock-history me-1"></i> Data Aktif Terjaga
+                            <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-1 rounded-pill">
+                                Data Aktif Terjaga
                             </span>
                         </div>
-                        <p class="text-muted small mb-2.5 leading-relaxed">
-                            Pilih batas usia retensi dan target log yang ingin dibersihkan. Catatan yang lebih baru dari periode yang dipilih akan tetap aman tersimpan.
+                        <p class="setting-body-text mb-3">
+                            Pilih batas usia penyimpanan dan sasaran log yang ingin dibersihkan. Catatan yang lebih baru dari batas usia tersebut tetap tersimpan aman.
                         </p>
                         <div class="d-flex flex-wrap align-items-center gap-2">
-                            <div class="input-group input-group-sm shadow-sm" style="max-width: 250px;">
-                                <label class="input-group-text bg-white text-muted small fw-semibold" for="retention_months">Hapus Lebih Dari</label>
-                                <select name="retention_months" id="retention_months" class="form-select form-select-sm fw-semibold text-dark">
+                            <div class="input-group input-group-sm shadow-sm settings-select-group">
+                                <label class="input-group-text bg-white ecc-text-secondary fw-semibold" for="retention_months">Hapus Lebih Dari</label>
+                                <select name="retention_months" id="retention_months" class="form-select fw-semibold text-dark num-tabular">
                                     <option value="12" selected>12 Bulan (1 Tahun)</option>
                                     <option value="6">6 Bulan</option>
                                     <option value="3">3 Bulan</option>
                                 </select>
                             </div>
-                            <div class="input-group input-group-sm shadow-sm" style="max-width: 230px;">
-                                <label class="input-group-text bg-white text-muted small fw-semibold" for="target_table">Target</label>
-                                <select name="target_table" id="target_table" class="form-select form-select-sm fw-semibold text-dark">
-                                    <option value="all" selected>Semua (Audit & Notif)</option>
+                            <div class="input-group input-group-sm shadow-sm settings-select-group">
+                                <label class="input-group-text bg-white ecc-text-secondary fw-semibold" for="target_table">Sasaran</label>
+                                <select name="target_table" id="target_table" class="form-select fw-semibold text-dark">
+                                    <option value="all" selected>Semua (Audit &amp; Notifikasi)</option>
                                     <option value="audit_logs">Audit Log Saja</option>
                                     <option value="notifications">Notifikasi Saja</option>
                                 </select>
                             </div>
                         </div>
                     </div>
-                    <div class="flex-shrink-0 align-self-stretch align-self-lg-auto d-flex justify-content-end mt-2 mt-lg-0">
-                        <button type="button" class="btn btn-outline-danger btn-tactile rounded-pill px-3.5 py-2 fw-semibold shadow-sm d-inline-flex align-items-center gap-2" id="btnPurgeLogs">
-                            <i class="bi bi-trash3 fs-5" aria-hidden="true"></i>
+                    <div class="flex-shrink-0 align-self-stretch align-self-lg-auto d-flex justify-content-end">
+                        <button type="button" class="btn btn-outline-danger btn-tactile rounded-pill px-4 py-2 fw-semibold shadow-sm d-inline-flex align-items-center gap-2 setting-action-btn" id="btnPurgeLogs">
+                            <i class="bi bi-trash3" aria-hidden="true"></i>
                             <span>Bersihkan Log Lama</span>
                         </button>
                     </div>
@@ -535,22 +627,22 @@
                 <div class="d-flex flex-column flex-lg-row justify-content-between align-items-start align-items-lg-center gap-3">
                     <div class="flex-grow-1">
                         <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-                            <span class="badge bg-light text-dark border px-3 py-1 rounded-pill small" style="font-variant-numeric: tabular-nums;">
+                            <span class="badge bg-light text-dark border px-3 py-1 rounded-pill num-tabular">
                                 Berkas Log Harian: <strong><?= number_format((int) ($appLogStats['file_count'] ?? 0), 0, ',', '.') ?> Berkas</strong>
                             </span>
-                            <span class="badge bg-light text-dark border px-3 py-1 rounded-pill small" style="font-variant-numeric: tabular-nums;">
+                            <span class="badge bg-light text-dark border px-3 py-1 rounded-pill num-tabular">
                                 Total Ukuran: <strong><?= number_format((float) ($appLogStats['total_mb'] ?? 0), 2, ',', '.') ?> MB</strong>
                             </span>
-                            <a href="<?= site_url('admin/audit-logs/app-errors') ?>" class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold">
+                            <a href="<?= site_url('admin/audit-logs/app-errors') ?>" class="btn btn-light text-primary-emphasis border rounded-pill fw-semibold d-inline-flex align-items-center settings-link-action btn-tactile">
                                 Lihat Log Gangguan
                             </a>
                         </div>
-                        <p class="text-muted small mb-2">
-                            Hapus berkas catatan harian aplikasi yang sudah lama untuk menjaga kapasitas penyimpanan tetap lega.
+                        <p class="setting-body-text mb-3">
+                            Hapus berkas catatan harian aplikasi yang sudah lama untuk menjaga ruang penyimpanan tetap lega.
                         </p>
-                        <div class="input-group input-group-sm shadow-sm" style="max-width: 264px;">
-                            <label class="input-group-text bg-white text-muted small fw-semibold" for="retention_days">Hapus Lebih Dari</label>
-                            <select name="retention_days" id="retention_days" class="form-select form-select-sm fw-semibold text-dark">
+                        <div class="input-group input-group-sm shadow-sm settings-select-group">
+                            <label class="input-group-text bg-white ecc-text-secondary fw-semibold" for="retention_days">Hapus Lebih Dari</label>
+                            <select name="retention_days" id="retention_days" class="form-select fw-semibold text-dark num-tabular">
                                 <option value="30" selected>30 Hari</option>
                                 <option value="14">14 Hari</option>
                                 <option value="7">7 Hari</option>
@@ -558,8 +650,8 @@
                             </select>
                         </div>
                     </div>
-                    <div class="flex-shrink-0 align-self-stretch align-self-lg-auto d-flex justify-content-end mt-2 mt-lg-0">
-                        <button type="button" class="btn btn-outline-danger btn-tactile rounded-pill px-3 py-2 fw-semibold shadow-sm d-inline-flex align-items-center gap-2" id="btnPurgeAppLogs">
+                    <div class="flex-shrink-0 align-self-stretch align-self-lg-auto d-flex justify-content-end">
+                        <button type="button" class="btn btn-outline-danger btn-tactile rounded-pill px-4 py-2 fw-semibold shadow-sm d-inline-flex align-items-center gap-2 setting-action-btn" id="btnPurgeAppLogs">
                             <i class="bi bi-file-earmark-minus" aria-hidden="true"></i>
                             <span>Bersihkan Berkas Log</span>
                         </button>
@@ -578,14 +670,16 @@
         const targetCard = document.getElementById(switchEl.dataset.target);
         const statusBadge = document.getElementById(switchEl.dataset.status);
         const inputEl = document.getElementById(switchEl.dataset.input);
-        const paramBox = inputEl ? inputEl.closest('.bg-light') : null;
+        const paramBox = inputEl ? inputEl.closest('.setting-param-box') : null;
+        const activeLabel = switchEl.dataset.activeLabel || 'Batas Waktu Aktif';
 
         if (isChecked) {
-            statusBadge.className = 'badge bg-danger-subtle text-danger border border-danger-subtle px-2.5 py-1 rounded-pill small fw-semibold';
-            statusBadge.innerHTML = '<i class="bi bi-lock-fill me-1"></i> <span>Batas Waktu Aktif</span>';
+            if (statusBadge) {
+                statusBadge.className = 'badge bg-danger-subtle text-danger-emphasis border border-danger-subtle px-3 py-1 rounded-pill fw-semibold';
+                statusBadge.textContent = activeLabel;
+            }
             if (targetCard) {
                 targetCard.classList.add('active-deadline');
-                targetCard.style.opacity = '1';
             }
             if (inputEl) {
                 inputEl.disabled = false;
@@ -595,11 +689,12 @@
                 paramBox.style.pointerEvents = '';
             }
         } else {
-            statusBadge.className = 'badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1 rounded-pill small fw-semibold';
-            statusBadge.innerHTML = '<i class="bi bi-unlock-fill me-1"></i> <span>Mode Bebas</span>';
+            if (statusBadge) {
+                statusBadge.className = 'badge bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-1 rounded-pill fw-semibold';
+                statusBadge.textContent = 'Mode Bebas';
+            }
             if (targetCard) {
                 targetCard.classList.remove('active-deadline');
-                targetCard.style.opacity = '0.9';
             }
             if (inputEl) {
                 inputEl.disabled = true;
@@ -614,22 +709,36 @@
     const switchMaint = document.getElementById('switchMaintenance');
     const badgeMaint  = document.getElementById('badgeMaintenance');
     const cardMaint   = document.getElementById('cardMaintenance');
+    const iconMaint   = document.getElementById('iconMaintenance');
 
     if (switchMaint && badgeMaint) {
         switchMaint.addEventListener('change', function() {
+            const headerEl = cardMaint ? cardMaint.querySelector('.card-header') : null;
             if (this.checked) {
-                badgeMaint.className = 'badge bg-warning text-dark border border-warning-subtle px-2.5 py-1 rounded-pill small fw-semibold';
-                badgeMaint.innerHTML = '<i class="bi bi-cone-striped me-1"></i> <span>Mode Pemeliharaan AKTIF</span>';
+                badgeMaint.className = 'badge bg-warning text-dark border border-warning-subtle px-3 py-1 rounded-pill fw-semibold';
+                badgeMaint.textContent = 'Mode Pemeliharaan Aktif';
                 if (cardMaint) {
-                    cardMaint.style.border = '2px solid #f59e0b !important';
-                    cardMaint.classList.add('border-warning', 'shadow');
+                    cardMaint.classList.add('active-maintenance');
+                }
+                if (headerEl) {
+                    headerEl.classList.remove('bg-light-subtle');
+                    headerEl.classList.add('bg-warning-subtle', 'text-dark');
+                }
+                if (iconMaint) {
+                    iconMaint.className = 'setting-card-icon bg-warning text-dark border border-warning-subtle';
                 }
             } else {
-                badgeMaint.className = 'badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1 rounded-pill small fw-semibold';
-                badgeMaint.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> <span>Sistem Aktif Normal</span>';
+                badgeMaint.className = 'badge bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-1 rounded-pill fw-semibold';
+                badgeMaint.textContent = 'Sistem Aktif Normal';
                 if (cardMaint) {
-                    cardMaint.style.border = '';
-                    cardMaint.classList.remove('border-warning', 'shadow');
+                    cardMaint.classList.remove('active-maintenance');
+                }
+                if (headerEl) {
+                    headerEl.classList.remove('bg-warning-subtle', 'text-dark');
+                    headerEl.classList.add('bg-light-subtle');
+                }
+                if (iconMaint) {
+                    iconMaint.className = 'setting-card-icon bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle';
                 }
             }
         });
@@ -642,74 +751,76 @@
     if (switchEditSubmitted && badgeEditSubmitted) {
         switchEditSubmitted.addEventListener('change', function() {
             if (this.checked) {
-                badgeEditSubmitted.className = 'badge bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-1 rounded-pill small fw-semibold';
+                badgeEditSubmitted.className = 'badge bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-1 rounded-pill fw-semibold';
                 badgeEditSubmitted.textContent = 'Aktif (ON) — Pegawai Dapat Ubah';
                 if (cardEditSubmitted) {
-                    cardEditSubmitted.classList.add('border-success-subtle');
+                    cardEditSubmitted.classList.add('active-permission');
                 }
             } else {
-                badgeEditSubmitted.className = 'badge bg-secondary-subtle text-secondary border border-secondary-subtle px-3 py-1 rounded-pill small fw-semibold';
+                badgeEditSubmitted.className = 'badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle px-3 py-1 rounded-pill fw-semibold';
                 badgeEditSubmitted.textContent = 'Nonaktif (OFF) — Terkunci Setelah Kirim';
                 if (cardEditSubmitted) {
-                    cardEditSubmitted.classList.remove('border-success-subtle');
+                    cardEditSubmitted.classList.remove('active-permission');
                 }
             }
         });
     }
 
-    document.querySelectorAll('.toggle-deadline').forEach(switchEl => {
+    document.querySelectorAll('.toggle-deadline').forEach(function(switchEl) {
         updateSingleCardUI(switchEl);
         switchEl.addEventListener('change', function() {
             updateSingleCardUI(this);
         });
     });
 
-    document.getElementById('formSettings').addEventListener('submit', function() {
-        // Aktifkan kembali input number sebelum submit agar nilainya terkirim ke backend
-        document.querySelectorAll('.toggle-deadline').forEach(function(switchEl) {
-            const inputEl = document.getElementById(switchEl.dataset.input);
-            if (inputEl) {
-                inputEl.disabled = false;
+    const formSettings = document.getElementById('formSettings');
+    if (formSettings) {
+        formSettings.addEventListener('submit', function() {
+            document.querySelectorAll('.toggle-deadline').forEach(function(switchEl) {
+                const inputEl = document.getElementById(switchEl.dataset.input);
+                if (inputEl) {
+                    inputEl.disabled = false;
+                }
+            });
+
+            const btn = document.getElementById('btnSubmitSettings');
+            if (btn) {
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span><span>Menyimpan...</span>';
+                btn.disabled = true;
             }
         });
-
-        const btn = document.getElementById('btnSubmitSettings');
-        if (btn) {
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span> Menyimpan...';
-            btn.disabled = true;
-        }
-    });
+    }
 
     const btnBackupDb = document.getElementById('btnBackupDb');
     if (btnBackupDb) {
         btnBackupDb.addEventListener('click', function() {
             if (typeof Swal !== 'undefined') {
                 Swal.fire({
-                    title: 'Cadangkan Basis Data?',
+                    title: 'Unduh Cadangan?',
                     text: 'Salinan data sistem (.sql) akan diunduh ke perangkat Anda.',
                     icon: 'question',
                     showCancelButton: true,
                     confirmButtonColor: '#0d6efd',
-                    cancelButtonColor: '#6c757d',
+                    cancelButtonColor: '#64748b',
                     confirmButtonText: 'Ya, Unduh',
                     cancelButtonText: 'Batal',
                     customClass: {
                         popup: 'rounded-4 shadow-sm'
                     }
-                }).then((result) => {
+                }).then(function(result) {
                     if (result.isConfirmed) {
                         btnBackupDb.disabled = true;
                         const originalContent = btnBackupDb.innerHTML;
-                        btnBackupDb.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span> Menyiapkan Berkas...';
+                        btnBackupDb.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span><span>Menyiapkan Berkas...</span>';
                         window.location.href = '<?= site_url('settings/backup-db') ?>';
-                        setTimeout(() => {
+                        setTimeout(function() {
                             btnBackupDb.disabled = false;
                             btnBackupDb.innerHTML = originalContent;
                         }, 4000);
                     }
                 });
             } else {
-                if (confirm('Cadangkan Basis Data?\nSalinan data sistem (.sql) akan diunduh ke perangkat Anda.')) {
+                if (confirm('Unduh Cadangan?\nSalinan data sistem (.sql) akan diunduh ke perangkat Anda.')) {
                     window.location.href = '<?= site_url('settings/backup-db') ?>';
                 }
             }
@@ -728,25 +839,25 @@
             if (typeof Swal !== 'undefined') {
                 Swal.fire({
                     title: 'Bersihkan Log Lama?',
-                    text: `Catatan log (${targetText}) yang berusia lebih dari ${monthsText} akan dibersihkan.`,
+                    text: 'Catatan log (' + targetText + ') yang berusia lebih dari ' + monthsText + ' akan dihapus.',
                     icon: 'warning',
                     showCancelButton: true,
-                    confirmButtonColor: '#dc3545',
-                    cancelButtonColor: '#6c757d',
+                    confirmButtonColor: '#dc2626',
+                    cancelButtonColor: '#64748b',
                     confirmButtonText: 'Ya, Bersihkan',
                     cancelButtonText: 'Batal',
                     customClass: {
                         popup: 'rounded-4 shadow-sm'
                     }
-                }).then((result) => {
+                }).then(function(result) {
                     if (result.isConfirmed) {
                         btnPurgeLogs.disabled = true;
-                        btnPurgeLogs.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span> Membersihkan...';
+                        btnPurgeLogs.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span><span>Membersihkan...</span>';
                         formPurgeLogs.submit();
                     }
                 });
             } else {
-                if (confirm(`Bersihkan Log Lama?\nCatatan log (${targetText}) yang berusia lebih dari ${monthsText} akan dibersihkan.`)) {
+                if (confirm('Bersihkan Log Lama?\nCatatan log (' + targetText + ') yang berusia lebih dari ' + monthsText + ' akan dihapus.')) {
                     btnPurgeLogs.disabled = true;
                     formPurgeLogs.submit();
                 }
@@ -764,7 +875,7 @@
             if (typeof Swal !== 'undefined') {
                 Swal.fire({
                     title: 'Bersihkan Berkas Log?',
-                    text: `Berkas log aplikasi yang berusia lebih dari ${daysText} akan dihapus.`,
+                    text: 'Berkas log aplikasi yang berusia lebih dari ' + daysText + ' akan dihapus.',
                     icon: 'warning',
                     showCancelButton: true,
                     confirmButtonColor: '#dc2626',
@@ -774,15 +885,15 @@
                     customClass: {
                         popup: 'rounded-4 shadow-sm'
                     }
-                }).then((result) => {
+                }).then(function(result) {
                     if (result.isConfirmed) {
                         btnPurgeAppLogs.disabled = true;
-                        btnPurgeAppLogs.textContent = 'Membersihkan...';
+                        btnPurgeAppLogs.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span><span>Membersihkan...</span>';
                         formPurgeAppLogs.submit();
                     }
                 });
             } else {
-                if (confirm(`Bersihkan Berkas Log?\nBerkas log aplikasi yang berusia lebih dari ${daysText} akan dihapus.`)) {
+                if (confirm('Bersihkan Berkas Log?\nBerkas log aplikasi yang berusia lebih dari ' + daysText + ' akan dihapus.')) {
                     btnPurgeAppLogs.disabled = true;
                     formPurgeAppLogs.submit();
                 }
@@ -790,23 +901,24 @@
         });
     }
 
-    // Interaktivitas Saklar Tahun Penonaktifan Heatmap
     document.querySelectorAll('.input-heatmap-year').forEach(function(el) {
         el.addEventListener('change', function() {
             const label = this.nextElementSibling;
             if (label) {
                 const icon = label.querySelector('i');
                 if (icon) {
-                    if (this.checked) {
-                        icon.className = 'bi bi-check-circle-fill';
-                    } else {
-                        icon.className = 'bi bi-calendar';
-                    }
+                    icon.className = this.checked ? 'bi bi-check-circle-fill' : 'bi bi-calendar';
                 }
             }
         });
     });
+
+    window.addEventListener('pageshow', function() {
+        const submitBtn = document.getElementById('btnSubmitSettings');
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i class="bi bi-check-circle-fill" aria-hidden="true"></i><span>Simpan Pengaturan</span>';
+        }
+    });
 </script>
 <?= $this->endSection() ?>
-
-
