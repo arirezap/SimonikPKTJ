@@ -155,6 +155,7 @@ $getSortIcon = static function (string $col) use ($sortBy, $sortOrder): string {
                     <tr>
                         <th aria-sort="<?= esc($getAriaSort('taruna')) ?>"><a href="<?= esc($buildSortUrl('taruna')) ?>" class="bea-sort-link <?= $sortBy === 'taruna' ? 'is-sorted' : '' ?>"><span>Taruna</span> <?= $getSortIcon('taruna') ?></a></th>
                         <th aria-sort="<?= esc($getAriaSort('program')) ?>"><a href="<?= esc($buildSortUrl('program')) ?>" class="bea-sort-link <?= $sortBy === 'program' ? 'is-sorted' : '' ?>"><span>Program &amp; Jenis</span> <?= $getSortIcon('program') ?></a></th>
+                        <th aria-sort="<?= esc($getAriaSort('ipk')) ?>"><a href="<?= esc($buildSortUrl('ipk')) ?>" class="bea-sort-link <?= $sortBy === 'ipk' ? 'is-sorted' : '' ?>"><span>IPK &amp; Akademik</span> <?= $getSortIcon('ipk') ?></a></th>
                         <th aria-sort="<?= esc($getAriaSort('tanggal')) ?>"><a href="<?= esc($buildSortUrl('tanggal')) ?>" class="bea-sort-link <?= $sortBy === 'tanggal' ? 'is-sorted' : '' ?>"><span>Tanggal Pengajuan</span> <?= $getSortIcon('tanggal') ?></a></th>
                         <th aria-sort="<?= esc($getAriaSort('hasil_verifikasi')) ?>"><a href="<?= esc($buildSortUrl('hasil_verifikasi')) ?>" class="bea-sort-link <?= $sortBy === 'hasil_verifikasi' ? 'is-sorted' : '' ?>"><span>Hasil Verifikasi</span> <?= $getSortIcon('hasil_verifikasi') ?></a></th>
                         <th aria-sort="<?= esc($getAriaSort('status_penetapan')) ?>"><a href="<?= esc($buildSortUrl('status_penetapan')) ?>" class="bea-sort-link <?= $sortBy === 'status_penetapan' ? 'is-sorted' : '' ?>"><span>Status Penetapan</span> <?= $getSortIcon('status_penetapan') ?></a></th>
@@ -164,14 +165,17 @@ $getSortIcon = static function (string $col) use ($sortBy, $sortOrder): string {
                 <tbody>
                     <?php if (empty($rows)): ?>
                         <tr>
-                            <td colspan="6" class="text-center ecc-text-muted-aa py-4">Tidak ada pengajuan pada filter verifikasi ini.</td>
+                            <td colspan="7" class="text-center ecc-text-muted-aa py-4">Tidak ada pengajuan pada filter verifikasi ini.</td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($rows as $r): ?>
                             <?php
-                            $rowId   = (int) $r['id'];
-                            $subName = (string) ($r['nama_lengkap'] ?: $r['nomor_taruna']);
-                            $verUrl  = base_url('ketarunaan/beasiswa/verifikasi/' . $rowId);
+                            $rowId    = (int) $r['id'];
+                            $subName  = (string) ($r['nama_lengkap'] ?: $r['nomor_taruna']);
+                            $verUrl   = base_url('ketarunaan/beasiswa/verifikasi/' . $rowId);
+                            $akdVer   = $r['akademik'] ?? [];
+                            $hasIpkV  = !empty($akdVer['has_nilai']) && ($akdVer['ipk'] ?? null) !== null;
+                            $rekVer   = $akdVer['rekomendasi_beasiswa'] ?? [];
                             ?>
                             <tr class="bea-row-clickable" data-href="<?= esc($verUrl) ?>" tabindex="0" role="link" aria-label="Periksa kelayakan <?= esc($subName) ?>">
                                 <td>
@@ -181,6 +185,16 @@ $getSortIcon = static function (string $col) use ($sortBy, $sortOrder): string {
                                 <td>
                                     <div class="fw-semibold text-dark"><?= esc((string) $r['nama_program']) ?></div>
                                     <div class="mt-1"><?= ketarunaan_jenis_beasiswa_badge((string) $r['jenis_beasiswa']) ?></div>
+                                </td>
+                                <td class="ecc-num">
+                                    <?php if ($hasIpkV): ?>
+                                        <div class="fw-bold text-dark">IPK <?= number_format((float) $akdVer['ipk'], 2, ',', '.') ?> <span class="ecc-text-muted-aa fw-normal" style="font-size: 0.75rem;">(<?= (int) ($akdVer['total_sks_lulus'] ?? 0) ?> SKS)</span></div>
+                                        <?php if (!empty($rekVer['label'])): ?>
+                                            <span class="badge border rounded-pill px-2 py-1 mt-1 fw-semibold <?= esc($rekVer['badge_class'] ?? 'bg-secondary-subtle text-secondary-emphasis') ?>" style="font-size: 0.75rem;"><?= esc($rekVer['label']) ?></span>
+                                        <?php endif; ?>
+                                    <?php else: ?>
+                                        <span class="ecc-text-muted-aa small">Belum ada nilai</span>
+                                    <?php endif; ?>
                                 </td>
                                 <td class="ecc-num"><?= esc(ketarunaan_format_tanggal((string) ($r['tanggal_pengajuan'] ?: ''), true)) ?></td>
                                 <td><?= ketarunaan_verifikasi_beasiswa_badge((string) $r['hasil_verifikasi']) ?></td>
@@ -207,11 +221,14 @@ $getSortIcon = static function (string $col) use ($sortBy, $sortOrder): string {
                     $rowId   = (int) $r['id'];
                     $subName = (string) ($r['nama_lengkap'] ?: $r['nomor_taruna']);
                     $verUrl  = base_url('ketarunaan/beasiswa/verifikasi/' . $rowId);
+                    $akdVMob = $r['akademik'] ?? [];
+                    $hasVMob = !empty($akdVMob['has_nilai']) && ($akdVMob['ipk'] ?? null) !== null;
                     ?>
                     <div class="border rounded-3 p-3 bg-white bea-row-clickable bea-mobile-card" data-href="<?= esc($verUrl) ?>" tabindex="0" role="link" aria-label="Periksa kelayakan <?= esc($subName) ?>">
                         <div class="fw-bold text-dark"><?= esc($subName) ?></div>
                         <div class="ecc-text-muted-aa ecc-num mb-1" style="font-size: 0.75rem;">
                             <?= esc((string) $r['nomor_taruna']) ?> &bull; <?= esc((string) ($r['kode_prodi'] ?? '-')) ?> &bull; <?= esc(ketarunaan_format_tanggal((string) ($r['tanggal_pengajuan'] ?: ''), true)) ?>
+                            <?= $hasVMob ? (' • IPK ' . number_format((float) $akdVMob['ipk'], 2, ',', '.')) : '' ?>
                         </div>
                         <div class="fw-semibold text-dark small mb-2"><?= esc((string) $r['nama_program']) ?></div>
                         <div class="d-flex flex-wrap gap-2 mb-2">

@@ -97,6 +97,8 @@
         #pane-identitas .form-select,
         #pane-pendidikan .form-control,
         #pane-pendidikan .form-select,
+        #pane-nilai-akademik .form-control,
+        #pane-nilai-akademik .form-select,
         #pane-kontak .form-control,
         #pane-kontak .form-select,
         #modalCatatPendidikan .form-control,
@@ -133,6 +135,12 @@
     $fotoPath          = !empty($taruna['foto']) && file_exists(FCPATH . 'assets/uploads/taruna/' . $taruna['foto'])
         ? base_url('assets/uploads/taruna/' . $taruna['foto'])
         : null;
+    $transkripData     = $transkrip_akademik ?? [];
+    $ringkasanNilai    = $transkripData['summary'] ?? [];
+    $semesterNilai     = $transkripData['semester_list'] ?? [];
+    $matakuliahRows    = $transkripData['matakuliah_rows'] ?? [];
+    $skalaKonversi     = $transkripData['skala_konversi'] ?? [];
+    $hasNilaiProfil    = !empty($ringkasanNilai['has_nilai']) && ($ringkasanNilai['ipk'] ?? null) !== null;
 ?>
 <div class="container-fluid px-0">
 
@@ -197,6 +205,9 @@
                         <span>Nomor Taruna <strong class="tabular-nums" style="color: #1e40af;"><?= esc($nomorTaruna) ?></strong></span>
                         <strong style="color: #1e40af;"><?= esc($taruna['kode_prodi'] ?? 'RSTJ') ?></strong>
                         <span>Angkatan <strong class="tabular-nums" style="color: #1e40af;"><?= esc(ketarunaan_format_angkatan($taruna)) ?></strong></span>
+                        <?php if ($hasNilaiProfil): ?>
+                            <span>IPK <strong class="tabular-nums text-success"><?= number_format((float) $ringkasanNilai['ipk'], 2, ',', '.') ?></strong> <span class="tabular-nums">(<?= (int) ($ringkasanNilai['total_sks_lulus'] ?? 0) ?> SKS)</span></span>
+                        <?php endif; ?>
                         <?= ketarunaan_status_badge((string) $taruna['status_terkini']) ?>
                     </div>
                 </div>
@@ -223,6 +234,11 @@
             <li class="nav-item" role="presentation">
                 <button class="nav-link small taruna-touch-ctrl <?= $active_tab === 'pendidikan' ? 'active' : '' ?>" id="tab-pendidikan-btn" data-bs-toggle="tab" data-bs-target="#pane-pendidikan" type="button" role="tab" aria-controls="pane-pendidikan" aria-selected="<?= $active_tab === 'pendidikan' ? 'true' : 'false' ?>">
                     Data Pendidikan
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link small taruna-touch-ctrl <?= $active_tab === 'nilai-akademik' ? 'active' : '' ?>" id="tab-nilai-akademik-btn" data-bs-toggle="tab" data-bs-target="#pane-nilai-akademik" type="button" role="tab" aria-controls="pane-nilai-akademik" aria-selected="<?= $active_tab === 'nilai-akademik' ? 'true' : 'false' ?>">
+                    Nilai Akademik
                 </button>
             </li>
             <li class="nav-item" role="presentation">
@@ -579,6 +595,376 @@
                         </div>
                     <?php endif; ?>
                 </form>
+            </div>
+
+            <!-- ==========================================================
+                 TAB 2B: NILAI AKADEMIK (KHS & TRANSKRIP MATA KULIAH)
+                 ========================================================== -->
+            <div class="tab-pane fade <?= $active_tab === 'nilai-akademik' ? 'show active' : '' ?>" id="pane-nilai-akademik" role="tabpanel" aria-labelledby="tab-nilai-akademik-btn">
+                <?php
+                    $rekBeasiswaProfil = $ringkasanNilai['rekomendasi_beasiswa'] ?? [];
+                    $distHurufProfil   = $ringkasanNilai['distribusi_huruf'] ?? [];
+                    $rankKelasLast     = $ringkasanNilai['peringkat_kelas_terakhir'] ?? null;
+                    $popKelasLast      = $ringkasanNilai['populasi_kelas_terakhir'] ?? null;
+                ?>
+                <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+                    <div>
+                        <h2 class="h5 fw-bold text-dark mb-1">Nilai Akademik &amp; Transkrip Mata Kuliah</h2>
+                        <p class="text-muted small mb-0">Rekapitulasi Indeks Prestasi Semester (KHS), IPK kumulatif, dan nilai mata kuliah resmi PKTJ.</p>
+                    </div>
+                    <?php if ($hasNilaiProfil): ?>
+                        <div class="d-flex flex-wrap gap-2 d-print-none">
+                            <button type="button" class="btn btn-outline-primary btn-sm rounded-3 px-3 fw-semibold d-inline-flex align-items-center justify-content-center gap-2 btn-tactile taruna-touch-ctrl" style="height: 36px;" onclick="window.print()">
+                                <i class="bi bi-printer" aria-hidden="true"></i>
+                                <span>Cetak Transkrip</span>
+                            </button>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
+                <?php if (!$hasNilaiProfil): ?>
+                    <div class="p-4 rounded-4 border text-center" style="background-color: #f8fafc;">
+                        <div class="fw-bold text-dark mb-1">Belum Ada Nilai Semester Tercatat</div>
+                        <p class="text-muted small mb-0">Rincian nilai mata kuliah akan tampil setelah periode perkuliahan semester taruna selesai dinilai.</p>
+                    </div>
+                <?php else: ?>
+                    <!-- 4 Kartu Ringkasan Akademik -->
+                    <div class="row g-3 mb-4">
+                        <div class="col-12 col-sm-6 col-xl-3">
+                            <div class="p-3 rounded-4 border h-100" style="background-color: #f8fafc;">
+                                <div class="text-muted" style="font-size: 0.75rem;">IPK Kumulatif</div>
+                                <div class="fw-bold text-dark tabular-nums my-1" style="font-size: 1.75rem; line-height: 1.2;">
+                                    <?= number_format((float) $ringkasanNilai['ipk'], 2, ',', '.') ?>
+                                </div>
+                                <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle rounded-pill px-3 py-1 fw-semibold" style="font-size: 0.75rem;">
+                                    <?= esc($ringkasanNilai['predikat_ipk'] ?? '-') ?>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-6 col-xl-3">
+                            <div class="p-3 rounded-4 border h-100" style="background-color: #f8fafc;">
+                                <div class="text-muted" style="font-size: 0.75rem;">IP Semester Terakhir</div>
+                                <div class="fw-bold text-dark tabular-nums my-1" style="font-size: 1.75rem; line-height: 1.2;">
+                                    <?= ($ringkasanNilai['ips_terakhir'] ?? null) !== null ? number_format((float) $ringkasanNilai['ips_terakhir'], 2, ',', '.') : '-' ?>
+                                </div>
+                                <div class="text-muted small tabular-nums">
+                                    Sem <?= (int) ($ringkasanNilai['semester_terakhir'] ?? 0) ?> (<?= esc($ringkasanNilai['periode_terakhir_label'] ?? '-') ?>)
+                                    <?php if ($rankKelasLast !== null && $popKelasLast !== null): ?>
+                                        <span class="d-block fw-semibold" style="color: #1e40af;">Peringkat #<?= (int) $rankKelasLast ?> dari <?= (int) $popKelasLast ?> di kelas</span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-6 col-xl-3">
+                            <div class="p-3 rounded-4 border h-100" style="background-color: #f8fafc;">
+                                <div class="text-muted" style="font-size: 0.75rem;">Total SKS Lulus</div>
+                                <div class="fw-bold text-dark tabular-nums my-1" style="font-size: 1.75rem; line-height: 1.2;">
+                                    <?= (int) ($ringkasanNilai['total_sks_lulus'] ?? 0) ?>
+                                    <span class="text-muted fw-normal" style="font-size: 0.95rem;">/ <?= (int) ($ringkasanNilai['total_sks_tempuh'] ?? 0) ?> SKS</span>
+                                </div>
+                                <div class="text-muted small tabular-nums">
+                                    <?= (int) ($ringkasanNilai['total_mk'] ?? 0) ?> mata kuliah • <?= (int) ($ringkasanNilai['jumlah_semester'] ?? 0) ?> semester
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-6 col-xl-3">
+                            <div class="p-3 rounded-4 border h-100" style="background-color: #f8fafc;">
+                                <div class="text-muted mb-1" style="font-size: 0.75rem;">Rekomendasi Akademik Beasiswa</div>
+                                <?php if (!empty($rekBeasiswaProfil['label'])): ?>
+                                    <span class="badge border rounded-pill px-3 py-1 fw-semibold mb-2 <?= esc($rekBeasiswaProfil['badge_class'] ?? 'bg-secondary-subtle text-secondary-emphasis') ?>" style="font-size: 0.75rem;">
+                                        <?= esc($rekBeasiswaProfil['label']) ?>
+                                    </span>
+                                <?php endif; ?>
+                                <div class="text-muted small tabular-nums">
+                                    <?php
+                                        $distParts = [];
+                                        foreach (['A', 'AB', 'B', 'BC', 'C', 'D', 'E'] as $hrf) {
+                                            $jmlHrf = (int) ($distHurufProfil[$hrf] ?? 0);
+                                            if ($jmlHrf > 0) {
+                                                $distParts[] = $hrf . ': ' . $jmlHrf;
+                                            }
+                                        }
+                                    ?>
+                                    <?= !empty($distParts) ? esc(implode(' • ', $distParts)) : '-' ?>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tabel Riwayat IP Semester (KHS) -->
+                    <div class="p-3 p-md-4 rounded-4 border mb-4">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                            <div>
+                                <h3 class="h6 fw-bold text-dark mb-0">Riwayat Indeks Prestasi Semester (KHS)</h3>
+                                <span class="text-muted small">Perkembangan IPS, IPK kumulatif, dan peringkat kelas setiap semester</span>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive profil-table-wrap d-none d-md-block">
+                            <table class="table table-hover align-middle mb-0" id="tabelRiwayatIps">
+                                <thead class="table-light">
+                                    <tr class="text-muted small">
+                                        <th aria-sort="none">
+                                            <button type="button" class="taruna-sort-btn" data-col="0" data-type="number">
+                                                <span>Semester</span><i class="bi bi-arrow-down-up text-muted opacity-50" aria-hidden="true"></i>
+                                            </button>
+                                        </th>
+                                        <th aria-sort="none">
+                                            <button type="button" class="taruna-sort-btn" data-col="1" data-type="text">
+                                                <span>Periode Akademik</span><i class="bi bi-arrow-down-up text-muted opacity-50" aria-hidden="true"></i>
+                                            </button>
+                                        </th>
+                                        <th class="text-center" aria-sort="none">
+                                            <button type="button" class="taruna-sort-btn justify-content-center" data-col="2" data-type="number">
+                                                <span>Mata Kuliah</span><i class="bi bi-arrow-down-up text-muted opacity-50" aria-hidden="true"></i>
+                                            </button>
+                                        </th>
+                                        <th class="text-center" aria-sort="none">
+                                            <button type="button" class="taruna-sort-btn justify-content-center" data-col="3" data-type="number">
+                                                <span>SKS Lulus / Tempuh</span><i class="bi bi-arrow-down-up text-muted opacity-50" aria-hidden="true"></i>
+                                            </button>
+                                        </th>
+                                        <th class="text-end" aria-sort="none">
+                                            <button type="button" class="taruna-sort-btn justify-content-end" data-col="4" data-type="number">
+                                                <span>Total Mutu</span><i class="bi bi-arrow-down-up text-muted opacity-50" aria-hidden="true"></i>
+                                            </button>
+                                        </th>
+                                        <th class="text-center" aria-sort="none">
+                                            <button type="button" class="taruna-sort-btn justify-content-center" data-col="5" data-type="number">
+                                                <span>IP Semester</span><i class="bi bi-arrow-down-up text-muted opacity-50" aria-hidden="true"></i>
+                                            </button>
+                                        </th>
+                                        <th class="text-center" aria-sort="none">
+                                            <button type="button" class="taruna-sort-btn justify-content-center" data-col="6" data-type="number">
+                                                <span>IPK Kumulatif</span><i class="bi bi-arrow-down-up text-muted opacity-50" aria-hidden="true"></i>
+                                            </button>
+                                        </th>
+                                        <th class="text-center" aria-sort="none">
+                                            <button type="button" class="taruna-sort-btn justify-content-center" data-col="7" data-type="number">
+                                                <span>Peringkat Kelas</span><i class="bi bi-arrow-down-up text-muted opacity-50" aria-hidden="true"></i>
+                                            </button>
+                                        </th>
+                                        <th class="text-center" aria-sort="none">
+                                            <button type="button" class="taruna-sort-btn justify-content-center" data-col="8" data-type="number">
+                                                <span>Catatan</span><i class="bi bi-arrow-down-up text-muted opacity-50" aria-hidden="true"></i>
+                                            </button>
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($semesterNilai as $sm): ?>
+                                        <?php
+                                            $semD = (int) ($sm['jumlah_mk_d'] ?? 0);
+                                            $semE = (int) ($sm['jumlah_mk_e'] ?? 0);
+                                            $semRank = $sm['peringkat_kelas'] ?? null;
+                                            $semPop  = $sm['populasi_kelas'] ?? null;
+                                        ?>
+                                        <tr>
+                                            <td class="fw-bold text-dark tabular-nums" data-sort-value="<?= (int) $sm['semester'] ?>">Semester <?= (int) $sm['semester'] ?></td>
+                                            <td class="text-nowrap" data-sort-value="<?= esc($sm['periode_label']) ?>"><?= esc($sm['periode_label']) ?></td>
+                                            <td class="text-center tabular-nums" data-sort-value="<?= (int) $sm['jumlah_mk'] ?>"><?= (int) $sm['jumlah_mk'] ?> MK</td>
+                                            <td class="text-center tabular-nums" data-sort-value="<?= (int) $sm['sks_lulus'] ?>"><?= (int) $sm['sks_lulus'] ?> / <?= (int) $sm['sks_tempuh'] ?></td>
+                                            <td class="text-end tabular-nums" data-sort-value="<?= (float) $sm['total_mutu'] ?>"><?= number_format((float) $sm['total_mutu'], 2, ',', '.') ?></td>
+                                            <td class="text-center fw-bold tabular-nums" style="color: #1e40af;" data-sort-value="<?= (float) $sm['ips'] ?>"><?= number_format((float) $sm['ips'], 2, ',', '.') ?></td>
+                                            <td class="text-center fw-bold tabular-nums text-dark" data-sort-value="<?= (float) $sm['ipk_kumulatif'] ?>"><?= number_format((float) $sm['ipk_kumulatif'], 2, ',', '.') ?></td>
+                                            <td class="text-center tabular-nums" data-sort-value="<?= $semRank !== null ? (int) $semRank : 9999 ?>">
+                                                <?php if ($semRank !== null && $semPop !== null): ?>
+                                                    <span class="badge bg-light text-dark border rounded-pill px-3 py-1 fw-semibold">#<?= (int) $semRank ?> / <?= (int) $semPop ?></span>
+                                                <?php else: ?>
+                                                    <span class="text-muted small">-</span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td class="text-center" data-sort-value="<?= ($semE * 100) + $semD ?>">
+                                                <?php if ($semE > 0): ?>
+                                                    <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle rounded-pill px-3 py-1 fw-semibold"><?= $semE ?> Nilai E</span>
+                                                <?php elseif ($semD > 0): ?>
+                                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-3 py-1 fw-semibold"><?= $semD ?> Nilai D</span>
+                                                <?php else: ?>
+                                                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle rounded-pill px-3 py-1 fw-semibold">Lulus Semua</span>
+                                                <?php endif; ?>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Kartu Mobile Riwayat IPS -->
+                        <div class="d-md-none d-flex flex-column gap-2">
+                            <?php foreach ($semesterNilai as $sm): ?>
+                                <div class="p-3 rounded-3 border bg-white">
+                                    <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                                        <span class="fw-bold text-dark tabular-nums">Semester <?= (int) $sm['semester'] ?> • <?= esc($sm['periode_label']) ?></span>
+                                        <span class="fw-bold tabular-nums" style="color: #1e40af;">IPS <?= number_format((float) $sm['ips'], 2, ',', '.') ?></span>
+                                    </div>
+                                    <div class="text-muted small tabular-nums">
+                                        IPK <?= number_format((float) $sm['ipk_kumulatif'], 2, ',', '.') ?> • <?= (int) $sm['sks_lulus'] ?>/<?= (int) $sm['sks_tempuh'] ?> SKS (<?= (int) $sm['jumlah_mk'] ?> MK)
+                                        <?php if (!empty($sm['peringkat_kelas']) && !empty($sm['populasi_kelas'])): ?>
+                                            • Peringkat #<?= (int) $sm['peringkat_kelas'] ?>/<?= (int) $sm['populasi_kelas'] ?>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+
+                    <!-- Tabel Rincian Nilai Mata Kuliah (Transkrip) -->
+                    <div class="p-3 p-md-4 rounded-4 border mb-3">
+                        <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 mb-3">
+                            <div>
+                                <h3 class="h6 fw-bold text-dark mb-0">Rincian Nilai Mata Kuliah</h3>
+                                <span id="infoJumlahMkTampil" class="text-muted small tabular-nums">Menampilkan <?= count($matakuliahRows) ?> mata kuliah</span>
+                            </div>
+                            <div class="d-flex flex-column flex-sm-row gap-2 d-print-none">
+                                <select id="filterSemesterMk" class="form-select form-select-sm border-secondary-subtle tabular-nums" aria-label="Filter Semester Mata Kuliah" style="height: 36px; min-width: 168px;">
+                                    <option value="all">Semua Semester</option>
+                                    <?php foreach ($semesterNilai as $sm): ?>
+                                        <option value="<?= (int) $sm['semester'] ?>">Semester <?= (int) $sm['semester'] ?> (<?= esc($sm['periode_label']) ?>)</option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <div class="input-group input-group-sm" style="min-width: 224px;">
+                                    <span class="input-group-text bg-white border-secondary-subtle text-muted"><i class="bi bi-search" aria-hidden="true"></i></span>
+                                    <input type="text" id="cariMatakuliahInput" class="form-control border-secondary-subtle" placeholder="Cari kode atau mata kuliah..." aria-label="Cari kode atau mata kuliah" style="height: 36px;">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive profil-table-wrap d-none d-md-block">
+                            <table class="table table-hover align-middle mb-0" id="tabelTranskripMk">
+                                <thead class="table-light">
+                                    <tr class="text-muted small">
+                                        <th class="text-center" aria-sort="none">
+                                            <button type="button" class="taruna-sort-btn justify-content-center" data-col="0" data-type="number">
+                                                <span>Sem</span><i class="bi bi-arrow-down-up text-muted opacity-50" aria-hidden="true"></i>
+                                            </button>
+                                        </th>
+                                        <th aria-sort="none">
+                                            <button type="button" class="taruna-sort-btn" data-col="1" data-type="text">
+                                                <span>Kode MK</span><i class="bi bi-arrow-down-up text-muted opacity-50" aria-hidden="true"></i>
+                                            </button>
+                                        </th>
+                                        <th aria-sort="none">
+                                            <button type="button" class="taruna-sort-btn" data-col="2" data-type="text">
+                                                <span>Mata Kuliah</span><i class="bi bi-arrow-down-up text-muted opacity-50" aria-hidden="true"></i>
+                                            </button>
+                                        </th>
+                                        <th class="text-center" aria-sort="none">
+                                            <button type="button" class="taruna-sort-btn justify-content-center" data-col="3" data-type="number">
+                                                <span>SKS</span><i class="bi bi-arrow-down-up text-muted opacity-50" aria-hidden="true"></i>
+                                            </button>
+                                        </th>
+                                        <th class="text-end" aria-sort="none">
+                                            <button type="button" class="taruna-sort-btn justify-content-end" data-col="4" data-type="number">
+                                                <span>Tugas</span><i class="bi bi-arrow-down-up text-muted opacity-50" aria-hidden="true"></i>
+                                            </button>
+                                        </th>
+                                        <th class="text-end" aria-sort="none">
+                                            <button type="button" class="taruna-sort-btn justify-content-end" data-col="5" data-type="number">
+                                                <span>Praktek</span><i class="bi bi-arrow-down-up text-muted opacity-50" aria-hidden="true"></i>
+                                            </button>
+                                        </th>
+                                        <th class="text-end" aria-sort="none">
+                                            <button type="button" class="taruna-sort-btn justify-content-end" data-col="6" data-type="number">
+                                                <span>UTS</span><i class="bi bi-arrow-down-up text-muted opacity-50" aria-hidden="true"></i>
+                                            </button>
+                                        </th>
+                                        <th class="text-end" aria-sort="none">
+                                            <button type="button" class="taruna-sort-btn justify-content-end" data-col="7" data-type="number">
+                                                <span>UAS</span><i class="bi bi-arrow-down-up text-muted opacity-50" aria-hidden="true"></i>
+                                            </button>
+                                        </th>
+                                        <th class="text-end" aria-sort="none">
+                                            <button type="button" class="taruna-sort-btn justify-content-end" data-col="8" data-type="number">
+                                                <span>Nilai Akhir</span><i class="bi bi-arrow-down-up text-muted opacity-50" aria-hidden="true"></i>
+                                            </button>
+                                        </th>
+                                        <th class="text-center" aria-sort="none">
+                                            <button type="button" class="taruna-sort-btn justify-content-center" data-col="9" data-type="number">
+                                                <span>Huruf</span><i class="bi bi-arrow-down-up text-muted opacity-50" aria-hidden="true"></i>
+                                            </button>
+                                        </th>
+                                        <th class="text-end" aria-sort="none">
+                                            <button type="button" class="taruna-sort-btn justify-content-end" data-col="10" data-type="number">
+                                                <span>Mutu</span><i class="bi bi-arrow-down-up text-muted opacity-50" aria-hidden="true"></i>
+                                            </button>
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($matakuliahRows as $mk): ?>
+                                        <?php
+                                            $hrfMk = strtoupper((string) $mk['nilai_huruf']);
+                                            $badgeMkClass = match ($hrfMk) {
+                                                'A', 'AB' => 'bg-success-subtle text-success-emphasis border-success-subtle',
+                                                'B', 'BC' => 'bg-primary-subtle text-primary-emphasis border-primary-subtle',
+                                                'C'       => 'bg-secondary-subtle text-secondary-emphasis border-secondary-subtle',
+                                                'D'       => 'bg-warning-subtle text-warning-emphasis border-warning-subtle',
+                                                default   => 'bg-danger-subtle text-danger-emphasis border-danger-subtle',
+                                            };
+                                        ?>
+                                        <tr class="js-mk-row" data-semester="<?= (int) $mk['semester'] ?>" data-search="<?= esc(strtolower($mk['kode_matakuliah'] . ' ' . $mk['nama_matakuliah'])) ?>">
+                                            <td class="text-center tabular-nums fw-semibold" data-sort-value="<?= (int) $mk['semester'] ?>"><?= (int) $mk['semester'] ?></td>
+                                            <td class="tabular-nums text-nowrap fw-semibold" style="color: #1e40af;" data-sort-value="<?= esc($mk['kode_matakuliah']) ?>"><?= esc($mk['kode_matakuliah']) ?></td>
+                                            <td class="fw-medium text-dark" data-sort-value="<?= esc($mk['nama_matakuliah']) ?>"><?= esc($mk['nama_matakuliah']) ?></td>
+                                            <td class="text-center tabular-nums" data-sort-value="<?= (int) $mk['sks'] ?>"><?= (int) $mk['sks'] ?></td>
+                                            <td class="text-end tabular-nums text-muted small" data-sort-value="<?= (float) $mk['nilai_tugas'] ?>"><?= number_format((float) $mk['nilai_tugas'], 1, ',', '.') ?></td>
+                                            <td class="text-end tabular-nums text-muted small" data-sort-value="<?= (float) $mk['nilai_praktek'] ?>"><?= number_format((float) $mk['nilai_praktek'], 1, ',', '.') ?></td>
+                                            <td class="text-end tabular-nums text-muted small" data-sort-value="<?= (float) $mk['nilai_uts'] ?>"><?= number_format((float) $mk['nilai_uts'], 1, ',', '.') ?></td>
+                                            <td class="text-end tabular-nums text-muted small" data-sort-value="<?= (float) $mk['nilai_uas'] ?>"><?= number_format((float) $mk['nilai_uas'], 1, ',', '.') ?></td>
+                                            <td class="text-end tabular-nums fw-bold text-dark" data-sort-value="<?= (float) $mk['nilai_angka'] ?>"><?= number_format((float) $mk['nilai_angka'], 2, ',', '.') ?></td>
+                                            <td class="text-center" data-sort-value="<?= (float) $mk['bobot_nilai'] ?>">
+                                                <span class="badge border rounded-pill px-3 py-1 fw-semibold <?= $badgeMkClass ?>"><?= esc($hrfMk) ?></span>
+                                            </td>
+                                            <td class="text-end tabular-nums fw-semibold" data-sort-value="<?= (float) $mk['mutu'] ?>"><?= number_format((float) $mk['mutu'], 2, ',', '.') ?></td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Kartu Mobile Rincian Mata Kuliah -->
+                        <div class="d-md-none d-flex flex-column gap-2" id="mobileListTranskripMk">
+                            <?php foreach ($matakuliahRows as $mk): ?>
+                                <?php
+                                    $hrfMkMob = strtoupper((string) $mk['nilai_huruf']);
+                                    $badgeMkMob = match ($hrfMkMob) {
+                                        'A', 'AB' => 'bg-success-subtle text-success-emphasis border-success-subtle',
+                                        'B', 'BC' => 'bg-primary-subtle text-primary-emphasis border-primary-subtle',
+                                        'C'       => 'bg-secondary-subtle text-secondary-emphasis border-secondary-subtle',
+                                        'D'       => 'bg-warning-subtle text-warning-emphasis border-warning-subtle',
+                                        default   => 'bg-danger-subtle text-danger-emphasis border-danger-subtle',
+                                    };
+                                ?>
+                                <div class="p-3 rounded-3 border bg-white js-mk-card" data-semester="<?= (int) $mk['semester'] ?>" data-search="<?= esc(strtolower($mk['kode_matakuliah'] . ' ' . $mk['nama_matakuliah'])) ?>">
+                                    <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                                        <div>
+                                            <div class="fw-bold text-dark"><?= esc($mk['nama_matakuliah']) ?></div>
+                                            <div class="small tabular-nums" style="color: #1e40af;"><?= esc($mk['kode_matakuliah']) ?> • Sem <?= (int) $mk['semester'] ?> • <?= (int) $mk['sks'] ?> SKS</div>
+                                        </div>
+                                        <span class="badge border rounded-pill px-3 py-1 fw-semibold <?= $badgeMkMob ?>"><?= esc($hrfMkMob) ?></span>
+                                    </div>
+                                    <div class="text-muted small tabular-nums">
+                                        Nilai Akhir <?= number_format((float) $mk['nilai_angka'], 2, ',', '.') ?> • Bobot <?= number_format((float) $mk['bobot_nilai'], 2, ',', '.') ?> • Mutu <?= number_format((float) $mk['mutu'], 2, ',', '.') ?>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+
+                    <!-- Legenda Skala Konversi Nilai PKTJ -->
+                    <?php if (!empty($skalaKonversi)): ?>
+                        <div class="p-3 rounded-3 border small" style="background-color: #f8fafc;">
+                            <div class="fw-semibold text-dark mb-2">Skala Konversi Nilai Resmi PKTJ</div>
+                            <div class="d-flex flex-wrap gap-2 tabular-nums">
+                                <?php foreach ($skalaKonversi as $sk): ?>
+                                    <span class="px-3 py-1 rounded-pill bg-white border text-dark">
+                                        <strong><?= esc($sk['huruf']) ?></strong>: <?= esc($sk['rentang']) ?> (Bobot <?= esc($sk['bobot']) ?>)
+                                    </span>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                <?php endif; ?>
             </div>
 
             <!-- ==========================================================
@@ -1285,6 +1671,43 @@
         bindKelasCascade('catatProdi', 'catatTingkat', 'catatKelas', null);
         initClientTableSort('tabelRiwayatStatus');
         initClientTableSort('tabelRiwayatPendidikan');
+        initClientTableSort('tabelRiwayatIps');
+        initClientTableSort('tabelTranskripMk');
+
+        const selFilterSemMk = document.getElementById('filterSemesterMk');
+        const inpCariMk      = document.getElementById('cariMatakuliahInput');
+        const infoJumlahMk   = document.getElementById('infoJumlahMkTampil');
+        if (selFilterSemMk || inpCariMk) {
+            const mkTableRows = Array.from(document.querySelectorAll('#tabelTranskripMk .js-mk-row'));
+            const mkCards     = Array.from(document.querySelectorAll('#mobileListTranskripMk .js-mk-card'));
+
+            function filterTranskripMk() {
+                const semVal = selFilterSemMk ? selFilterSemMk.value : 'all';
+                const qVal   = inpCariMk ? inpCariMk.value.trim().toLowerCase() : '';
+                let shown    = 0;
+
+                mkTableRows.forEach(function (tr) {
+                    const matchSem = (semVal === 'all' || tr.getAttribute('data-semester') === semVal);
+                    const matchQ   = (qVal === '' || (tr.getAttribute('data-search') || '').indexOf(qVal) !== -1);
+                    const visible  = matchSem && matchQ;
+                    tr.classList.toggle('d-none', !visible);
+                    if (visible) shown++;
+                });
+
+                mkCards.forEach(function (card) {
+                    const matchSem = (semVal === 'all' || card.getAttribute('data-semester') === semVal);
+                    const matchQ   = (qVal === '' || (card.getAttribute('data-search') || '').indexOf(qVal) !== -1);
+                    card.classList.toggle('d-none', !(matchSem && matchQ));
+                });
+
+                if (infoJumlahMk) {
+                    infoJumlahMk.textContent = 'Menampilkan ' + shown + ' dari ' + mkTableRows.length + ' mata kuliah';
+                }
+            }
+
+            if (selFilterSemMk) selFilterSemMk.addEventListener('change', filterTranskripMk);
+            if (inpCariMk) inpCariMk.addEventListener('input', filterTranskripMk);
+        }
 
         const inputFoto = document.getElementById('inputFotoTaruna');
         const btnBatalFoto = document.getElementById('btnBatalFotoTaruna');

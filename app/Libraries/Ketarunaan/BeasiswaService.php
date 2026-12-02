@@ -650,19 +650,27 @@ class BeasiswaService
             : $defaultPeriodeId;
 
         $kelasListBuilder = $this->db->table('taruna_nilai_ip nip')
-            ->select('kls.id, kls.nama_kelas, kls.program_studi_id, kls.tingkat, ps.kode_prodi, ps.nama_prodi, COUNT(nip.id) AS total_nilai')
+            ->select('kls.id, kls.nama_kelas, kls.program_studi_id, kls.tingkat, ps.kode_prodi, ps.nama_prodi, COUNT(DISTINCT nip.nomor_taruna) AS total_nilai')
             ->join('ref_kelas kls', 'kls.id = nip.kelas_id', 'inner')
             ->join('ref_program_studi ps', 'ps.id = kls.program_studi_id', 'left')
             ->where('nip.tahun_akademik_id', $effectivePeriodeId)
             ->where('nip.status_validasi', 'tervalidasi')
             ->groupBy('kls.id, kls.nama_kelas, kls.program_studi_id, kls.tingkat, ps.kode_prodi, ps.nama_prodi')
             ->orderBy('ps.id', 'ASC')
+            ->orderBy('kls.tingkat', 'DESC')
             ->orderBy('kls.nama_kelas', 'ASC');
 
         if ($prodiId !== null && $prodiId > 0) {
             $kelasListBuilder->where('kls.program_studi_id', $prodiId);
         }
         $kelasOptions = $kelasListBuilder->get()->getResultArray();
+        foreach ($kelasOptions as &$ko) {
+            $kodeP = trim((string) ($ko['kode_prodi'] ?? ''));
+            $tkt   = (int) ($ko['tingkat'] ?? 1);
+            $nmKls = trim((string) ($ko['nama_kelas'] ?? '-'));
+            $ko['label_kelas'] = trim(($kodeP !== '' ? $kodeP . ' ' : '') . 'Tk. ' . $tkt . ' - Kelas ' . $nmKls);
+        }
+        unset($ko);
 
         $selectedKelasId = $kelasId;
         if (($selectedKelasId === null || $selectedKelasId <= 0) && !empty($kelasOptions)) {
@@ -692,6 +700,36 @@ class BeasiswaService
                     ->orderBy('id', 'ASC')
                     ->get()
                     ->getResultArray();
+
+                if (!empty($rankingRows)) {
+                    $rankNims      = array_column($rankingRows, 'nomor_taruna');
+                    $nilaiSvc      = new NilaiAkademikService($this->db);
+                    $ringkasanMap  = $nilaiSvc->getBulkRingkasanAkademik($rankNims);
+                    $khsPeriodeMap = $nilaiSvc->getKhsMapByPeriode($rankNims, $effectivePeriodeId);
+
+                    $ipMetaMap = [];
+                    $ipMetaRows = $this->db->table('taruna_nilai_ip')
+                        ->where('tahun_akademik_id', $effectivePeriodeId)
+                        ->whereIn('nomor_taruna', $rankNims)
+                        ->where('status_validasi', 'tervalidasi')
+                        ->orderBy('versi', 'DESC')
+                        ->get()
+                        ->getResultArray();
+                    foreach ($ipMetaRows as $imr) {
+                        $mNim = (string) $imr['nomor_taruna'];
+                        if (!isset($ipMetaMap[$mNim])) {
+                            $ipMetaMap[$mNim] = $imr;
+                        }
+                    }
+
+                    foreach ($rankingRows as &$rr) {
+                        $rNim = (string) $rr['nomor_taruna'];
+                        $rr['akademik']        = $ringkasanMap[$rNim] ?? null;
+                        $rr['ip_periode_meta'] = $ipMetaMap[$rNim] ?? null;
+                        $rr['khs_periode']     = $khsPeriodeMap[$rNim] ?? [];
+                    }
+                    unset($rr);
+                }
             }
         }
 
@@ -1071,9 +1109,12 @@ class BeasiswaService
             ->get()
             ->getRowArray();
         $nextVersi = (int) ($prevMax['max_v'] ?? 0) + 1;
-        $kodeVersi = 'APR-' . date('Y') . '-' . preg_replace('/[^A-Za-z0-9]/', '', (string) ($kelasRow['kode_prodi'] ?? 'KLS'))
-            . '-' . substr(preg_replace('/[^A-Za-z0-9]/', '', (string) $kelasRow['nama_kelas']), -1)
+        $kodeProdiClean = preg_replace('/[^A-Za-z0-9]/', '', (string) ($kelasRow['kode_prodi'] ?? 'KLS'));
+        $tktKelas       = (int) ($kelasRow['tingkat'] ?? 1);
+        $kodeVersi      = 'APR-' . date('Y') . '-' . $kodeProdiClean
+            . '-T' . $tktKelas . substr(preg_replace('/[^A-Za-z0-9]/', '', (string) $kelasRow['nama_kelas']), -1)
             . '-V' . $nextVersi;
+        $kelasSnapshotLabel = trim(($kelasRow['kode_prodi'] ?? '') . ' Tk. ' . $tktKelas . ' - Kelas ' . $kelasRow['nama_kelas']);
 
         $jumlahKandidat = 0;
         $hasilRows      = [];
@@ -1108,7 +1149,7 @@ class BeasiswaService
             $hasilRows[] = [
                 'nomor_taruna'    => (string) $st['nomor_taruna'],
                 'nama_snapshot'   => (string) $st['nama_lengkap'],
-                'kelas_snapshot'  => (string) $kelasRow['nama_kelas'],
+                'kelas_snapshot'  => $kelasSnapshotLabel,
                 'ip_semester'     => (float) $st['ip_semester'],
                 'peringkat'       => $rankShown,
                 'status_kandidat' => $statusKandidat,
@@ -1179,6 +1220,63 @@ class BeasiswaService
             $this->db->transRollback();
             return ['status' => false, 'message' => 'Gagal memproses perhitungan pemeringkatan kelas.'];
         }
+    }
+
+    /**
+     * Menghitung pemeringkatan Beasiswa Apresiasi untuk seluruh kelas aktif yang memiliki nilai IP pada periode terpilih.
+     *
+     * @return array<string, mixed>
+     */
+    public function hitungSemuaKelasApresiasi(int $programId, int $tahunAkademikId, string $actorLabel): array
+    {
+        $program = $this->programModel->find($programId);
+        if (!$program || ($program['jenis_beasiswa'] ?? '') !== 'apresiasi') {
+            return ['status' => false, 'message' => 'Program Beasiswa Apresiasi tidak ditemukan.'];
+        }
+        if ($tahunAkademikId <= 0) {
+            return ['status' => false, 'message' => 'Pilih periode nilai semester terlebih dahulu.'];
+        }
+
+        $kelasRows = $this->db->table('taruna_nilai_ip')
+            ->select('DISTINCT(kelas_id) AS kelas_id')
+            ->where('tahun_akademik_id', $tahunAkademikId)
+            ->where('status_validasi', 'tervalidasi')
+            ->where('kelas_id >', 0)
+            ->orderBy('kelas_id', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        if (empty($kelasRows)) {
+            return ['status' => false, 'message' => 'Belum ada nilai IP semester tervalidasi pada periode ini.'];
+        }
+
+        $dihitung = 0;
+        $ditahan  = 0;
+        foreach ($kelasRows as $kr) {
+            $res = $this->hitungPemeringkatanApresiasi($programId, $tahunAkademikId, (int) $kr['kelas_id'], $actorLabel);
+            if (!empty($res['status'])) {
+                $dihitung++;
+                if (!empty($res['held'])) {
+                    $ditahan++;
+                }
+            }
+        }
+
+        if ($dihitung === 0) {
+            return ['status' => false, 'message' => 'Pemeringkatan kelas gagal dihitung. Silakan coba lagi.'];
+        }
+
+        $msg = "Pemeringkatan {$dihitung} kelas berhasil diperbarui.";
+        if ($ditahan > 0) {
+            $msg .= " Terdapat {$ditahan} kelas dengan nilai seri pada batas kuota yang memerlukan aturan pemecah seri.";
+        }
+
+        return [
+            'status'         => true,
+            'kelas_dihitung' => $dihitung,
+            'kelas_ditahan'  => $ditahan,
+            'message'        => $msg,
+        ];
     }
 
     /**
@@ -1653,12 +1751,41 @@ class BeasiswaService
             $allRows[$idx] = $this->maskRowEconomy($row, $canViewEconomy);
         }
 
+        if ($sortBy === 'ipk' && !empty($allRows)) {
+            $allNims  = array_column($allRows, 'nomor_taruna');
+            $nilaiMap = (new NilaiAkademikService($this->db))->getBulkRingkasanAkademik($allNims);
+            foreach ($allRows as $idx => $r) {
+                $allRows[$idx]['akademik'] = $nilaiMap[(string) $r['nomor_taruna']] ?? null;
+            }
+            $isAsc = ($sortOrder === 'ASC');
+            usort($allRows, static function (array $a, array $b) use ($isAsc): int {
+                $hasA = !empty($a['akademik']['has_nilai']) && ($a['akademik']['ipk'] ?? null) !== null;
+                $hasB = !empty($b['akademik']['has_nilai']) && ($b['akademik']['ipk'] ?? null) !== null;
+                if ($hasA !== $hasB) {
+                    return $hasA ? -1 : 1;
+                }
+                $cmp = ((float) ($a['akademik']['ipk'] ?? 0)) <=> ((float) ($b['akademik']['ipk'] ?? 0));
+                if ($cmp !== 0) {
+                    return $isAsc ? $cmp : -$cmp;
+                }
+                return ((int) $b['id']) <=> ((int) $a['id']);
+            });
+        }
+
         $totalFiltered = count($allRows);
         $perPage       = max(1, (int) ($filters['per_page'] ?? 15));
         $totalPages    = max(1, (int) ceil($totalFiltered / $perPage));
         $page          = max(1, min($totalPages, (int) ($filters['page'] ?? 1)));
         $offset        = ($page - 1) * $perPage;
         $rows          = array_slice($allRows, $offset, $perPage);
+
+        if ($sortBy !== 'ipk' && !empty($rows)) {
+            $pageNims = array_column($rows, 'nomor_taruna');
+            $nilaiMap = (new NilaiAkademikService($this->db))->getBulkRingkasanAkademik($pageNims);
+            foreach ($rows as $idx => $r) {
+                $rows[$idx]['akademik'] = $nilaiMap[(string) $r['nomor_taruna']] ?? null;
+            }
+        }
 
         return [
             'summary' => [
@@ -1913,12 +2040,41 @@ class BeasiswaService
             }
         }
 
+        if ($sortBy === 'ipk' && !empty($allRows)) {
+            $allNims  = array_column($allRows, 'nomor_taruna');
+            $nilaiMap = (new NilaiAkademikService($this->db))->getBulkRingkasanAkademik($allNims);
+            foreach ($allRows as $idx => $r) {
+                $allRows[$idx]['akademik'] = $nilaiMap[(string) $r['nomor_taruna']] ?? null;
+            }
+            $isAsc = ($sortOrder === 'ASC');
+            usort($allRows, static function (array $a, array $b) use ($isAsc): int {
+                $hasA = !empty($a['akademik']['has_nilai']) && ($a['akademik']['ipk'] ?? null) !== null;
+                $hasB = !empty($b['akademik']['has_nilai']) && ($b['akademik']['ipk'] ?? null) !== null;
+                if ($hasA !== $hasB) {
+                    return $hasA ? -1 : 1;
+                }
+                $cmp = ((float) ($a['akademik']['ipk'] ?? 0)) <=> ((float) ($b['akademik']['ipk'] ?? 0));
+                if ($cmp !== 0) {
+                    return $isAsc ? $cmp : -$cmp;
+                }
+                return ((int) $b['id']) <=> ((int) $a['id']);
+            });
+        }
+
         $totalFiltered = count($allRows);
         $perPage       = max(1, (int) ($filters['per_page'] ?? 15));
         $totalPages    = max(1, (int) ceil($totalFiltered / $perPage));
         $page          = max(1, min($totalPages, (int) ($filters['page'] ?? 1)));
         $offset        = ($page - 1) * $perPage;
         $rows          = $paginate ? array_slice($allRows, $offset, $perPage) : $allRows;
+
+        if ($sortBy !== 'ipk' && !empty($rows)) {
+            $pageNims = array_column($rows, 'nomor_taruna');
+            $nilaiMap = (new NilaiAkademikService($this->db))->getBulkRingkasanAkademik($pageNims);
+            foreach ($rows as $idx => $r) {
+                $rows[$idx]['akademik'] = $nilaiMap[(string) $r['nomor_taruna']] ?? null;
+            }
+        }
 
         return [
             'summary' => [
@@ -1975,17 +2131,19 @@ class BeasiswaService
         $isOwner = $viewerNomorTaruna !== null && strcasecmp($viewerNomorTaruna, (string) $row['nomor_taruna']) === 0;
         $canSeeSensitive = $canViewEconomy || $isOwner;
 
-        $dokumenList = $this->buildDocumentList($row, $canSeeSensitive);
-        $checklist   = json_decode((string) ($row['checklist_verifikasi_json'] ?? '{}'), true);
-        $riwayat     = json_decode((string) ($row['riwayat_proses_json'] ?? '[]'), true);
-        $maskedRow   = $this->maskRowEconomy($row, $canSeeSensitive);
+        $dokumenList       = $this->buildDocumentList($row, $canSeeSensitive);
+        $checklist         = json_decode((string) ($row['checklist_verifikasi_json'] ?? '{}'), true);
+        $riwayat           = json_decode((string) ($row['riwayat_proses_json'] ?? '[]'), true);
+        $maskedRow         = $this->maskRowEconomy($row, $canSeeSensitive);
+        $transkripAkademik = (new NilaiAkademikService($this->db))->getTranskripLengkap((string) $row['nomor_taruna']);
 
         return [
-            'penerima'         => $maskedRow,
-            'dokumen'          => $dokumenList,
-            'checklist'        => is_array($checklist) ? $checklist : [],
-            'riwayat'          => is_array($riwayat) ? $riwayat : [],
-            'can_view_economy' => $canSeeSensitive,
+            'penerima'           => $maskedRow,
+            'dokumen'            => $dokumenList,
+            'checklist'          => is_array($checklist) ? $checklist : [],
+            'riwayat'            => is_array($riwayat) ? $riwayat : [],
+            'transkrip_akademik' => $transkripAkademik,
+            'can_view_economy'   => $canSeeSensitive,
             'is_sensitive'     => ($row['jenis_beasiswa'] ?? '') === 'tidak_mampu',
             'wilayah_3tp_match'=> ($row['jenis_beasiswa'] ?? '') === 'daerah_3tp'
                 ? $this->matchWilayah3tp((string) ($row['kode_wilayah'] ?? ''), (string) ($row['provinsi'] ?? ''), (string) ($row['kabupaten_kota'] ?? ''))
@@ -2586,6 +2744,14 @@ class BeasiswaService
             ->getResultArray();
         foreach ($ipAvgRows as $ir) {
             $metrics[$ir['nomor_taruna']]['avg_ip'] = round((float) $ir['avg_ip'], 3);
+        }
+
+        // Prioritaskan IPK berbobot SKS dari transkrip mata kuliah bila tersedia
+        $ringkasanIpk = (new NilaiAkademikService($this->db))->getBulkRingkasanAkademik($nomorTarunaList);
+        foreach ($ringkasanIpk as $nimKey => $akdInfo) {
+            if (!empty($akdInfo['has_nilai']) && ($akdInfo['ipk'] ?? null) !== null && isset($metrics[$nimKey])) {
+                $metrics[$nimKey]['avg_ip'] = round((float) $akdInfo['ipk'], 3);
+            }
         }
 
         $presRows = $this->db->table('taruna_peserta_prestasi tpp')

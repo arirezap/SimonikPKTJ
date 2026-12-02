@@ -83,6 +83,7 @@ sql_cpanel_parts/
 # Internal PII, Raw Spreadsheets & Security Audit Reports
 #-------------------------
 ECC 2.0/data taruna/
+ECC 2.0/data nilai/
 ECC 2.0/Notulen*.docx
 Tracer Study Tahun 2025*.pdf
 docs/audits/

@@ -663,8 +663,12 @@ class RekamJejakService
             return true;
         }));
 
+        $nilaiService      = new NilaiAkademikService($this->db);
+        $ringkasanAkademik = $nilaiService->getBulkRingkasanAkademik([$nomorTaruna])[$nomorTaruna] ?? null;
+
         return [
             'taruna'               => $taruna,
+            'ringkasan_akademik'   => $ringkasanAkademik,
             'capaian_counts'       => $capaianCounts,
             'prestasi_count'       => count($prestasiList),
             'beasiswa_count'       => count($beasiswaList),

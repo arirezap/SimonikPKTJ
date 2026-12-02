@@ -146,6 +146,24 @@ class TarunaService
             ->join('ref_angkatan a', 'a.id = pt.angkatan_id', 'left')
             ->join('ref_kelas k', 'k.id = pt.kelas_id', 'left');
 
+        $hasNilaiMkTable = $this->db->tableExists('taruna_nilai_matakuliah');
+        if ($sortBy === 'ipk' && $hasNilaiMkTable) {
+            $ipkSubSql = '(SELECT best.nomor_taruna,
+                                  ROUND(SUM(best.sks * best.bobot_nilai) / NULLIF(SUM(best.sks), 0), 2) AS ipk_calc,
+                                  SUM(CASE WHEN best.bobot_nilai >= 1.00 THEN best.sks ELSE 0 END) AS sks_lulus_calc
+                           FROM (
+                               SELECT nomor_taruna,
+                                      LOWER(kode_matakuliah) AS kmk,
+                                      LOWER(nama_matakuliah) AS nmk,
+                                      MAX(sks) AS sks,
+                                      MAX(bobot_nilai) AS bobot_nilai
+                               FROM taruna_nilai_matakuliah
+                               GROUP BY nomor_taruna, LOWER(kode_matakuliah), LOWER(nama_matakuliah)
+                           ) best
+                           GROUP BY best.nomor_taruna) ipk_agg';
+            $listBuilder->join($ipkSubSql, 'ipk_agg.nomor_taruna = m.nomor_taruna', 'left', false);
+        }
+
         if ($prodiId !== null && $prodiId > 0) {
             $listBuilder->where('pt.program_studi_id', $prodiId);
         }
@@ -169,15 +187,22 @@ class TarunaService
         $offset     = ($page - 1) * $perPage;
 
         $dir = strtolower($sortOrder) === 'desc' ? 'DESC' : 'ASC';
-        match ($sortBy) {
-            'nama_lengkap'     => $listBuilder->orderBy('m.nama_lengkap', $dir),
-            'prodi'            => $listBuilder->orderBy('p.kode_prodi', $dir),
-            'angkatan'         => $listBuilder->orderBy('a.tahun_masuk', $dir),
-            'tingkat'          => $listBuilder->orderBy('pt.tingkat', $dir)->orderBy('pt.semester_aktif', $dir),
-            'jalur_penerimaan' => $listBuilder->orderBy('pt.jalur_penerimaan', $dir)->orderBy('pt.asal_formasi', $dir),
-            'status_terkini'   => $listBuilder->orderBy('m.status_terkini', $dir),
-            default            => $listBuilder->orderBy('m.nomor_taruna', $dir),
-        };
+        if ($sortBy === 'ipk' && $hasNilaiMkTable) {
+            $listBuilder
+                ->orderBy('CASE WHEN ipk_agg.ipk_calc IS NULL THEN 1 ELSE 0 END', 'ASC', false)
+                ->orderBy('ipk_agg.ipk_calc', $dir, false)
+                ->orderBy('ipk_agg.sks_lulus_calc', $dir, false);
+        } else {
+            match ($sortBy) {
+                'nama_lengkap'     => $listBuilder->orderBy('m.nama_lengkap', $dir),
+                'prodi'            => $listBuilder->orderBy('p.kode_prodi', $dir),
+                'angkatan'         => $listBuilder->orderBy('a.tahun_masuk', $dir),
+                'tingkat'          => $listBuilder->orderBy('pt.tingkat', $dir)->orderBy('pt.semester_aktif', $dir),
+                'jalur_penerimaan' => $listBuilder->orderBy('pt.jalur_penerimaan', $dir)->orderBy('pt.asal_formasi', $dir),
+                'status_terkini'   => $listBuilder->orderBy('m.status_terkini', $dir),
+                default            => $listBuilder->orderBy('m.nomor_taruna', $dir),
+            };
+        }
         if ($sortBy !== 'nomor_taruna') {
             $listBuilder->orderBy('m.nomor_taruna', 'ASC');
         }
@@ -186,6 +211,16 @@ class TarunaService
             ->limit($perPage, $offset)
             ->get()
             ->getResultArray();
+
+        if (!empty($rows)) {
+            $nims         = array_column($rows, 'nomor_taruna');
+            $nilaiService = new NilaiAkademikService($this->db);
+            $ringkasanMap = $nilaiService->getBulkRingkasanAkademik($nims);
+            foreach ($rows as &$r) {
+                $r['akademik'] = $ringkasanMap[(string) $r['nomor_taruna']] ?? null;
+            }
+            unset($r);
+        }
 
         return [
             'status_counts'  => $statusCounts,
@@ -276,12 +311,15 @@ class TarunaService
             }
         }
 
+        $transkripAkademik = (new NilaiAkademikService($this->db))->getTranskripLengkap($nomorTaruna);
+
         return [
             'taruna'             => $taruna,
             'riwayat_status'     => $riwayatStatus,
             'riwayat_pendidikan' => $riwayatPendidikan,
             'status_aktif_row'   => $statusAktifRow,
             'cuti_riwayat_row'   => $cutiRiwayatRow,
+            'transkrip_akademik' => $transkripAkademik,
         ];
     }
 

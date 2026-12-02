@@ -149,6 +149,8 @@ $existingSkRaw = trim((string) ($p['dokumen_keputusan'] ?? ''));
                 <?php endif; ?>
             </div>
 
+            <?= $this->include('ketarunaan/beasiswa/_panel_pertimbangan_akademik') ?>
+
             <!-- Dokumen Bukti & Keputusan -->
             <div class="ecc-bea-card mb-4">
                 <h2 class="h6 fw-bold text-dark mb-3">Dokumen Bukti &amp; Surat Keputusan</h2>
@@ -156,11 +158,11 @@ $existingSkRaw = trim((string) ($p['dokumen_keputusan'] ?? ''));
                     <div class="ecc-text-muted-aa small">Belum ada tautan atau berkas dokumen.</div>
                 <?php else: ?>
                     <div class="table-responsive d-none d-md-block">
-                        <table class="table ecc-table-bea mb-0">
+                        <table class="table ecc-table-bea mb-0" data-sortable-table="true">
                             <thead>
                                 <tr>
-                                    <th>Kategori</th>
-                                    <th>Keterangan</th>
+                                    <th aria-sort="none"><button type="button" class="bea-sort-btn" data-sort-col="0"><span>Kategori</span><i class="bi bi-arrow-down-up text-muted opacity-50 sort-indicator" aria-hidden="true"></i></button></th>
+                                    <th aria-sort="none"><button type="button" class="bea-sort-btn" data-sort-col="1"><span>Keterangan</span><i class="bi bi-arrow-down-up text-muted opacity-50 sort-indicator" aria-hidden="true"></i></button></th>
                                     <th class="text-end">Tautan / Berkas</th>
                                 </tr>
                             </thead>

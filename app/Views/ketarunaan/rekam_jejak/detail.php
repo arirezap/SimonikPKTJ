@@ -10,6 +10,7 @@
 <?php
 $detail            = $detail ?? [];
 $taruna            = $detail['taruna'] ?? [];
+$ringkasanAkademik = $detail['ringkasan_akademik'] ?? [];
 $capaianCounts     = $detail['capaian_counts'] ?? ['total' => 0, 'tervalidasi' => 0, 'diajukan' => 0, 'perlu_perbaikan' => 0];
 $prestasiCount     = (int) ($detail['prestasi_count'] ?? 0);
 $beasiswaCount     = (int) ($detail['beasiswa_count'] ?? 0);
@@ -57,6 +58,9 @@ $angkatanTxt       = !empty($taruna['angkatan'])
         <p class="text-secondary mb-0 small">Riwayat perjalanan pendidikan, capaian, dan bukti pendukung taruna.</p>
     </div>
     <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="<?= base_url('ketarunaan/taruna/profil/' . rawurlencode($nomorTaruna) . '?tab=nilai-akademik') ?>" class="btn btn-outline-primary ecc-control-sm px-3 fw-semibold d-inline-flex align-items-center gap-2 btn-tactile rj-touch-ctrl">
+            Transkrip &amp; KHS
+        </a>
         <a href="<?= base_url('ketarunaan/taruna/profil/' . rawurlencode($nomorTaruna)) ?>" class="btn btn-outline-secondary ecc-control-sm px-3 fw-semibold d-inline-flex align-items-center gap-2 btn-tactile rj-touch-ctrl">
             Profil Taruna
         </a>
@@ -187,6 +191,55 @@ $angkatanTxt       = !empty($taruna['angkatan'])
                         </div>
                     </div>
                     <i class="bi bi-chevron-right text-secondary" aria-hidden="true"></i>
+                </a>
+            </div>
+        </div>
+
+        <?php
+            $hasNilaiRj = !empty($ringkasanAkademik['has_nilai']) && ($ringkasanAkademik['ipk'] ?? null) !== null;
+            $rekBeasiswaRj = $ringkasanAkademik['rekomendasi_beasiswa'] ?? [];
+        ?>
+        <div class="p-3 rounded-3 border mb-4 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3" style="background-color: #f8fafc;">
+            <div class="d-flex flex-wrap align-items-center column-gap-4 row-gap-2">
+                <div>
+                    <div class="text-secondary" style="font-size: 0.75rem;">IPK Kumulatif</div>
+                    <div class="h4 fw-bold text-dark mb-0 ecc-num">
+                        <?= $hasNilaiRj ? number_format((float) $ringkasanAkademik['ipk'], 2, ',', '.') : '-' ?>
+                        <?php if ($hasNilaiRj): ?>
+                            <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle rounded-pill px-2 py-1 ms-1 fw-semibold" style="font-size: 0.75rem;"><?= esc($ringkasanAkademik['predikat_ipk'] ?? '-') ?></span>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <div class="border-start ps-3">
+                    <div class="text-secondary" style="font-size: 0.75rem;">IP Semester Terakhir</div>
+                    <div class="fw-bold text-dark ecc-num">
+                        <?php if ($hasNilaiRj && ($ringkasanAkademik['ips_terakhir'] ?? null) !== null): ?>
+                            <?= number_format((float) $ringkasanAkademik['ips_terakhir'], 2, ',', '.') ?>
+                            <span class="text-secondary fw-normal small">(Sem <?= (int) ($ringkasanAkademik['semester_terakhir'] ?? 0) ?>)</span>
+                        <?php else: ?>
+                            <span class="text-secondary fw-normal small">Belum ada nilai semester</span>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <div class="border-start ps-3">
+                    <div class="text-secondary" style="font-size: 0.75rem;">Total SKS Lulus</div>
+                    <div class="fw-bold text-dark ecc-num">
+                        <?= (int) ($ringkasanAkademik['total_sks_lulus'] ?? 0) ?> <span class="text-secondary fw-normal small">/ <?= (int) ($ringkasanAkademik['total_sks_tempuh'] ?? 0) ?> SKS (<?= (int) ($ringkasanAkademik['total_mk'] ?? 0) ?> MK)</span>
+                    </div>
+                </div>
+                <?php if (!empty($rekBeasiswaRj['label'])): ?>
+                    <div class="border-start ps-3">
+                        <div class="text-secondary mb-1" style="font-size: 0.75rem;">Status Akademik Beasiswa</div>
+                        <span class="badge border rounded-pill px-3 py-1 fw-semibold <?= esc($rekBeasiswaRj['badge_class'] ?? 'bg-secondary-subtle text-secondary-emphasis') ?>" style="font-size: 0.75rem;">
+                            <?= esc($rekBeasiswaRj['label']) ?>
+                        </span>
+                    </div>
+                <?php endif; ?>
+            </div>
+            <div class="flex-shrink-0">
+                <a href="<?= base_url('ketarunaan/taruna/profil/' . rawurlencode($nomorTaruna) . '?tab=nilai-akademik') ?>" class="btn btn-primary ecc-control-sm px-3 fw-semibold d-inline-flex align-items-center justify-content-center gap-2 btn-tactile rj-touch-ctrl">
+                    <span>Buka Transkrip Lengkap</span>
+                    <i class="bi bi-arrow-right" aria-hidden="true"></i>
                 </a>
             </div>
         </div>

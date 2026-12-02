@@ -337,6 +337,8 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
         $routes->post('beasiswa/program/simpan', 'Ketarunaan\BeasiswaController::saveProgram');
         $routes->get('beasiswa/apresiasi', 'Ketarunaan\BeasiswaController::apresiasi');
         $routes->post('beasiswa/apresiasi/hitung', 'Ketarunaan\BeasiswaController::hitungApresiasi');
+        $routes->post('beasiswa/apresiasi/hitung-semua', 'Ketarunaan\BeasiswaController::hitungSemuaKelasApresiasi');
+        $routes->post('beasiswa/apresiasi/impor-siakad', 'Ketarunaan\BeasiswaController::imporNilaiSiakad');
         $routes->post('beasiswa/apresiasi/ajukan/(:num)', 'Ketarunaan\BeasiswaController::ajukanApresiasi/$1');
         $routes->post('beasiswa/apresiasi/impor-ip/preview', 'Ketarunaan\BeasiswaController::previewIpCsv');
         $routes->post('beasiswa/apresiasi/impor-ip/simpan', 'Ketarunaan\BeasiswaController::importIpCsv');

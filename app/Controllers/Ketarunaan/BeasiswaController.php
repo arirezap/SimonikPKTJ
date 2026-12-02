@@ -5,6 +5,7 @@ namespace App\Controllers\Ketarunaan;
 use App\Controllers\BaseController;
 use App\Libraries\Ketarunaan\BeasiswaService;
 use App\Libraries\Ketarunaan\KetarunaanPolicy;
+use App\Libraries\Ketarunaan\NilaiAkademikService;
 
 /**
  * Controller Modul 5: Beasiswa Taruna (ECC 2.0).
@@ -249,6 +250,102 @@ class BeasiswaController extends BaseController
 
         $flashType = !empty($result['held']) ? 'warning' : 'success';
         return redirect()->to($redirectUrl)->with($flashType, $result['message']);
+    }
+
+    /**
+     * Menghitung pemeringkatan Beasiswa Apresiasi sekaligus untuk seluruh kelas pada periode terpilih.
+     */
+    public function hitungSemuaKelasApresiasi()
+    {
+        if (!KetarunaanPolicy::canManageBeasiswa()) {
+            return redirect()->to(base_url('ketarunaan/beasiswa/apresiasi'))
+                ->with('error', 'Anda tidak memiliki wewenang memproses pemeringkatan Apresiasi.');
+        }
+
+        $programId = (int) ($this->request->getPost('program_id') ?? 0);
+        $periodeId = (int) ($this->request->getPost('periode_nilai_id') ?? 0);
+
+        $result = $this->beasiswaService->hitungSemuaKelasApresiasi(
+            $programId,
+            $periodeId,
+            $this->resolveActorLabel('Ketarunaan')
+        );
+
+        $redirectUrl = base_url('ketarunaan/beasiswa/apresiasi?program_id=' . $programId . '&periode_nilai_id=' . $periodeId);
+        if (!$result['status']) {
+            return redirect()->to($redirectUrl)->with('error', $result['message']);
+        }
+
+        if (function_exists('log_audit')) {
+            log_audit('CREATE', 'taruna_beasiswa_pemeringkatan', (string) $programId, null, [
+                'aksi'              => 'hitung_semua_kelas_apresiasi',
+                'tahun_akademik_id' => $periodeId,
+                'kelas_dihitung'    => (int) ($result['kelas_dihitung'] ?? 0),
+                'kelas_ditahan'     => (int) ($result['kelas_ditahan'] ?? 0),
+            ]);
+        }
+
+        $flashType = ((int) ($result['kelas_ditahan'] ?? 0) > 0) ? 'warning' : 'success';
+        return redirect()->to($redirectUrl)->with($flashType, $result['message']);
+    }
+
+    /**
+     * Mengimpor rincian nilai mata kuliah langsung dari berkas ekspor SIAKAD (.xls / .xlsx)
+     * dan menyinkronkan rekap IP semester secara otomatis.
+     */
+    public function imporNilaiSiakad()
+    {
+        if (!KetarunaanPolicy::canManageBeasiswa()) {
+            return redirect()->to(base_url('ketarunaan/beasiswa/apresiasi'))
+                ->with('error', 'Anda tidak memiliki wewenang mengimpor nilai akademik taruna.');
+        }
+
+        $rules = [
+            'berkas_nilai_siakad' => 'uploaded[berkas_nilai_siakad]|max_size[berkas_nilai_siakad,10240]|ext_in[berkas_nilai_siakad,xls,xlsx]',
+        ];
+        if (!$this->validate($rules)) {
+            return redirect()->back()->with('error', 'Pilih berkas nilai SIAKAD berformat .xls atau .xlsx (maksimal 10 MB).');
+        }
+
+        $file = $this->request->getFile('berkas_nilai_siakad');
+        if (!$file || !$file->isValid() || $file->hasMoved()) {
+            return redirect()->back()->with('error', 'Berkas nilai gagal diunggah. Silakan coba lagi.');
+        }
+
+        $tmpDir = WRITEPATH . 'uploads/';
+        if (!is_dir($tmpDir)) {
+            @mkdir($tmpDir, 0755, true);
+        }
+        $safeExt = strtolower((string) ($file->getClientExtension() ?: 'xls'));
+        $tmpName = 'siakad_nilai_' . bin2hex(random_bytes(8)) . '.' . ($safeExt === 'xlsx' ? 'xlsx' : 'xls');
+        $tmpPath = $tmpDir . $tmpName;
+
+        try {
+            $file->move($tmpDir, $tmpName);
+            $nilaiSvc = new NilaiAkademikService();
+            $result   = $nilaiSvc->imporNilaiMatakuliahXls($tmpPath, $this->resolveActorLabel('Ketarunaan'));
+
+            if (!$result['status']) {
+                return redirect()->back()->with('error', $result['message']);
+            }
+
+            if (function_exists('log_audit')) {
+                log_audit('CREATE', 'taruna_nilai_matakuliah', 'impor_siakad', null, [
+                    'course_count'   => (int) ($result['course_count'] ?? 0),
+                    'semester_count' => (int) ($result['semester_count'] ?? 0),
+                    'skipped_nim'    => (int) ($result['skipped_nim'] ?? 0),
+                ]);
+            }
+
+            return redirect()->back()->with('success', $result['message']);
+        } catch (\Throwable $e) {
+            log_message('error', '[BeasiswaController::imporNilaiSiakad] ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Gagal memproses berkas nilai mata kuliah. Silakan coba lagi.');
+        } finally {
+            if (is_file($tmpPath)) {
+                @unlink($tmpPath);
+            }
+        }
     }
 
     /**

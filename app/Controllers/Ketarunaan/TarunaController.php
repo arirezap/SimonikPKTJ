@@ -48,7 +48,7 @@ class TarunaController extends BaseController
             'status'      => $this->request->getGet('status'),
             'q'           => $this->request->getGet('q'),
         ];
-        $allowedSorts = ['nomor_taruna', 'nama_lengkap', 'prodi', 'angkatan', 'tingkat', 'jalur_penerimaan', 'status_terkini'];
+        $allowedSorts = ['nomor_taruna', 'nama_lengkap', 'prodi', 'angkatan', 'tingkat', 'ipk', 'jalur_penerimaan', 'status_terkini'];
         $sortByRaw    = trim((string) ($this->request->getGet('sort_by') ?? 'nomor_taruna'));
         $sortBy       = in_array($sortByRaw, $allowedSorts, true) ? $sortByRaw : 'nomor_taruna';
         $sortOrderRaw = strtolower(trim((string) ($this->request->getGet('sort_order') ?? 'asc')));
@@ -153,8 +153,10 @@ class TarunaController extends BaseController
         $activeTab = trim((string) ($this->request->getGet('tab') ?? 'identitas'));
         if ($activeTab === 'status') {
             $activeTab = 'riwayat-status';
+        } elseif ($activeTab === 'nilai') {
+            $activeTab = 'nilai-akademik';
         }
-        $allowedTabs = ['identitas', 'pendidikan', 'kontak', 'riwayat-status', 'riwayat-pendidikan'];
+        $allowedTabs = ['identitas', 'pendidikan', 'nilai-akademik', 'kontak', 'riwayat-status', 'riwayat-pendidikan'];
         if (!in_array($activeTab, $allowedTabs, true)) {
             $activeTab = 'identitas';
         }

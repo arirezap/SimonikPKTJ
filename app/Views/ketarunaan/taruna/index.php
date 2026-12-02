@@ -248,7 +248,7 @@
 
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 small text-muted">
             <div>Menampilkan <strong class="text-dark tabular-nums"><?= number_format(count($rows)) ?></strong> dari <strong class="text-dark tabular-nums"><?= number_format($total_filtered) ?></strong> rekaman taruna</div>
-            <div>Klik baris taruna untuk membuka 5 tab rincian profil</div>
+            <div>Klik baris taruna untuk membuka rincian profil dan transkrip akademik</div>
         </div>
 
         <!-- Tabel Desktop -->
@@ -286,6 +286,12 @@
                                 <i class="bi <?= esc($sortIcon('tingkat')) ?>" aria-hidden="true"></i>
                             </a>
                         </th>
+                        <th class="text-center text-nowrap" aria-sort="<?= esc($ariaSort('ipk')) ?>">
+                            <a href="<?= esc($buildSortUrl('ipk')) ?>" class="taruna-sort-link justify-content-center">
+                                <span>IPK / SKS</span>
+                                <i class="bi <?= esc($sortIcon('ipk')) ?>" aria-hidden="true"></i>
+                            </a>
+                        </th>
                         <th class="text-nowrap" aria-sort="<?= esc($ariaSort('jalur_penerimaan')) ?>">
                             <a href="<?= esc($buildSortUrl('jalur_penerimaan')) ?>" class="taruna-sort-link">
                                 <span>Jalur &amp; Formasi</span>
@@ -306,7 +312,7 @@
                 <tbody>
                     <?php if (empty($rows)): ?>
                         <tr>
-                            <td colspan="<?= $can_manage ? 8 : 7 ?>" class="text-center py-5 text-muted">
+                            <td colspan="<?= $can_manage ? 9 : 8 ?>" class="text-center py-5 text-muted">
                                 Data taruna tidak ditemukan untuk filter yang dipilih.
                             </td>
                         </tr>
@@ -320,6 +326,14 @@
                                 $fotoThumbUrl = ($fotoFile !== '' && is_file(FCPATH . 'assets/uploads/taruna/' . $fotoFile))
                                     ? base_url('assets/uploads/taruna/' . $fotoFile)
                                     : null;
+                                $akdRow = $r['akademik'] ?? [];
+                                $hasNilaiRow = !empty($akdRow['has_nilai']) && $akdRow['ipk'] !== null;
+                                $ipkValRow = $hasNilaiRow ? (float) $akdRow['ipk'] : 0.0;
+                                $ipkFmtRow = $hasNilaiRow ? number_format($ipkValRow, 2, ',', '.') : '-';
+                                $sksRow = (int) ($akdRow['total_sks_lulus'] ?? 0);
+                                $mkERow = (int) ($akdRow['jumlah_mk_e'] ?? 0);
+                                $mkDRow = (int) ($akdRow['jumlah_mk_d'] ?? 0);
+                                $ipkTextCls = $mkERow > 0 ? 'text-danger' : ($ipkValRow >= 3.50 ? 'text-success' : 'text-dark');
                             ?>
                             <tr class="taruna-row-clickable" data-href="<?= esc($profilUrl) ?>" tabindex="0" role="link" aria-label="Buka profil <?= esc($r['nama_lengkap']) ?> (<?= esc($r['nomor_taruna']) ?>)">
                                 <td class="fw-bold tabular-nums text-nowrap" style="color: #1e40af;">
@@ -347,6 +361,14 @@
                                 <td class="text-center tabular-nums small text-nowrap">
                                     Tk. <?= (int) ($r['tingkat'] ?? 1) ?> / Sem <?= (int) ($r['semester_aktif'] ?? 1) ?>
                                     <span class="text-muted d-block"><?= !empty($r['nama_kelas']) ? 'Kelas ' . esc($r['nama_kelas']) : 'Kelas belum diatur' ?></span>
+                                </td>
+                                <td class="text-center tabular-nums text-nowrap">
+                                    <?php if ($hasNilaiRow): ?>
+                                        <span class="fw-bold d-block <?= $ipkTextCls ?>"><?= esc($ipkFmtRow) ?></span>
+                                        <span class="text-muted small"><?= $sksRow ?> SKS<?= $mkERow > 0 ? ' • ' . $mkERow . ' E' : ($mkDRow > 0 ? ' • ' . $mkDRow . ' D' : '') ?></span>
+                                    <?php else: ?>
+                                        <span class="text-muted small">Belum ada</span>
+                                    <?php endif; ?>
                                 </td>
                                 <td class="small text-nowrap">
                                     <span class="text-dark d-block"><?= esc($r['jalur_penerimaan'] ?? '-') ?></span>
@@ -377,7 +399,13 @@
                 </div>
             <?php else: ?>
                 <?php foreach ($rows as $r): ?>
-                    <?php $profilUrl = site_url('ketarunaan/taruna/profil/' . urlencode((string) $r['nomor_taruna'])); ?>
+                    <?php
+                        $profilUrl = site_url('ketarunaan/taruna/profil/' . urlencode((string) $r['nomor_taruna']));
+                        $akdMob = $r['akademik'] ?? [];
+                        $hasNilaiMob = !empty($akdMob['has_nilai']) && $akdMob['ipk'] !== null;
+                        $ipkMobTxt = $hasNilaiMob ? number_format((float) $akdMob['ipk'], 2, ',', '.') : '';
+                        $sksMob = (int) ($akdMob['total_sks_lulus'] ?? 0);
+                    ?>
                     <div class="p-3 rounded-3 border bg-white taruna-row-clickable" data-href="<?= esc($profilUrl) ?>" tabindex="0" role="link" aria-label="Buka profil <?= esc($r['nama_lengkap']) ?>">
                         <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
                             <div>
@@ -386,8 +414,8 @@
                             </div>
                             <?= ketarunaan_status_badge((string) $r['status_terkini']) ?>
                         </div>
-                        <div class="text-muted small <?= $can_manage ? 'mb-3' : 'mb-0' ?>">
-                            <?= esc($r['kode_prodi'] ?? '-') ?> • Angkatan <?= esc(ketarunaan_format_angkatan($r)) ?> • Semester <?= (int) ($r['semester_aktif'] ?? 1) ?>
+                        <div class="text-muted small tabular-nums <?= $can_manage ? 'mb-3' : 'mb-0' ?>">
+                            <?= esc($r['kode_prodi'] ?? '-') ?> • Angkatan <?= esc(ketarunaan_format_angkatan($r)) ?> • Sem <?= (int) ($r['semester_aktif'] ?? 1) ?><?= $hasNilaiMob ? ' • IPK ' . esc($ipkMobTxt) . ' (' . $sksMob . ' SKS)' : '' ?>
                         </div>
                         <?php if ($can_manage): ?>
                             <div class="d-flex flex-wrap gap-2">
