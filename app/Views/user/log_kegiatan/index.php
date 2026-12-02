@@ -1113,7 +1113,7 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
             </datalist>
 
             <!-- SINGLE UNIFIED FORM FOR BOTH TUGAS POKOK & TAMBAHAN -->
-            <form action="<?= site_url('log-kegiatan/store') ?>" method="POST" id="formLog">
+            <form action="<?= site_url('log-kegiatan/store') ?>" method="POST" id="formLog" novalidate>
                 <?= csrf_field() ?>
                 <input type="hidden" name="tanggal" value="<?= esc($tanggal_terpilih) ?>">
 
@@ -2132,6 +2132,15 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
             return valid;
         }
 
+        function isValidProofLink(raw) {
+            const val = String(raw || '').trim();
+            if (!val || val === 'https://...' || val === 'http://...') {
+                return false;
+            }
+            const normalized = /^https?:\/\//i.test(val) ? val : ('https://' + val);
+            return /^https?:\/\/[a-z0-9]/i.test(normalized);
+        }
+
         // Validasi Form saat klik "Kirim Laporan"
         $('#formLog').on('submit', function(e) {
             const isFutureDatePage = <?= !empty($is_future_date) ? 'true' : 'false' ?>;
@@ -2164,13 +2173,18 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
                 let deskripsiElem = $(this).find('textarea[name="deskripsi_kegiatan[]"]');
                 let capaianElem = $(this).find('input[name="jumlah_capaian[]"]');
                 let linkElem = $(this).find('input[name="link_bukti[]"]');
+                let logIdVal = $(this).find('input[name="log_id[]"]').val() || '';
+
+                if (!targetElem.length && !deskripsiElem.length) {
+                    return;
+                }
 
                 let targetId = targetElem.val() ? targetElem.val().trim() : '';
                 let deskripsi = deskripsiElem.val() ? deskripsiElem.val().trim() : '';
                 let capaian = capaianElem.val() ? capaianElem.val().trim() : '';
                 let link = linkElem.val() ? linkElem.val().trim() : '';
 
-                if (targetId || deskripsi || capaian !== '' || link) {
+                if (targetId || deskripsi || capaian !== '' || link || logIdVal) {
                     hasPokok = true;
                     let missingCols = [];
 
@@ -2190,7 +2204,7 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
                         capaianElem.addClass('is-invalid');
                         missingCols.push('Capaian maksimal 999.999.999.999.999');
                     }
-                    if (!link || link === 'https://...') {
+                    if (!isValidProofLink(link)) {
                         linkElem.addClass('is-invalid');
                         missingCols.push('Tautan Bukti');
                     }
@@ -2206,13 +2220,21 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
                 let rowNum = idx + 1;
                 let deskripsiElem = $(this).find('textarea[name="deskripsi_kegiatan_tambahan[]"]');
                 let capaianElem = $(this).find('input[name="jumlah_capaian_tambahan[]"]');
+                let satuanElem = $(this).find('input[name="satuan_tambahan[]"]');
                 let linkElem = $(this).find('input[name="link_bukti_tambahan[]"]');
+                let logTmbIdVal = $(this).find('input[name="log_tambahan_id[]"]').val() || '';
+
+                if (!deskripsiElem.length && !capaianElem.length) {
+                    return;
+                }
 
                 let deskripsiTmb = deskripsiElem.val() ? deskripsiElem.val().trim() : '';
                 let capaianTmb = capaianElem.val() ? capaianElem.val().trim() : '';
+                let satuanTmb = satuanElem.val() ? satuanElem.val().trim() : '';
+                let hasSatuanTmb = Boolean(satuanTmb && satuanTmb !== 'Satuan');
                 let linkTmb = linkElem.val() ? linkElem.val().trim() : '';
 
-                if (deskripsiTmb || capaianTmb !== '' || linkTmb) {
+                if (deskripsiTmb || capaianTmb !== '' || hasSatuanTmb || linkTmb || logTmbIdVal) {
                     hasTambahan = true;
                     let missingCols = [];
 
@@ -2228,7 +2250,7 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
                         capaianElem.addClass('is-invalid');
                         missingCols.push('Capaian maksimal 999.999.999.999.999');
                     }
-                    if (!linkTmb || linkTmb === 'https://...') {
+                    if (!isValidProofLink(linkTmb)) {
                         linkElem.addClass('is-invalid');
                         missingCols.push('Tautan Bukti');
                     }
@@ -2315,13 +2337,31 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
                     }
 
                     if (response.success) {
+                        if (response.empty_draft) {
+                            btn.html(originalText).prop('disabled', false);
+                            if (typeof Swal !== 'undefined') {
+                                Swal.fire({
+                                    icon: 'info',
+                                    title: 'Belum Ada Isian',
+                                    text: response.message || 'Belum ada isian untuk disimpan.',
+                                    timer: 2000,
+                                    showConfirmButton: false
+                                });
+                            } else {
+                                alert(response.message || 'Belum ada isian untuk disimpan.');
+                            }
+                            return;
+                        }
+
                         btn.html('Tersimpan').removeClass(baseVariantClass).addClass(successVariantClass);
 
                         if (response.new_ids) {
-                            tabelLog.find('tr.row-tugas-pokok').each(function(idx) {
+                            tabelLog.find('tr.row-tugas-pokok').filter(function() {
+                                return $(this).find('input[name="log_id[]"]').length > 0;
+                            }).each(function(idx) {
                                 let inputHidden = $(this).find('input[name="log_id[]"]');
                                 let btnHapus = $(this).find('.hapus-baris');
-                                if (response.new_ids[idx]) {
+                                if (Object.prototype.hasOwnProperty.call(response.new_ids, idx) && response.new_ids[idx]) {
                                     inputHidden.val(response.new_ids[idx]);
                                     btnHapus.attr('data-id', response.new_ids[idx]);
                                 }
@@ -2329,10 +2369,12 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
                         }
 
                         if (response.new_tambahan_ids) {
-                            tabelLog.find('tr.row-tugas-tambahan').each(function(jdx) {
+                            tabelLog.find('tr.row-tugas-tambahan').filter(function() {
+                                return $(this).find('input[name="log_tambahan_id[]"]').length > 0;
+                            }).each(function(jdx) {
                                 let inputHidden = $(this).find('input[name="log_tambahan_id[]"]');
                                 let btnHapus = $(this).find('.hapus-baris-tmb');
-                                if (response.new_tambahan_ids[jdx]) {
+                                if (Object.prototype.hasOwnProperty.call(response.new_tambahan_ids, jdx) && response.new_tambahan_ids[jdx]) {
                                     inputHidden.val(response.new_tambahan_ids[jdx]);
                                     btnHapus.attr('data-id', response.new_tambahan_ids[jdx]);
                                 }

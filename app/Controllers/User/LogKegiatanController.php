@@ -405,38 +405,92 @@ class LogKegiatanController extends BaseController
             }
         }
 
-        // Validation: Pastikan minimal ada 1 Tugas Pokok ATAU 1 Tugas Tambahan yang terisi
-        $target_id_check = $this->request->getPost('target_id');
-        $deskripsi_pokok_check = $this->request->getPost('deskripsi_kegiatan');
-        $deskripsi_tambahan_check = $this->request->getPost('deskripsi_kegiatan_tambahan');
+        $normalizeLink = static function ($raw): ?string {
+            $val = trim((string) ($raw ?? ''));
+            if ($val === '' || $val === 'https://...' || $val === 'http://...') {
+                return null;
+            }
+            if (!preg_match('/^https?:\/\//i', $val)) {
+                $val = 'https://' . $val;
+            }
+            return $val;
+        };
 
+        $rawLogIds              = (array) ($this->request->getPost('log_id') ?? []);
+        $target_id_arr          = (array) ($this->request->getPost('target_id') ?? []);
+        $deskripsi_kegiatan_arr = (array) ($this->request->getPost('deskripsi_kegiatan') ?? []);
+        $jumlah_capaian_arr     = (array) ($this->request->getPost('jumlah_capaian') ?? []);
+        $link_bukti_arr         = (array) ($this->request->getPost('link_bukti') ?? []);
+
+        $rawTambahanIds                  = (array) ($this->request->getPost('log_tambahan_id') ?? []);
+        $deskripsi_kegiatan_tambahan_arr = (array) ($this->request->getPost('deskripsi_kegiatan_tambahan') ?? []);
+        $jumlah_capaian_tambahan_arr     = (array) ($this->request->getPost('jumlah_capaian_tambahan') ?? []);
+        $satuan_tambahan_arr             = (array) ($this->request->getPost('satuan_tambahan') ?? []);
+        $link_bukti_tambahan_arr         = (array) ($this->request->getPost('link_bukti_tambahan') ?? []);
+
+        $pokokRowCount = max(
+            count($rawLogIds),
+            count($target_id_arr),
+            count($deskripsi_kegiatan_arr),
+            count($jumlah_capaian_arr),
+            count($link_bukti_arr)
+        );
         $hasPokokInput = false;
-        if (is_array($target_id_check)) {
-            foreach ($target_id_check as $idx => $tId) {
-                $capaianCheck = trim((string)(($this->request->getPost('jumlah_capaian') ?? [])[$idx] ?? ''));
-                if (!empty($tId) && (!empty($deskripsi_pokok_check[$idx]) || $capaianCheck !== '')) {
-                    $hasPokokInput = true;
-                    break;
-                }
+        for ($idx = 0; $idx < $pokokRowCount; $idx++) {
+            $tIdCheck      = $target_id_arr[$idx] ?? '';
+            $descCheck     = trim((string) ($deskripsi_kegiatan_arr[$idx] ?? ''));
+            $capaianCheck  = trim((string) ($jumlah_capaian_arr[$idx] ?? ''));
+            $linkCheck     = $normalizeLink($link_bukti_arr[$idx] ?? null);
+            $hasExistingId = !empty($rawLogIds[$idx]) && (int) $rawLogIds[$idx] > 0;
+
+            if ($tIdCheck !== '' || $descCheck !== '' || $capaianCheck !== '' || $linkCheck !== null || ($isDraft && $hasExistingId)) {
+                $hasPokokInput = true;
+                break;
             }
         }
 
+        $tmbRowCount = max(
+            count($rawTambahanIds),
+            count($deskripsi_kegiatan_tambahan_arr),
+            count($jumlah_capaian_tambahan_arr),
+            count($satuan_tambahan_arr),
+            count($link_bukti_tambahan_arr)
+        );
         $hasTambahanInput = false;
-        if (is_array($deskripsi_tambahan_check)) {
-            foreach ($deskripsi_tambahan_check as $tmbDesc) {
-                if (!empty(trim($tmbDesc))) {
-                    $hasTambahanInput = true;
-                    break;
-                }
+        for ($idx = 0; $idx < $tmbRowCount; $idx++) {
+            $descTmbCheck    = trim((string) ($deskripsi_kegiatan_tambahan_arr[$idx] ?? ''));
+            $capaianTmbCheck = trim((string) ($jumlah_capaian_tambahan_arr[$idx] ?? ''));
+            $satuanTmbCheck  = trim((string) ($satuan_tambahan_arr[$idx] ?? ''));
+            $hasSatuanCheck  = ($satuanTmbCheck !== '' && $satuanTmbCheck !== 'Satuan');
+            $linkTmbCheck    = $normalizeLink($link_bukti_tambahan_arr[$idx] ?? null);
+            $hasExistingTmb  = !empty($rawTambahanIds[$idx]) && (int) $rawTambahanIds[$idx] > 0;
+
+            if ($descTmbCheck !== '' || $capaianTmbCheck !== '' || $hasSatuanCheck || $linkTmbCheck !== null || ($isDraft && $hasExistingTmb)) {
+                $hasTambahanInput = true;
+                break;
             }
         }
 
-        // Jika tidak ada input baru dan tidak ada data draf eksisting, tolak
+        // Jika tidak ada input baru dan tidak ada data draf eksisting
         if (!$hasPokokInput && !$hasTambahanInput && empty($existingData) && empty($existingTambahanData)) {
+            if ($isDraft) {
+                if ($this->request->isAJAX()) {
+                    return $this->response->setJSON([
+                        'success'          => true,
+                        'empty_draft'      => true,
+                        'message'          => 'Belum ada isian untuk disimpan.',
+                        'new_ids'          => [],
+                        'new_tambahan_ids' => [],
+                        'csrf_hash'        => csrf_hash()
+                    ]);
+                }
+                return redirect()->back()->with('success', 'Belum ada isian untuk disimpan.');
+            }
+
             if ($this->request->isAJAX()) {
                 return $this->response->setJSON([
-                    'success' => false,
-                    'message' => 'Isi minimal 1 kegiatan pokok atau tugas tambahan.',
+                    'success'   => false,
+                    'message'   => 'Isi minimal 1 kegiatan pokok atau tugas tambahan.',
                     'csrf_hash' => csrf_hash()
                 ]);
             }
@@ -474,11 +528,12 @@ class LogKegiatanController extends BaseController
         if (!$isDraft && !$hasPokokInput && !$hasTambahanInput && (!empty($existingData) || !empty($existingTambahanData))) {
             // LKH-03: Validasi kelengkapan semua draf eksisting sebelum diubah statusnya menjadi terkirim
             foreach ($existingData as $rPokok) {
+                $tIdVal = (int) ($rPokok['target_id'] ?? 0);
                 $desc = trim((string)($rPokok['deskripsi_kegiatan'] ?? ''));
                 $cVal = (float)($rPokok['jumlah_capaian'] ?? 0);
                 $bukti = trim((string)($rPokok['link_bukti'] ?? ''));
-                if ($desc === '' || $cVal <= 0 || $bukti === '' || !preg_match('#^https?://#i', $bukti)) {
-                    $msg = 'Lengkapi deskripsi, capaian (> 0), dan tautan bukti pada draf sebelum mengirim.';
+                if ($tIdVal <= 0 || $desc === '' || $cVal <= 0 || $bukti === '' || !preg_match('#^https?://#i', $bukti)) {
+                    $msg = 'Lengkapi target RHK, deskripsi, capaian (> 0), dan tautan bukti pada draf sebelum mengirim.';
                     if ($this->request->isAJAX()) {
                         return $this->response->setJSON(['success' => false, 'message' => $msg, 'csrf_hash' => csrf_hash()]);
                     }
@@ -564,12 +619,6 @@ class LogKegiatanController extends BaseController
         // Fitur batas pelaporan masa lalu dihapus atas permintaan user
 
 
-        $rawLogIds = (array) ($this->request->getPost('log_id') ?? []);
-        $target_id_arr = $this->request->getPost('target_id');
-        $deskripsi_kegiatan_arr = $this->request->getPost('deskripsi_kegiatan');
-        $jumlah_capaian_arr = $this->request->getPost('jumlah_capaian');
-        $link_bukti_arr = $this->request->getPost('link_bukti');
-
         // LKH-01: Validasi IDOR Kepemilikan Record Tugas Pokok
         $validTargetIds = array_map('intval', array_column($allTargets, 'id'));
         $cleanLogIds = array_values(array_unique(array_filter(array_map('intval', $rawLogIds), fn($v) => $v > 0)));
@@ -601,88 +650,91 @@ class LogKegiatanController extends BaseController
         $dataToInsert = [];
         $allPokokIds = []; // Semua ID tugas pokok (existing + baru) untuk sinkronisasi UI
 
-        if ($target_id_arr) {
-            foreach ($target_id_arr as $index => $targetId) {
-                if (empty($targetId)) continue;
+        for ($index = 0; $index < $pokokRowCount; $index++) {
+            $rawTargetVal   = $target_id_arr[$index] ?? '';
+            $targetId       = ($rawTargetVal !== '' && $rawTargetVal !== null && (int) $rawTargetVal > 0) ? (int) $rawTargetVal : null;
+            $deskripsiPokok = trim((string) ($deskripsi_kegiatan_arr[$index] ?? ''));
+            $capaianStr     = trim((string) ($jumlah_capaian_arr[$index] ?? ''));
+            $capaianValNum  = str_replace(',', '.', $capaianStr);
+            $linkBukti      = $normalizeLink($link_bukti_arr[$index] ?? null);
+            $candidateId    = !empty($rawLogIds[$index]) ? (int) $rawLogIds[$index] : 0;
+            $isExistingRow  = ($candidateId > 0 && isset($validExistingLogIds[$candidateId]));
 
-                // Validasi IDOR Target RHK: pastikan target_id milik user
-                if (!in_array((int)$targetId, $validTargetIds, true)) {
-                    $msg = 'Akses ditolak. Target tidak sesuai akun Anda.';
+            $rowHasAnyInput = ($targetId !== null || $deskripsiPokok !== '' || $capaianStr !== '' || $linkBukti !== null);
+            if (!$rowHasAnyInput && !$isExistingRow) {
+                continue;
+            }
+
+            // Validasi IDOR Target RHK: pastikan target_id milik user jika sudah dipilih
+            if ($targetId !== null && !in_array($targetId, $validTargetIds, true)) {
+                $msg = 'Akses ditolak. Target tidak sesuai akun Anda.';
+                if ($this->request->isAJAX()) {
+                    return $this->response->setJSON(['success' => false, 'message' => $msg, 'csrf_hash' => csrf_hash()]);
+                }
+                return redirect()->back()->with('error', $msg);
+            }
+
+            // LKH-03 & LKH-04: Validasi target, deskripsi, capaian, dan link bukti saat Kirim Laporan
+            if (!$isDraft) {
+                if ($targetId === null) {
+                    $msg = 'Target RHK kegiatan baris ' . ($index + 1) . ' wajib dipilih.';
                     if ($this->request->isAJAX()) {
                         return $this->response->setJSON(['success' => false, 'message' => $msg, 'csrf_hash' => csrf_hash()]);
                     }
                     return redirect()->back()->with('error', $msg);
                 }
-
-                $deskripsiPokok = trim((string)($deskripsi_kegiatan_arr[$index] ?? ''));
-                $capaianStr = trim((string)($jumlah_capaian_arr[$index] ?? ''));
-                $capaianValNum = str_replace(',', '.', $capaianStr);
-
-                $linkBukti = !empty($link_bukti_arr[$index]) ? trim((string)$link_bukti_arr[$index]) : null;
-                if ($linkBukti === 'https://...' || $linkBukti === 'http://...' || $linkBukti === '') {
-                    $linkBukti = null;
-                } elseif ($linkBukti !== null && !preg_match('/^https?:\/\//i', $linkBukti)) {
-                    $linkBukti = 'https://' . $linkBukti;
+                if ($deskripsiPokok === '') {
+                    $msg = 'Deskripsi kegiatan baris ' . ($index + 1) . ' wajib diisi.';
+                    if ($this->request->isAJAX()) {
+                        return $this->response->setJSON(['success' => false, 'message' => $msg, 'csrf_hash' => csrf_hash()]);
+                    }
+                    return redirect()->back()->with('error', $msg);
                 }
-
-                // LKH-03 & LKH-04: Validasi deskripsi, capaian, dan link bukti
-                if (!$isDraft) {
-                    if ($deskripsiPokok === '') {
-                        $msg = 'Deskripsi kegiatan baris ' . ($index + 1) . ' wajib diisi.';
-                        if ($this->request->isAJAX()) {
-                            return $this->response->setJSON(['success' => false, 'message' => $msg, 'csrf_hash' => csrf_hash()]);
-                        }
-                        return redirect()->back()->with('error', $msg);
+                if ($capaianStr === '' || !is_numeric($capaianValNum) || !is_finite((float)$capaianValNum) || (float)$capaianValNum <= 0 || (float)$capaianValNum >= 1000000000000000) {
+                    $msg = 'Jumlah capaian kegiatan baris ' . ($index + 1) . ' harus lebih dari 0 dan di bawah 1.000 triliun.';
+                    if ($this->request->isAJAX()) {
+                        return $this->response->setJSON(['success' => false, 'message' => $msg, 'csrf_hash' => csrf_hash()]);
                     }
-                    if ($capaianStr === '' || !is_numeric($capaianValNum) || !is_finite((float)$capaianValNum) || (float)$capaianValNum <= 0 || (float)$capaianValNum >= 1000000000000000) {
-                        $msg = 'Jumlah capaian kegiatan baris ' . ($index + 1) . ' harus lebih dari 0 dan di bawah 1.000 triliun.';
-                        if ($this->request->isAJAX()) {
-                            return $this->response->setJSON(['success' => false, 'message' => $msg, 'csrf_hash' => csrf_hash()]);
-                        }
-                        return redirect()->back()->with('error', $msg);
+                    return redirect()->back()->with('error', $msg);
+                }
+                if ($linkBukti === null || !preg_match('/^https?:\/\/[a-z0-9]/i', $linkBukti)) {
+                    $msg = 'Tautan bukti kegiatan baris ' . ($index + 1) . ' wajib diisi dengan benar.';
+                    if ($this->request->isAJAX()) {
+                        return $this->response->setJSON(['success' => false, 'message' => $msg, 'csrf_hash' => csrf_hash()]);
                     }
-                    if ($linkBukti === null || !preg_match('/^https?:\/\/[a-z0-9]/i', $linkBukti)) {
-                        $msg = 'Tautan bukti kegiatan baris ' . ($index + 1) . ' wajib diisi dengan benar.';
-                        if ($this->request->isAJAX()) {
-                            return $this->response->setJSON(['success' => false, 'message' => $msg, 'csrf_hash' => csrf_hash()]);
-                        }
-                        return redirect()->back()->with('error', $msg);
-                    }
+                    return redirect()->back()->with('error', $msg);
+                }
+                $capaianToSave = (float) $capaianValNum;
+            } else {
+                // Mode Draf: simpan apa adanya dalam kondisi parsial (target boleh kosong, capaian kosong tetap NULL)
+                if ($capaianStr !== '' && is_numeric($capaianValNum) && is_finite((float)$capaianValNum) && (float)$capaianValNum >= 0 && (float)$capaianValNum < 1000000000000000) {
+                    $capaianToSave = (float) $capaianValNum;
                 } else {
-                    // Mode Draf: simpan draf dengan capaian 0 jika belum diisi, jangan dilewati agar tidak hilang
-                    if ($capaianStr === '' || !is_numeric($capaianValNum) || !is_finite((float)$capaianValNum) || (float)$capaianValNum < 0 || (float)$capaianValNum >= 1000000000000000) {
-                        $capaianValNum = 0.0;
-                    }
+                    $capaianToSave = null;
                 }
+            }
 
-                $rowData = [
-                    'user_id'            => $userId,
-                    'target_id'          => (int)$targetId,
-                    'tanggal_kegiatan'   => $tanggal,
-                    'deskripsi_kegiatan' => $deskripsiPokok,
-                    'jumlah_capaian'     => (float)$capaianValNum,
-                    'link_bukti'         => $linkBukti,
-                    'status'             => $status
-                ];
+            $rowData = [
+                'user_id'            => $userId,
+                'target_id'          => $targetId,
+                'tanggal_kegiatan'   => $tanggal,
+                'deskripsi_kegiatan' => $deskripsiPokok,
+                'jumlah_capaian'     => $capaianToSave,
+                'link_bukti'         => $linkBukti,
+                'status'             => $status
+            ];
 
-                $candidateId = !empty($rawLogIds[$index]) ? (int)$rawLogIds[$index] : 0;
-                if ($candidateId > 0 && isset($validExistingLogIds[$candidateId])) {
-                    $rowData['id'] = $candidateId;
-                    $dataToUpdate[] = $rowData;
-                    $allPokokIds[$index] = $candidateId;
-                } else {
-                    $dataToInsert[$index] = $rowData;
-                }
+            if ($isExistingRow) {
+                $rowData['id'] = $candidateId;
+                $dataToUpdate[] = $rowData;
+                $allPokokIds[$index] = $candidateId;
+            } else {
+                $dataToInsert[$index] = $rowData;
             }
         }
 
         // --- OLAP SIMULTAN UNTUK TUGAS TAMBAHAN ---
         $logTambahanModel = new LogTugasTambahan();
-        $rawTambahanIds = (array) ($this->request->getPost('log_tambahan_id') ?? []);
-        $deskripsi_kegiatan_tambahan_arr = $this->request->getPost('deskripsi_kegiatan_tambahan');
-        $jumlah_capaian_tambahan_arr = $this->request->getPost('jumlah_capaian_tambahan');
-        $satuan_tambahan_arr = $this->request->getPost('satuan_tambahan');
-        $link_bukti_tambahan_arr = $this->request->getPost('link_bukti_tambahan');
 
         // LKH-01: Validasi IDOR Kepemilikan Record Tugas Tambahan
         $cleanTambahanIds = array_values(array_unique(array_filter(array_map('intval', $rawTambahanIds), fn($v) => $v > 0)));
@@ -714,94 +766,99 @@ class LogKegiatanController extends BaseController
         $dataTambahanToInsert = [];
         $allTambahanIds = []; // Semua ID tugas tambahan (existing + baru) untuk sinkronisasi UI
 
-        if ($deskripsi_kegiatan_tambahan_arr) {
-            foreach ($deskripsi_kegiatan_tambahan_arr as $index => $deskripsiTmb) {
-                $cleanDescTmb = trim((string)$deskripsiTmb);
-                if (empty($cleanDescTmb)) continue;
+        for ($index = 0; $index < $tmbRowCount; $index++) {
+            $cleanDescTmb   = trim((string) ($deskripsi_kegiatan_tambahan_arr[$index] ?? ''));
+            $candidateTmbId = !empty($rawTambahanIds[$index]) ? (int) $rawTambahanIds[$index] : 0;
+            $isExistingTmb  = ($candidateTmbId > 0 && isset($validExistingTambahanIds[$candidateTmbId]));
 
-                $candidateTmbId = !empty($rawTambahanIds[$index]) ? (int)$rawTambahanIds[$index] : 0;
+            // Skip Tambahan yang sudah terkirim — tidak boleh diubah
+            if ($candidateTmbId > 0 && in_array($candidateTmbId, $lockedTambahanIds, true)) {
+                continue;
+            }
 
-                // Skip Tambahan yang sudah terkirim — tidak boleh diubah
-                if ($candidateTmbId > 0 && in_array($candidateTmbId, $lockedTambahanIds, true)) {
-                    continue;
-                }
-                
-                $capaianStrTmb = trim((string)($jumlah_capaian_tambahan_arr[$index] ?? ''));
-                $capaianValNumTmb = str_replace(',', '.', $capaianStrTmb);
+            $capaianStrTmb    = trim((string) ($jumlah_capaian_tambahan_arr[$index] ?? ''));
+            $capaianValNumTmb = str_replace(',', '.', $capaianStrTmb);
+            $rawSatuanTmb     = trim((string) ($satuan_tambahan_arr[$index] ?? ''));
+            $hasSatuanInput   = ($rawSatuanTmb !== '' && $rawSatuanTmb !== 'Satuan');
+            $linkBuktiTmb     = $normalizeLink($link_bukti_tambahan_arr[$index] ?? null);
 
-                $satuanTmb = !empty($satuan_tambahan_arr[$index]) ? trim((string)$satuan_tambahan_arr[$index]) : 'Kegiatan';
-                if ($satuanTmb === 'Satuan' || $satuanTmb === '') {
-                    $satuanTmb = 'Kegiatan';
-                }
+            $tmbHasAnyInput = ($cleanDescTmb !== '' || $capaianStrTmb !== '' || $hasSatuanInput || $linkBuktiTmb !== null);
+            if (!$tmbHasAnyInput && !$isExistingTmb) {
+                continue;
+            }
 
-                $linkBuktiTmb = !empty($link_bukti_tambahan_arr[$index]) ? trim((string)$link_bukti_tambahan_arr[$index]) : null;
-                if ($linkBuktiTmb === 'https://...' || $linkBuktiTmb === 'http://...' || $linkBuktiTmb === '') {
-                    $linkBuktiTmb = null;
-                } elseif ($linkBuktiTmb !== null && !preg_match('/^https?:\/\//i', $linkBuktiTmb)) {
-                    $linkBuktiTmb = 'https://' . $linkBuktiTmb;
-                }
-
-                if (!$isDraft) {
-                    if ($capaianStrTmb === '' || !is_numeric($capaianValNumTmb) || !is_finite((float)$capaianValNumTmb) || (float)$capaianValNumTmb <= 0 || (float)$capaianValNumTmb >= 1000000000000000) {
-                        $msg = 'Jumlah capaian tugas tambahan baris ' . ($index + 1) . ' harus lebih dari 0 dan di bawah 1.000 triliun.';
-                        if ($this->request->isAJAX()) {
-                            return $this->response->setJSON(['success' => false, 'message' => $msg, 'csrf_hash' => csrf_hash()]);
-                        }
-                        return redirect()->back()->with('error', $msg);
+            if (!$isDraft) {
+                if ($cleanDescTmb === '') {
+                    $msg = 'Deskripsi tugas tambahan baris ' . ($index + 1) . ' wajib diisi.';
+                    if ($this->request->isAJAX()) {
+                        return $this->response->setJSON(['success' => false, 'message' => $msg, 'csrf_hash' => csrf_hash()]);
                     }
-                    if ($linkBuktiTmb === null || !preg_match('/^https?:\/\/[a-z0-9]/i', $linkBuktiTmb)) {
-                        $msg = 'Tautan bukti tugas tambahan baris ' . ($index + 1) . ' wajib diisi dengan benar.';
-                        if ($this->request->isAJAX()) {
-                            return $this->response->setJSON(['success' => false, 'message' => $msg, 'csrf_hash' => csrf_hash()]);
-                        }
-                        return redirect()->back()->with('error', $msg);
+                    return redirect()->back()->with('error', $msg);
+                }
+                if ($capaianStrTmb === '' || !is_numeric($capaianValNumTmb) || !is_finite((float)$capaianValNumTmb) || (float)$capaianValNumTmb <= 0 || (float)$capaianValNumTmb >= 1000000000000000) {
+                    $msg = 'Jumlah capaian tugas tambahan baris ' . ($index + 1) . ' harus lebih dari 0 dan di bawah 1.000 triliun.';
+                    if ($this->request->isAJAX()) {
+                        return $this->response->setJSON(['success' => false, 'message' => $msg, 'csrf_hash' => csrf_hash()]);
                     }
+                    return redirect()->back()->with('error', $msg);
+                }
+                if ($linkBuktiTmb === null || !preg_match('/^https?:\/\/[a-z0-9]/i', $linkBuktiTmb)) {
+                    $msg = 'Tautan bukti tugas tambahan baris ' . ($index + 1) . ' wajib diisi dengan benar.';
+                    if ($this->request->isAJAX()) {
+                        return $this->response->setJSON(['success' => false, 'message' => $msg, 'csrf_hash' => csrf_hash()]);
+                    }
+                    return redirect()->back()->with('error', $msg);
+                }
+                $capaianSaveTmb = (float) $capaianValNumTmb;
+                $satuanTmb      = $hasSatuanInput ? $rawSatuanTmb : 'Kegiatan';
+            } else {
+                if ($capaianStrTmb !== '' && is_numeric($capaianValNumTmb) && is_finite((float)$capaianValNumTmb) && (float)$capaianValNumTmb >= 0 && (float)$capaianValNumTmb < 1000000000000000) {
+                    $capaianSaveTmb = (float) $capaianValNumTmb;
                 } else {
-                    if ($capaianStrTmb === '' || !is_numeric($capaianValNumTmb) || !is_finite((float)$capaianValNumTmb) || (float)$capaianValNumTmb < 0 || (float)$capaianValNumTmb >= 1000000000000000) {
-                        $capaianValNumTmb = 0.0;
-                    }
+                    $capaianSaveTmb = null;
                 }
+                $satuanTmb = $hasSatuanInput ? $rawSatuanTmb : null;
+            }
 
-                $rowTmbData = [
-                    'user_id'            => $userId,
-                    'tanggal_kegiatan'   => $tanggal,
-                    'deskripsi_kegiatan' => $cleanDescTmb,
-                    'jumlah_capaian'     => (float)$capaianValNumTmb,
-                    'satuan'             => $satuanTmb,
-                    'link_bukti'         => $linkBuktiTmb,
-                    'status'             => $status,
-                    'status_approval'    => ($isDirektur ? 'disetujui' : 'menunggu_persetujuan')
-                ];
+            $rowTmbData = [
+                'user_id'            => $userId,
+                'tanggal_kegiatan'   => $tanggal,
+                'deskripsi_kegiatan' => $cleanDescTmb,
+                'jumlah_capaian'     => $capaianSaveTmb,
+                'satuan'             => $satuanTmb,
+                'link_bukti'         => $linkBuktiTmb,
+                'status'             => $status,
+                'status_approval'    => ($isDirektur ? 'disetujui' : 'menunggu_persetujuan')
+            ];
 
-                if ($candidateTmbId > 0 && isset($validExistingTambahanIds[$candidateTmbId])) {
-                    $oldTmb = $existingTambahanById[$candidateTmbId] ?? null;
-                    $isUnchangedSubmitted = $oldTmb !== null
-                        && ($oldTmb['status'] ?? '') === 'terkirim'
-                        && trim((string) ($oldTmb['deskripsi_kegiatan'] ?? '')) === $cleanDescTmb
-                        && abs((float) ($oldTmb['jumlah_capaian'] ?? 0) - (float) $capaianValNumTmb) < 0.00001
-                        && trim((string) ($oldTmb['satuan'] ?? '')) === $satuanTmb
-                        && trim((string) ($oldTmb['link_bukti'] ?? '')) === (string) ($linkBuktiTmb ?? '');
+            if ($isExistingTmb) {
+                $oldTmb = $existingTambahanById[$candidateTmbId] ?? null;
+                $isUnchangedSubmitted = $oldTmb !== null
+                    && ($oldTmb['status'] ?? '') === 'terkirim'
+                    && trim((string) ($oldTmb['deskripsi_kegiatan'] ?? '')) === $cleanDescTmb
+                    && abs((float) ($oldTmb['jumlah_capaian'] ?? 0) - (float) ($capaianSaveTmb ?? 0)) < 0.00001
+                    && trim((string) ($oldTmb['satuan'] ?? '')) === (string) ($satuanTmb ?? '')
+                    && trim((string) ($oldTmb['link_bukti'] ?? '')) === (string) ($linkBuktiTmb ?? '');
 
-                    if ($isUnchangedSubmitted) {
-                        $rowTmbData['status_approval']  = $oldTmb['status_approval'] ?? ($isDirektur ? 'disetujui' : 'menunggu_persetujuan');
-                        $rowTmbData['nilai_capaian']    = $oldTmb['nilai_capaian'] ?? null;
-                        $rowTmbData['status_penilaian'] = $oldTmb['status_penilaian'] ?? null;
-                        $rowTmbData['penilai_id']       = $oldTmb['penilai_id'] ?? null;
-                        $rowTmbData['penilaian_at']     = $oldTmb['penilaian_at'] ?? null;
-                    } else {
-                        // Reset nilai capaian bila isi tugas tambahan yang sudah dinilai diubah
-                        $rowTmbData['nilai_capaian']    = null;
-                        $rowTmbData['status_penilaian'] = null;
-                        $rowTmbData['penilai_id']       = null;
-                        $rowTmbData['penilaian_at']     = null;
-                    }
-
-                    $rowTmbData['id'] = $candidateTmbId;
-                    $dataTambahanToUpdate[] = $rowTmbData;
-                    $allTambahanIds[$index] = $candidateTmbId; // Catat ID existing
+                if ($isUnchangedSubmitted) {
+                    $rowTmbData['status_approval']  = $oldTmb['status_approval'] ?? ($isDirektur ? 'disetujui' : 'menunggu_persetujuan');
+                    $rowTmbData['nilai_capaian']    = $oldTmb['nilai_capaian'] ?? null;
+                    $rowTmbData['status_penilaian'] = $oldTmb['status_penilaian'] ?? null;
+                    $rowTmbData['penilai_id']       = $oldTmb['penilai_id'] ?? null;
+                    $rowTmbData['penilaian_at']     = $oldTmb['penilaian_at'] ?? null;
                 } else {
-                    $dataTambahanToInsert[$index] = $rowTmbData;
+                    // Reset nilai capaian bila isi tugas tambahan yang sudah dinilai diubah
+                    $rowTmbData['nilai_capaian']    = null;
+                    $rowTmbData['status_penilaian'] = null;
+                    $rowTmbData['penilai_id']       = null;
+                    $rowTmbData['penilaian_at']     = null;
                 }
+
+                $rowTmbData['id'] = $candidateTmbId;
+                $dataTambahanToUpdate[] = $rowTmbData;
+                $allTambahanIds[$index] = $candidateTmbId; // Catat ID existing
+            } else {
+                $dataTambahanToInsert[$index] = $rowTmbData;
             }
         }
 
@@ -962,12 +1019,15 @@ class LogKegiatanController extends BaseController
     public function storeTugasTambahan()
     {
         $userId = session()->get('id') ?? session()->get('user_id');
-        
+        $isDraft = $this->request->isAJAX() || $this->request->getPost('action') === 'draft';
+        $status = $isDraft ? 'draft' : 'terkirim';
+
         $rules = [
-            'tanggal'              => 'required',
-            'deskripsi_kegiatan_tambahan.*' => 'required',
-            'link_bukti_tambahan.*'         => 'required|valid_url',
+            'tanggal' => 'required',
         ];
+        if (!$isDraft) {
+            $rules['deskripsi_kegiatan_tambahan.*'] = 'required';
+        }
 
         if (!$this->validate($rules)) {
             if ($this->request->isAJAX()) {
@@ -1024,9 +1084,6 @@ class LogKegiatanController extends BaseController
                 return redirect()->back()->with('error', $msg);
             }
         }
-
-        $isDraft = $this->request->isAJAX() || $this->request->getPost('action') === 'draft';
-        $status = $isDraft ? 'draft' : 'terkirim';
 
         // Deteksi apakah ada data eksisting berstatus draf revisi (izin buka kunci atasan) pada tanggal lampau
         $isRevision = false;
@@ -1093,10 +1150,10 @@ class LogKegiatanController extends BaseController
         }
 
         $rawLogIds = (array) ($this->request->getPost('log_tambahan_id') ?? []);
-        $deskripsi_kegiatan_arr = $this->request->getPost('deskripsi_kegiatan_tambahan');
-        $link_bukti_arr = $this->request->getPost('link_bukti_tambahan');
-        $jumlah_capaian_tambahan_arr = $this->request->getPost('jumlah_capaian_tambahan');
-        $satuan_tambahan_arr = $this->request->getPost('satuan_tambahan');
+        $deskripsi_kegiatan_arr = (array) ($this->request->getPost('deskripsi_kegiatan_tambahan') ?? []);
+        $link_bukti_arr = (array) ($this->request->getPost('link_bukti_tambahan') ?? []);
+        $jumlah_capaian_tambahan_arr = (array) ($this->request->getPost('jumlah_capaian_tambahan') ?? []);
+        $satuan_tambahan_arr = (array) ($this->request->getPost('satuan_tambahan') ?? []);
 
         // LKH-01: Validasi IDOR Kepemilikan Record Tugas Tambahan
         $cleanTambahanIds = array_values(array_unique(array_filter(array_map('intval', $rawLogIds), fn($v) => $v > 0)));
@@ -1126,67 +1183,85 @@ class LogKegiatanController extends BaseController
 
         $dataToUpdate = [];
         $dataToInsert = [];
+        $tmbRowCount = max(
+            count($rawLogIds),
+            count($deskripsi_kegiatan_arr),
+            count($link_bukti_arr),
+            count($jumlah_capaian_tambahan_arr),
+            count($satuan_tambahan_arr)
+        );
 
-        if ($deskripsi_kegiatan_arr) {
-            foreach ($deskripsi_kegiatan_arr as $index => $deskripsi) {
-                $cleanDesc = trim((string)$deskripsi);
-                if (empty($cleanDesc)) continue;
+        for ($index = 0; $index < $tmbRowCount; $index++) {
+            $cleanDesc = trim((string) ($deskripsi_kegiatan_arr[$index] ?? ''));
+            $capaianStrTmb = trim((string) ($jumlah_capaian_tambahan_arr[$index] ?? ''));
+            $capaianValNumTmb = str_replace(',', '.', $capaianStrTmb);
+            $rawSatuanTmb = trim((string) ($satuan_tambahan_arr[$index] ?? ''));
+            $hasSatuanInput = ($rawSatuanTmb !== '' && $rawSatuanTmb !== 'Satuan');
 
-                $capaianStrTmb = trim((string)($jumlah_capaian_tambahan_arr[$index] ?? ''));
-                $capaianValNumTmb = str_replace(',', '.', $capaianStrTmb);
+            $linkBuktiTmb = !empty($link_bukti_arr[$index]) ? trim((string) $link_bukti_arr[$index]) : null;
+            if ($linkBuktiTmb === 'https://...' || $linkBuktiTmb === 'http://...' || $linkBuktiTmb === '') {
+                $linkBuktiTmb = null;
+            } elseif ($linkBuktiTmb !== null && !preg_match('/^https?:\/\//i', $linkBuktiTmb)) {
+                $linkBuktiTmb = 'https://' . $linkBuktiTmb;
+            }
 
-                $satuanTmb = !empty($satuan_tambahan_arr[$index]) ? trim((string)$satuan_tambahan_arr[$index]) : 'Kegiatan';
-                if ($satuanTmb === 'Satuan' || $satuanTmb === '') {
-                    $satuanTmb = 'Kegiatan';
-                }
+            $candidateId = !empty($rawLogIds[$index]) ? (int) $rawLogIds[$index] : 0;
+            $isExistingRow = ($candidateId > 0 && isset($validExistingTambahanIds[$candidateId]));
+            $hasAnyInput = ($cleanDesc !== '' || $capaianStrTmb !== '' || $hasSatuanInput || $linkBuktiTmb !== null);
+            if (!$hasAnyInput && !$isExistingRow) {
+                continue;
+            }
 
-                $linkBuktiTmb = !empty($link_bukti_arr[$index]) ? trim((string)$link_bukti_arr[$index]) : null;
-                if ($linkBuktiTmb === 'https://...' || $linkBuktiTmb === 'http://...' || $linkBuktiTmb === '') {
-                    $linkBuktiTmb = null;
-                } elseif ($linkBuktiTmb !== null && !preg_match('/^https?:\/\//i', $linkBuktiTmb)) {
-                    $linkBuktiTmb = 'https://' . $linkBuktiTmb;
-                }
-
-                // LKH-03 & LKH-04: Validasi capaian dan link bukti untuk tugas tambahan
-                if (!$isDraft) {
-                    if ($capaianStrTmb === '' || !is_numeric($capaianValNumTmb) || !is_finite((float)$capaianValNumTmb) || (float)$capaianValNumTmb <= 0 || (float)$capaianValNumTmb >= 1000000000000000) {
-                        $msg = 'Jumlah capaian tugas tambahan baris ' . ($index + 1) . ' harus lebih dari 0 dan di bawah 1.000 triliun.';
-                        if ($this->request->isAJAX()) {
-                            return $this->response->setJSON(['success' => false, 'message' => $msg, 'csrf_hash' => csrf_hash()]);
-                        }
-                        return redirect()->back()->with('error', $msg);
+            // LKH-03 & LKH-04: Validasi deskripsi, capaian, dan link bukti untuk tugas tambahan
+            if (!$isDraft) {
+                if ($cleanDesc === '') {
+                    $msg = 'Deskripsi tugas tambahan baris ' . ($index + 1) . ' wajib diisi.';
+                    if ($this->request->isAJAX()) {
+                        return $this->response->setJSON(['success' => false, 'message' => $msg, 'csrf_hash' => csrf_hash()]);
                     }
-                    if ($linkBuktiTmb === null || !preg_match('/^https?:\/\/[a-z0-9]/i', $linkBuktiTmb)) {
-                        $msg = 'Tautan bukti tugas tambahan baris ' . ($index + 1) . ' wajib diisi dengan benar.';
-                        if ($this->request->isAJAX()) {
-                            return $this->response->setJSON(['success' => false, 'message' => $msg, 'csrf_hash' => csrf_hash()]);
-                        }
-                        return redirect()->back()->with('error', $msg);
+                    return redirect()->back()->with('error', $msg);
+                }
+                if ($capaianStrTmb === '' || !is_numeric($capaianValNumTmb) || !is_finite((float)$capaianValNumTmb) || (float)$capaianValNumTmb <= 0 || (float)$capaianValNumTmb >= 1000000000000000) {
+                    $msg = 'Jumlah capaian tugas tambahan baris ' . ($index + 1) . ' harus lebih dari 0 dan di bawah 1.000 triliun.';
+                    if ($this->request->isAJAX()) {
+                        return $this->response->setJSON(['success' => false, 'message' => $msg, 'csrf_hash' => csrf_hash()]);
                     }
+                    return redirect()->back()->with('error', $msg);
+                }
+                if ($linkBuktiTmb === null || !preg_match('/^https?:\/\/[a-z0-9]/i', $linkBuktiTmb)) {
+                    $msg = 'Tautan bukti tugas tambahan baris ' . ($index + 1) . ' wajib diisi dengan benar.';
+                    if ($this->request->isAJAX()) {
+                        return $this->response->setJSON(['success' => false, 'message' => $msg, 'csrf_hash' => csrf_hash()]);
+                    }
+                    return redirect()->back()->with('error', $msg);
+                }
+                $capaianSaveTmb = (float) $capaianValNumTmb;
+                $satuanTmb = $hasSatuanInput ? $rawSatuanTmb : 'Kegiatan';
+            } else {
+                if ($capaianStrTmb !== '' && is_numeric($capaianValNumTmb) && is_finite((float)$capaianValNumTmb) && (float)$capaianValNumTmb >= 0 && (float)$capaianValNumTmb < 1000000000000000) {
+                    $capaianSaveTmb = (float) $capaianValNumTmb;
                 } else {
-                    if ($capaianStrTmb === '' || !is_numeric($capaianValNumTmb) || !is_finite((float)$capaianValNumTmb) || (float)$capaianValNumTmb < 0 || (float)$capaianValNumTmb >= 1000000000000000) {
-                        $capaianValNumTmb = 0.0;
-                    }
+                    $capaianSaveTmb = null;
                 }
+                $satuanTmb = $hasSatuanInput ? $rawSatuanTmb : null;
+            }
 
-                $rowData = [
-                    'user_id'            => $userId,
-                    'tanggal_kegiatan'   => $tanggal,
-                    'deskripsi_kegiatan' => $cleanDesc,
-                    'jumlah_capaian'     => (float)$capaianValNumTmb,
-                    'satuan'             => $satuanTmb,
-                    'link_bukti'         => $linkBuktiTmb,
-                    'status'             => $status,
-                    'status_approval'    => ($isDirektur ? 'disetujui' : 'menunggu_persetujuan')
-                ];
+            $rowData = [
+                'user_id'            => $userId,
+                'tanggal_kegiatan'   => $tanggal,
+                'deskripsi_kegiatan' => $cleanDesc,
+                'jumlah_capaian'     => $capaianSaveTmb,
+                'satuan'             => $satuanTmb,
+                'link_bukti'         => $linkBuktiTmb,
+                'status'             => $status,
+                'status_approval'    => ($isDirektur ? 'disetujui' : 'menunggu_persetujuan')
+            ];
 
-                $candidateId = !empty($rawLogIds[$index]) ? (int)$rawLogIds[$index] : 0;
-                if ($candidateId > 0 && isset($validExistingTambahanIds[$candidateId])) {
-                    $rowData['id'] = $candidateId;
-                    $dataToUpdate[] = $rowData;
-                } else {
-                    $dataToInsert[$index] = $rowData;
-                }
+            if ($isExistingRow) {
+                $rowData['id'] = $candidateId;
+                $dataToUpdate[] = $rowData;
+            } else {
+                $dataToInsert[$index] = $rowData;
             }
         }
 
