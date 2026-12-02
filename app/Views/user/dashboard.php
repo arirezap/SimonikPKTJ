@@ -54,6 +54,8 @@ $hasRekapData    = ($hasRekapSection && !empty($rekapDashboard));
 </div>
 <div id="dashKinerjaError" class="alert alert-danger border-0 shadow-sm rounded-3 py-2 px-3 mb-3 d-none" role="alert" style="font-size: 0.875rem;"></div>
 
+<?= view('partials/_dashboard_remun_alerts', ['remunActionSummary' => $remunActionSummary ?? []]) ?>
+
 <!-- Bagian 1: Radar ECC & Metrik Kinerja Pribadi -->
 <div class="row g-4 mb-4 bento-stagger bento-stagger-1">
     <div class="col-lg-8 d-flex flex-column">

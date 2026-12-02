@@ -6,7 +6,7 @@ use App\Libraries\Ketarunaan\TarunaService;
 use CodeIgniter\Database\Seeder;
 
 /**
- * Seeder data taruna riil hasil ekspor sim.pktj.ac.id (ECC 2.0/data taruna).
+ * Seeder data taruna riil hasil ekspor sim.pktj.ac.id (data taruna).
  * Membersihkan seluruh data simulasi ketarunaan/alumni lalu menginput data nyata secara idempoten.
  */
 class Ecc2RealTarunaSeeder extends Seeder
@@ -18,20 +18,24 @@ class Ecc2RealTarunaSeeder extends Seeder
         $db  = $this->db;
         $now = date('Y-m-d H:i:s');
 
-        $sourceDir = ROOTPATH . 'ECC 2.0' . DIRECTORY_SEPARATOR . 'data taruna';
+        $sourceDir = ROOTPATH . 'data taruna';
         if (!is_dir($sourceDir)) {
             throw new \RuntimeException('Direktori sumber data taruna tidak ditemukan: ' . $sourceDir);
         }
 
-        $t4Files = glob($sourceDir . DIRECTORY_SEPARATOR . '*.xls') ?: [];
-        $t3Files = glob($sourceDir . DIRECTORY_SEPARATOR . 'tingkat 3' . DIRECTORY_SEPARATOR . '*.xls') ?: [];
-        $t2Files = glob($sourceDir . DIRECTORY_SEPARATOR . 'tingkat 2' . DIRECTORY_SEPARATOR . '*.xls') ?: [];
-        $t1Files = glob($sourceDir . DIRECTORY_SEPARATOR . 'tingkat 1' . DIRECTORY_SEPARATOR . '*.xls') ?: [];
+        $t4Files = glob($sourceDir . DIRECTORY_SEPARATOR . 'rstj 4' . DIRECTORY_SEPARATOR . '*.xls') ?: [];
+        $t3Files = glob($sourceDir . DIRECTORY_SEPARATOR . 'rstj 3' . DIRECTORY_SEPARATOR . '*.xls') ?: [];
+        $t2Files = glob($sourceDir . DIRECTORY_SEPARATOR . 'rstj 2' . DIRECTORY_SEPARATOR . '*.xls') ?: [];
+        $t1Files = glob($sourceDir . DIRECTORY_SEPARATOR . 'rstj 1' . DIRECTORY_SEPARATOR . '*.xls') ?: [];
+        $troFiles = glob($sourceDir . DIRECTORY_SEPARATOR . 'tro' . DIRECTORY_SEPARATOR . '*.xls') ?: [];
+        $toFiles  = glob($sourceDir . DIRECTORY_SEPARATOR . 'to' . DIRECTORY_SEPARATOR . '*.xls') ?: [];
         sort($t4Files);
         sort($t3Files);
         sort($t2Files);
         sort($t1Files);
-        $files = array_merge($t4Files, $t3Files, $t2Files, $t1Files);
+        sort($troFiles);
+        sort($toFiles);
+        $files = array_merge($t4Files, $t3Files, $t2Files, $t1Files, $troFiles, $toFiles);
 
         $tarunaService = new TarunaService($db);
         $rawRows       = [];
@@ -158,7 +162,7 @@ class Ecc2RealTarunaSeeder extends Seeder
             2023 => ['tingkat' => 4, 'kelas' => ['A', 'B', 'C', 'D']],
             2024 => ['tingkat' => 3, 'kelas' => ['A', 'B', 'C', 'D']],
             2025 => ['tingkat' => 2, 'kelas' => ['A', 'B', 'C', 'D', 'E']],
-            2026 => ['tingkat' => 1, 'kelas' => ['A', 'B', 'C', 'D', 'E']],
+            2026 => ['tingkat' => 1, 'kelas' => ['A', 'B', 'C', 'D', 'E', 'F']],
         ];
         foreach ($classPlan as $tahun => $cfg) {
             if (!isset($angkatanMap[$tahun])) {

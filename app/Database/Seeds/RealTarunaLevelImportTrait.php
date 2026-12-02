@@ -27,7 +27,7 @@ trait RealTarunaLevelImportTrait
         $db  = $this->db;
         $now = date('Y-m-d H:i:s');
 
-        $sourceDir = ROOTPATH . 'ECC 2.0' . DIRECTORY_SEPARATOR . 'data taruna' . DIRECTORY_SEPARATOR . $subDir;
+        $sourceDir = ROOTPATH . 'data taruna' . DIRECTORY_SEPARATOR . $subDir;
         if (!is_dir($sourceDir)) {
             throw new \RuntimeException('Direktori sumber data taruna tidak ditemukan: ' . $sourceDir);
         }

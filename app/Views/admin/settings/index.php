@@ -500,6 +500,83 @@
                     </div>
                 </div>
             </div>
+
+            <!-- 7. PENILAIAN TUGAS TAMBAHAN REMUNERASI BLU (SK DIREKTUR 2026) -->
+            <div class="col-12">
+                <div class="card border-0 shadow-sm rounded-4 overflow-hidden setting-card <?= !empty($isRemunTtEnabled) ? 'active-permission' : '' ?>" id="cardRemunTugasTambahan">
+                    <div class="card-header bg-light-subtle py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center gap-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="setting-card-icon bg-primary-subtle text-primary-emphasis border border-primary-subtle num-tabular" aria-hidden="true">7</span>
+                            <div>
+                                <h2 class="setting-card-title mb-0">Tugas Tambahan Remunerasi BLU</h2>
+                                <span class="setting-meta d-block">Batas cut-off bulanan, tenggat revisi, dan batas bobot sesuai SK Direktur PKTJ 2026</span>
+                            </div>
+                        </div>
+                        <div class="form-check form-switch setting-switch-wrap m-0">
+                            <input class="form-check-input" type="checkbox" role="switch" name="remun_tt_enabled" value="1" id="switchRemunTtEnabled" aria-label="Saklar modul tugas tambahan remunerasi BLU" <?= !empty($isRemunTtEnabled) ? 'checked' : '' ?>>
+                        </div>
+                    </div>
+                    <div class="card-body p-3 p-md-4">
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                            <span class="badge <?= !empty($isRemunTtEnabled) ? 'bg-success-subtle text-success-emphasis border border-success-subtle' : 'bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle' ?> px-3 py-1 rounded-pill fw-semibold" id="badgeRemunTtEnabled" role="status">
+                                <?= !empty($isRemunTtEnabled) ? 'Aktif (ON) — Versi Baru Rilis' : 'Nonaktif (OFF) — Mode Lama Aktif' ?>
+                            </span>
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <?php if (empty($isRemunTtEnabled)): ?>
+                                    <button type="button" class="btn btn-sm btn-primary btn-tactile rounded-pill px-3 py-1 fw-semibold shadow-sm d-inline-flex align-items-center gap-1" id="btnLaunchRemunTt">
+                                        <i class="bi bi-rocket-takeoff" aria-hidden="true"></i>
+                                        <span>Rilis Sekarang (1 Klik)</span>
+                                    </button>
+                                <?php else: ?>
+                                    <span class="setting-meta">Bukti: Tautan Google Drive / URL</span>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <?php if (empty($isRemunTtEnabled)): ?>
+                            <div class="alert alert-light border small py-2 px-3 mb-3 rounded-3 text-secondary">
+                                Saat nonaktif, seluruh pengguna memakai fitur Tugas Tambahan versi lama. Klik <strong>Rilis Sekarang (1 Klik)</strong> untuk membuka versi baru mulai bulan ini.
+                            </div>
+                        <?php endif; ?>
+                        <div class="row g-3">
+                            <div class="col-12 col-md-4">
+                                <label class="form-label fw-semibold text-dark small mb-1" for="inputRemunCutoffDay">Tanggal Cut-Off Bulanan</label>
+                                <input type="number" min="0" max="15" name="settings[remun_tt_cutoff_day]" id="inputRemunCutoffDay" class="form-control form-control-sm num-tabular" value="<?= esc($settingsMap['remun_tt_cutoff_day']['setting_value'] ?? '0') ?>">
+                                <div class="setting-meta mt-1">0 = akhir bulan berjalan; 1–15 = tanggal di bulan berikutnya.</div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label fw-semibold text-dark small mb-1" for="inputRemunCutoffTime">Jam Cut-Off (WIB)</label>
+                                <input type="time" name="settings[remun_tt_cutoff_time]" id="inputRemunCutoffTime" class="form-control form-control-sm num-tabular" value="<?= esc($settingsMap['remun_tt_cutoff_time']['setting_value'] ?? '23:59') ?>">
+                                <div class="setting-meta mt-1">Batas jam akhir revisi &amp; persetujuan pada hari cut-off.</div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label fw-semibold text-dark small mb-1" for="inputRemunSlaHari">Batas Revisi (Hari Kerja)</label>
+                                <input type="number" min="1" max="5" name="settings[remun_tt_sla_hari_kerja]" id="inputRemunSlaHari" class="form-control form-control-sm num-tabular" value="<?= esc($settingsMap['remun_tt_sla_hari_kerja']['setting_value'] ?? '1') ?>">
+                                <div class="setting-meta mt-1">Otomatis melewati Sabtu, Minggu, dan hari libur nasional.</div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label fw-semibold text-dark small mb-1" for="inputRemunMaxRevisi">Maksimal Siklus Revisi</label>
+                                <input type="number" min="1" max="3" name="settings[remun_tt_max_revisi]" id="inputRemunMaxRevisi" class="form-control form-control-sm num-tabular" value="<?= esc($settingsMap['remun_tt_max_revisi']['setting_value'] ?? '1') ?>">
+                                <div class="setting-meta mt-1">Kesempatan unggah ulang bukti per dokumen.</div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label fw-semibold text-dark small mb-1" for="inputRemunMaxItem">Maks. Bobot per Dokumen (%)</label>
+                                <input type="text" inputmode="decimal" name="settings[remun_tt_max_bobot_item]" id="inputRemunMaxItem" class="form-control form-control-sm num-tabular" value="<?= esc($settingsMap['remun_tt_max_bobot_item']['setting_value'] ?? '1.50') ?>">
+                                <div class="setting-meta mt-1">Standar SK Direktur: 1,50% per dokumen.</div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label fw-semibold text-dark small mb-1" for="inputRemunMaxBulan">Plafon Total Bulanan (%)</label>
+                                <input type="text" inputmode="decimal" name="settings[remun_tt_max_bobot_bulanan]" id="inputRemunMaxBulan" class="form-control form-control-sm num-tabular" value="<?= esc($settingsMap['remun_tt_max_bobot_bulanan']['setting_value'] ?? '0') ?>">
+                                <div class="setting-meta mt-1">Isi 0 jika tanpa batas akumulasi bulanan.</div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label fw-semibold text-dark small mb-1" for="inputRemunEffectiveYm">Mulai Berlaku Periode</label>
+                                <input type="month" name="settings[remun_tt_effective_ym]" id="inputRemunEffectiveYm" class="form-control form-control-sm num-tabular" value="<?= esc($settingsMap['remun_tt_effective_ym']['setting_value'] ?? date('Y-m')) ?>">
+                                <div class="setting-meta mt-1">Sejak bulan ini: RHK maks 100% + bonus bobot Tugas Tambahan. Bulan sebelumnya tetap aman.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <!-- BOTTOM ACTION BAR -->
@@ -514,6 +591,18 @@
                 </button>
             </div>
         </div>
+    </form>
+
+    <!-- Form tersembunyi untuk Rilis 1-Klik Tugas Tambahan Remunerasi -->
+    <form id="formLaunchRemunTt" action="<?= site_url('settings/launch-remun-tt') ?>" method="post" class="d-none">
+        <?= csrf_field() ?>
+        <input type="hidden" name="effective_ym" id="launchEffectiveYm" value="">
+        <input type="hidden" name="settings[remun_tt_cutoff_day]" id="launchCutoffDay" value="">
+        <input type="hidden" name="settings[remun_tt_cutoff_time]" id="launchCutoffTime" value="">
+        <input type="hidden" name="settings[remun_tt_sla_hari_kerja]" id="launchSlaHari" value="">
+        <input type="hidden" name="settings[remun_tt_max_revisi]" id="launchMaxRevisi" value="">
+        <input type="hidden" name="settings[remun_tt_max_bobot_item]" id="launchMaxItem" value="">
+        <input type="hidden" name="settings[remun_tt_max_bobot_bulanan]" id="launchMaxBulan" value="">
     </form>
 
     <!-- UTILITAS CADANGAN DATA SISTEM -->
@@ -762,6 +851,78 @@
                 if (cardEditSubmitted) {
                     cardEditSubmitted.classList.remove('active-permission');
                 }
+            }
+        });
+    }
+
+    const switchRemunTt = document.getElementById('switchRemunTtEnabled');
+    const badgeRemunTt  = document.getElementById('badgeRemunTtEnabled');
+    const cardRemunTt   = document.getElementById('cardRemunTugasTambahan');
+
+    if (switchRemunTt && badgeRemunTt) {
+        switchRemunTt.addEventListener('change', function() {
+            if (this.checked) {
+                badgeRemunTt.className = 'badge bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-1 rounded-pill fw-semibold';
+                badgeRemunTt.textContent = 'Aktif (ON) — Versi Baru Rilis';
+                if (cardRemunTt) {
+                    cardRemunTt.classList.add('active-permission');
+                }
+            } else {
+                badgeRemunTt.className = 'badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle px-3 py-1 rounded-pill fw-semibold';
+                badgeRemunTt.textContent = 'Nonaktif (OFF) — Mode Lama Aktif';
+                if (cardRemunTt) {
+                    cardRemunTt.classList.remove('active-permission');
+                }
+            }
+        });
+    }
+
+    const btnLaunchRemunTt = document.getElementById('btnLaunchRemunTt');
+    const formLaunchRemunTt = document.getElementById('formLaunchRemunTt');
+    if (btnLaunchRemunTt && formLaunchRemunTt) {
+        btnLaunchRemunTt.addEventListener('click', function() {
+            const currentYm = <?= json_encode(date('Y-m')) ?>;
+            const inputYmEl = document.getElementById('inputRemunEffectiveYm');
+            const rawYm = inputYmEl ? String(inputYmEl.value || '').trim() : '';
+            const targetYm = (/^20\d{2}-(0[1-9]|1[0-2])$/.test(rawYm) && rawYm >= currentYm) ? rawYm : currentYm;
+
+            function submitLaunch() {
+                document.getElementById('launchEffectiveYm').value = targetYm;
+                document.getElementById('launchCutoffDay').value = document.getElementById('inputRemunCutoffDay')?.value ?? '0';
+                document.getElementById('launchCutoffTime').value = document.getElementById('inputRemunCutoffTime')?.value ?? '23:59';
+                document.getElementById('launchSlaHari').value = document.getElementById('inputRemunSlaHari')?.value ?? '1';
+                document.getElementById('launchMaxRevisi').value = document.getElementById('inputRemunMaxRevisi')?.value ?? '1';
+                document.getElementById('launchMaxItem').value = document.getElementById('inputRemunMaxItem')?.value ?? '1.50';
+                document.getElementById('launchMaxBulan').value = document.getElementById('inputRemunMaxBulan')?.value ?? '0';
+                btnLaunchRemunTt.disabled = true;
+                formLaunchRemunTt.submit();
+            }
+
+            const msgText = 'Tugas Tambahan Remunerasi akan dibuka untuk seluruh pengguna mulai periode ' + targetYm + '.';
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    title: 'Rilis Versi Baru?',
+                    text: msgText,
+                    icon: 'question',
+                    showCancelButton: true,
+                    reverseButtons: true,
+                    confirmButtonText: 'Ya, Rilis Sekarang',
+                    cancelButtonText: 'Batal',
+                    buttonsStyling: false,
+                    customClass: {
+                        popup: 'rounded-4 shadow border-0 p-4',
+                        title: 'fw-bold text-dark fs-5 mb-2',
+                        htmlContainer: 'text-secondary small mb-3',
+                        confirmButton: 'btn btn-primary rounded-pill px-4 py-2 fw-semibold ms-2 btn-tactile',
+                        cancelButton: 'btn btn-light border rounded-pill px-4 py-2 fw-semibold btn-tactile'
+                    }
+                }).then(function(result) {
+                    if (result.isConfirmed) {
+                        submitLaunch();
+                    }
+                });
+            } else if (window.confirm(msgText)) {
+                submitLaunch();
             }
         });
     }

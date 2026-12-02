@@ -18,6 +18,42 @@ $isTimLeader = hasAnyRole(['manajemen', 'kabag', 'kabag_aak', 'kabag_kuk', 'kani
 $isDirektur = hasRole('direktur');
 $isKepegawaian = hasRole('kepegawaian');
 $isSelfServiceAccount = \App\Libraries\Ketarunaan\KetarunaanPolicy::isSelfAccountOnly();
+$showRemunTugasTambahanMenu = false;
+if (!$isSelfServiceAccount) {
+    try {
+        $showRemunTugasTambahanMenu = ((new \App\Models\SettingModel())->getValue('remun_tt_enabled', '0') === '1');
+    } catch (\Throwable $e) {
+        $showRemunTugasTambahanMenu = false;
+    }
+}
+$remunSidebarBadgeCount    = 0;
+$remunSidebarHasReturned   = false;
+$remunSidebarBadgeTooltip  = '';
+if ($showRemunTugasTambahanMenu && !$isSelfServiceAccount) {
+    try {
+        $sidebarUserId = (int) (session()->get('id') ?? session()->get('user_id') ?? 0);
+        if ($sidebarUserId > 0) {
+            $remunBadgeData = \Config\Services::tugasTambahanRemunerasi()->getUserActionSummary([
+                'id'   => $sidebarUserId,
+                'role' => (string) ($role ?? ''),
+            ]);
+            $retCnt  = (int) ($remunBadgeData['returned_count'] ?? 0);
+            $apprCnt = (int) ($remunBadgeData['pending_approvals'] ?? 0);
+            $remunSidebarBadgeCount  = $retCnt + $apprCnt;
+            $remunSidebarHasReturned = ($retCnt > 0);
+            $tipParts = [];
+            if ($retCnt > 0) {
+                $tipParts[] = "{$retCnt} perlu perbaikan";
+            }
+            if ($apprCnt > 0) {
+                $tipParts[] = "{$apprCnt} menunggu persetujuan";
+            }
+            $remunSidebarBadgeTooltip = implode(', ', $tipParts);
+        }
+    } catch (\Throwable $e) {
+        $remunSidebarBadgeCount = 0;
+    }
+}
 ?>
 
 
@@ -89,6 +125,19 @@ $isSelfServiceAccount = \App\Libraries\Ketarunaan\KetarunaanPolicy::isSelfAccoun
                 </a>
             </li>
 
+            <?php if ($showRemunTugasTambahanMenu): ?>
+                <li class="nav-item">
+                    <a class="nav-link d-flex align-items-center <?= str_starts_with($current_uri, 'tugas-tambahan-remunerasi') ? 'active' : '' ?>" href="<?= site_url('tugas-tambahan-remunerasi') ?>" <?= $remunSidebarBadgeTooltip !== '' ? 'title="' . esc($remunSidebarBadgeTooltip) . '"' : '' ?>>
+                        <i class="bi bi-award-fill"></i><span>Tugas Tambahan Remunerasi</span>
+                        <?php if ($remunSidebarBadgeCount > 0): ?>
+                            <span class="badge rounded-pill ms-auto num-tabular <?= $remunSidebarHasReturned ? 'bg-danger text-white' : 'bg-primary text-white' ?>" style="font-size: 0.7rem; padding: 4px 8px;" aria-label="<?= esc($remunSidebarBadgeTooltip) ?>">
+                                <?= $remunSidebarBadgeCount > 99 ? '99+' : $remunSidebarBadgeCount ?>
+                            </span>
+                        <?php endif; ?>
+                    </a>
+                </li>
+            <?php endif; ?>
+
             <li class="nav-item">
                 <a class="nav-link <?= str_starts_with($current_uri, 'penilaian-kinerja') ? 'active' : '' ?>" href="<?= site_url('penilaian-kinerja') ?>">
                     <i class="bi bi-star-fill"></i><span>Rekap & Penilaian Kinerja</span>
@@ -110,10 +159,17 @@ $isSelfServiceAccount = \App\Libraries\Ketarunaan\KetarunaanPolicy::isSelfAccoun
                                 </a>
                             </li>
                             <li class="nav-item">
-                                <a href="<?= site_url('kepegawaian') ?>" class="nav-link sub-link <?= ($current_uri === 'kepegawaian' || str_starts_with($current_uri, 'kepegawaian/monitoring-penilaian') || (str_starts_with($current_uri, 'kepegawaian') && !str_starts_with($current_uri, 'kepegawaian/target-kinerja') && !str_starts_with($current_uri, 'kepegawaian/survei-pemetaan'))) ? 'active' : '' ?>">
+                                <a href="<?= site_url('kepegawaian') ?>" class="nav-link sub-link <?= ($current_uri === 'kepegawaian' || str_starts_with($current_uri, 'kepegawaian/monitoring-penilaian') || (str_starts_with($current_uri, 'kepegawaian') && !str_starts_with($current_uri, 'kepegawaian/target-kinerja') && !str_starts_with($current_uri, 'kepegawaian/survei-pemetaan') && !str_starts_with($current_uri, 'kepegawaian/remunerasi-tambahan'))) ? 'active' : '' ?>">
                                     <span>Monitoring Penilaian Kinerja</span>
                                 </a>
                             </li>
+                            <?php if ($showRemunTugasTambahanMenu): ?>
+                                <li class="nav-item">
+                                    <a href="<?= site_url('kepegawaian/remunerasi-tambahan') ?>" class="nav-link sub-link <?= str_starts_with($current_uri, 'kepegawaian/remunerasi-tambahan') ? 'active' : '' ?>">
+                                        <span>Remunerasi Tugas Tambahan</span>
+                                    </a>
+                                </li>
+                            <?php endif; ?>
                             <?php if (\App\Libraries\SurveiPemetaanPolicy::canViewResults()): ?>
                                 <li class="nav-item">
                                     <a href="<?= site_url('kepegawaian/survei-pemetaan') ?>" class="nav-link sub-link <?= str_starts_with($current_uri, 'kepegawaian/survei-pemetaan') ? 'active' : '' ?>">
@@ -170,6 +226,9 @@ $isSelfServiceAccount = \App\Libraries\Ketarunaan\KetarunaanPolicy::isSelfAccoun
                             <li class="nav-item"><a href="<?= site_url('master-data/indikator') ?>" class="nav-link sub-link <?= str_starts_with($current_uri, 'master-data/indikator') ? 'active' : '' ?>"><span>Indikator Kinerja</span></a></li>
                             <li class="nav-item"><a href="<?= site_url('master-data/satuan') ?>" class="nav-link sub-link <?= str_starts_with($current_uri, 'master-data/satuan') ? 'active' : '' ?>"><span>Satuan</span></a></li>
                             <li class="nav-item"><a href="<?= site_url('master-data/unit-kerja') ?>" class="nav-link sub-link <?= str_starts_with($current_uri, 'master-data/unit-kerja') ? 'active' : '' ?>"><span>Unit Kerja</span></a></li>
+                            <?php if ($isAdmin || ($showRemunTugasTambahanMenu && $isKepegawaian)): ?>
+                                <li class="nav-item"><a href="<?= site_url('master-data/bobot-tugas-tambahan') ?>" class="nav-link sub-link <?= str_starts_with($current_uri, 'master-data/bobot-tugas-tambahan') ? 'active' : '' ?>"><span>Skala Bobot Remunerasi</span></a></li>
+                            <?php endif; ?>
                             <li class="menu-divider"></li>
                             <li class="nav-item"><a href="<?= site_url('master-data/led') ?>" class="nav-link sub-link <?= str_starts_with($current_uri, 'master-data/led') ? 'active' : '' ?>"><span>Kriteria LED</span></a></li>
                             <li class="nav-item"><a href="<?= site_url('master-data/led-standar') ?>" class="nav-link sub-link <?= str_starts_with($current_uri, 'master-data/led-standar') ? 'active' : '' ?>"><span>Standar LED</span></a></li>

@@ -14,6 +14,7 @@ class LogTugasTambahan extends Model
 
     protected $allowedFields    = [
         'user_id',
+        'tugas_tambahan_remunerasi_id',
         'tanggal_kegiatan',
         'deskripsi_kegiatan',
         'jumlah_capaian',

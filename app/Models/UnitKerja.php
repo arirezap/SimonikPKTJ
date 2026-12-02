@@ -12,7 +12,14 @@ class UnitKerja extends Model
     protected $returnType       = 'array';
     protected $useSoftDeletes   = false;
     protected $protectFields    = true;
-    protected $allowedFields    = ['nama_unit', 'parent_unit', 'parent_unit_id'];
+    protected $allowedFields    = [
+        'nama_unit',
+        'parent_unit',
+        'parent_unit_id',
+        'kepala_unit_id',
+        'koordinator_approver_id',
+        'is_unit_ketarunaan',
+    ];
 
     // Dates
     protected $useTimestamps = true;
@@ -22,9 +29,12 @@ class UnitKerja extends Model
 
     // Validation
     protected $validationRules      = [
-        'nama_unit'      => 'required|is_unique[unit_kerja.nama_unit,id,{id}]|max_length[255]',
-        'parent_unit'    => 'permit_empty|in_list[aak,kuk,pimpinan]',
-        'parent_unit_id' => 'permit_empty|is_natural_no_zero',
+        'nama_unit'               => 'required|is_unique[unit_kerja.nama_unit,id,{id}]|max_length[255]',
+        'parent_unit'             => 'permit_empty|in_list[aak,kuk,pimpinan]',
+        'parent_unit_id'          => 'permit_empty|is_natural_no_zero',
+        'kepala_unit_id'          => 'permit_empty|is_natural_no_zero',
+        'koordinator_approver_id' => 'permit_empty|is_natural_no_zero',
+        'is_unit_ketarunaan'      => 'permit_empty|in_list[0,1]',
     ];
     protected $validationMessages   = [
         'nama_unit' => [
@@ -37,6 +47,12 @@ class UnitKerja extends Model
         ],
         'parent_unit_id' => [
             'is_natural_no_zero' => 'Unit induk langsung tidak valid.',
+        ],
+        'kepala_unit_id' => [
+            'is_natural_no_zero' => 'Kepala unit yang dipilih tidak valid.',
+        ],
+        'koordinator_approver_id' => [
+            'is_natural_no_zero' => 'Pejabat koordinator yang dipilih tidak valid.',
         ],
     ];
     protected $skipValidation       = false;
@@ -121,11 +137,19 @@ class UnitKerja extends Model
      */
     public function getUnitsWithUserCount()
     {
-        $rows = $this->select('unit_kerja.*, COUNT(users.id) as jumlah_pegawai')
-                     ->join('users', 'users.unit_id = unit_kerja.id', 'left')
-                     ->groupBy('unit_kerja.id')
-                     ->orderBy('unit_kerja.nama_unit', 'ASC')
-                     ->findAll();
+        $rows = $this->select(
+                'unit_kerja.*, '
+                . 'COUNT(users.id) as jumlah_pegawai, '
+                . 'ku.nama_lengkap AS kepala_unit_nama, '
+                . 'ku.jabatan AS kepala_unit_jabatan, '
+                . 'ka.nama_lengkap AS koordinator_approver_nama'
+            )
+            ->join('users', 'users.unit_id = unit_kerja.id', 'left')
+            ->join('users AS ku', 'ku.id = unit_kerja.kepala_unit_id', 'left')
+            ->join('users AS ka', 'ka.id = unit_kerja.koordinator_approver_id', 'left')
+            ->groupBy('unit_kerja.id')
+            ->orderBy('unit_kerja.nama_unit', 'ASC')
+            ->findAll();
 
         $byId = [];
         foreach ($rows as $r) {
@@ -258,5 +282,17 @@ class UnitKerja extends Model
         }
 
         return $summary;
+    }
+
+    /**
+     * Mengambil unit pengelola ketarunaan (auto-routing Piket Pembina, Perwira Dinas, Perwira Jaga).
+     */
+    public function getUnitKetarunaan(): ?array
+    {
+        $row = $this->where('is_unit_ketarunaan', 1)
+            ->orderBy('id', 'ASC')
+            ->first();
+
+        return is_array($row) ? $row : null;
     }
 }

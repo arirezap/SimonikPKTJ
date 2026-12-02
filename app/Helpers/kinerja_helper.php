@@ -148,13 +148,121 @@ if (!function_exists('hitung_predikat_kinerja')) {
     }
 }
 
+if (!function_exists('is_remun_tt_mode_for_period')) {
+    /**
+     * Menentukan apakah periode (tahun, bulan) memakai perhitungan Model 1A
+     * (RHK maks 100% + Bonus Bobot Tugas Tambahan Remunerasi Disetujui).
+     * Periode sebelum remun_tt_effective_ym atau saat fitur nonaktif tetap memakai rumus historis.
+     */
+    function is_remun_tt_mode_for_period(int $tahun, int $bulan): bool
+    {
+        if ($tahun < 2020 || $bulan < 1 || $bulan > 12) {
+            return false;
+        }
+
+        static $cfgCache = null;
+        if ($cfgCache === null) {
+            $enabled = false;
+            $effectiveYm = '';
+            try {
+                $settingModel = new \App\Models\SettingModel();
+                $enabled = $settingModel->getValue('remun_tt_enabled', '0') === '1';
+                $effectiveYm = trim((string) $settingModel->getValue('remun_tt_effective_ym', ''));
+            } catch (\Throwable $e) {
+                $enabled = false;
+                $effectiveYm = '';
+            }
+            $cfgCache = [
+                'enabled'      => $enabled,
+                'effective_ym' => preg_match('/^\d{4}-\d{2}$/', $effectiveYm) ? $effectiveYm : date('Y-m'),
+            ];
+        }
+
+        if (!$cfgCache['enabled']) {
+            return false;
+        }
+
+        $targetYm = sprintf('%04d-%02d', $tahun, $bulan);
+        return $targetYm >= $cfgCache['effective_ym'];
+    }
+}
+
+if (!function_exists('get_remun_tt_approved_bonus_map')) {
+    /**
+     * Mengambil peta akumulasi bobot Tugas Tambahan Remunerasi (Jenis 3, APPROVED) secara batch.
+     *
+     * @param int $tahun
+     * @param int|null $bulan null = semua bulan 1..12
+     * @param array<int>|null $userIds null = semua pegawai
+     * @return array<int, array<int, array{total_bobot: float, bobot_bruto: float, total_dokumen: int}>>
+     */
+    function get_remun_tt_approved_bonus_map(int $tahun, ?int $bulan = null, ?array $userIds = null): array
+    {
+        if ($userIds !== null && empty($userIds)) {
+            return [];
+        }
+
+        $result = [];
+        try {
+            $db = \Config\Database::connect();
+            if (!$db->tableExists('tugas_tambahan_remunerasi')) {
+                return [];
+            }
+
+            $maxBulanan = 0.0;
+            try {
+                $settingModel = new \App\Models\SettingModel();
+                $maxBulanan = max(0.0, (float) str_replace(',', '.', (string) $settingModel->getValue('remun_tt_max_bobot_bulanan', '0')));
+            } catch (\Throwable $e) {
+                $maxBulanan = 0.0;
+            }
+
+            $builder = $db->table('tugas_tambahan_remunerasi')
+                ->select('user_id, periode_bulan, SUM(bobot_final) AS total_bobot, COUNT(id) AS total_dokumen')
+                ->where('periode_tahun', $tahun)
+                ->where('klasifikasi', 'JENIS_3')
+                ->where('status_approval', 'APPROVED');
+
+            if ($bulan !== null && $bulan >= 1 && $bulan <= 12) {
+                $builder->where('periode_bulan', $bulan);
+            }
+            if ($userIds !== null) {
+                $builder->whereIn('user_id', array_map('intval', $userIds));
+            }
+
+            $rows = $builder->groupBy('user_id, periode_bulan')->get()->getResultArray();
+            foreach ($rows as $row) {
+                $uid = (int) ($row['user_id'] ?? 0);
+                $m = (int) ($row['periode_bulan'] ?? 0);
+                if ($uid <= 0 || $m < 1 || $m > 12) {
+                    continue;
+                }
+                $bruto = round((float) ($row['total_bobot'] ?? 0), 2);
+                $dibayar = ($maxBulanan > 0.0) ? min($maxBulanan, $bruto) : $bruto;
+                $result[$uid][$m] = [
+                    'total_bobot'   => round($dibayar, 2),
+                    'bobot_bruto'   => $bruto,
+                    'total_dokumen' => (int) ($row['total_dokumen'] ?? 0),
+                ];
+            }
+        } catch (\Throwable $e) {
+            return [];
+        }
+
+        return $result;
+    }
+}
+
 if (!function_exists('hitung_rekap_komponen_kinerja')) {
     /**
      * Kontrak terpadu untuk menghitung ringkasan rekap komponen kinerja bulanan (RHK + Tugas Tambahan).
+     * Mendukung Mode Historis (rata-rata RHK + nilai gabungan tugas tambahan 0-150%) dan
+     * Mode Remunerasi Model 1A (rata-rata RHK maks 100% + bonus bobot Tugas Tambahan Remunerasi Disetujui).
      *
      * @param array<int, array<string, mixed>> $targetRows Daftar target RHK bulanan
      * @param array<int, array<string, mixed>> $tambahanRows Daftar kegiatan tugas tambahan bulanan
      * @param bool $onlyTerbit Jika true, hanya memperhitungkan baris yang berstatus 'terbit'
+     * @param array{is_remun_mode?: bool, bonus_bobot?: float, bonus_dokumen?: int}|null $remunOptions
      * @return array{
      *     total_rhk: int,
      *     total_tambahan: int,
@@ -163,6 +271,10 @@ if (!function_exists('hitung_rekap_komponen_kinerja')) {
      *     total_komponen: int,
      *     jml_dinilai: int,
      *     total_nilai: float,
+     *     rata_rata_rhk: float,
+     *     bonus_remunerasi: float,
+     *     bonus_dokumen: int,
+     *     is_remun_mode: bool,
      *     rata_rata: float,
      *     rata_rata_nullable: ?float,
      *     is_lengkap: bool,
@@ -174,11 +286,15 @@ if (!function_exists('hitung_rekap_komponen_kinerja')) {
      *     text_class: string
      * }
      */
-    function hitung_rekap_komponen_kinerja(array $targetRows, array $tambahanRows, bool $onlyTerbit = true): array
+    function hitung_rekap_komponen_kinerja(array $targetRows, array $tambahanRows, bool $onlyTerbit = true, ?array $remunOptions = null): array
     {
+        $isRemunMode = !empty($remunOptions['is_remun_mode']);
+        $bonusRemun  = $isRemunMode ? max(0.0, round((float) ($remunOptions['bonus_bobot'] ?? 0.0), 2)) : 0.0;
+        $bonusDocs   = $isRemunMode ? max(0, (int) ($remunOptions['bonus_dokumen'] ?? 0)) : 0;
+
         $totalRhk = count($targetRows);
-        $totalNilai = 0.0;
-        $jmlDinilai = 0;
+        $totalNilaiRhk = 0.0;
+        $jmlRhkDinilai = 0;
 
         foreach ($targetRows as $rd) {
             $isEval = $onlyTerbit
@@ -186,8 +302,8 @@ if (!function_exists('hitung_rekap_komponen_kinerja')) {
                 : ($rd['nilai_capaian'] !== null && trim((string)$rd['nilai_capaian']) !== '');
 
             if ($isEval) {
-                $jmlDinilai++;
-                $totalNilai += (float)$rd['nilai_capaian'];
+                $jmlRhkDinilai++;
+                $totalNilaiRhk += (float)$rd['nilai_capaian'];
             }
         }
 
@@ -195,28 +311,42 @@ if (!function_exists('hitung_rekap_komponen_kinerja')) {
         $hasTambahan = $totalTambahanKegiatan > 0;
         $scoreTambahan = null;
 
-        if ($hasTambahan) {
-            foreach ($tambahanRows as $tmb) {
-                $isTmbEval = $onlyTerbit
-                    ? (($tmb['status_penilaian'] ?? '') === 'terbit' && $tmb['nilai_capaian'] !== null && trim((string)$tmb['nilai_capaian']) !== '')
-                    : ($tmb['nilai_capaian'] !== null && trim((string)$tmb['nilai_capaian']) !== '');
+        if ($isRemunMode) {
+            $totalKomponen = $totalRhk;
+            $jmlDinilai = $jmlRhkDinilai;
+            $totalNilai = $totalNilaiRhk;
+            $rataRataRhk = $jmlRhkDinilai > 0 ? round($totalNilaiRhk / $jmlRhkDinilai, 2) : 0.0;
+            $rataRata = $jmlRhkDinilai > 0 ? min(150.0, round($rataRataRhk + $bonusRemun, 2)) : 0.0;
+            $rataRataNullable = $jmlRhkDinilai > 0 ? $rataRata : null;
+            $isLengkap = ($totalKomponen > 0 && $jmlDinilai >= $totalKomponen);
+        } else {
+            $totalNilai = $totalNilaiRhk;
+            $jmlDinilai = $jmlRhkDinilai;
 
-                if ($isTmbEval) {
-                    $scoreTambahan = (float)$tmb['nilai_capaian'];
-                    break;
+            if ($hasTambahan) {
+                foreach ($tambahanRows as $tmb) {
+                    $isTmbEval = $onlyTerbit
+                        ? (($tmb['status_penilaian'] ?? '') === 'terbit' && $tmb['nilai_capaian'] !== null && trim((string)$tmb['nilai_capaian']) !== '')
+                        : ($tmb['nilai_capaian'] !== null && trim((string)$tmb['nilai_capaian']) !== '');
+
+                    if ($isTmbEval) {
+                        $scoreTambahan = (float)$tmb['nilai_capaian'];
+                        break;
+                    }
+                }
+
+                if ($scoreTambahan !== null) {
+                    $jmlDinilai++;
+                    $totalNilai += $scoreTambahan;
                 }
             }
 
-            if ($scoreTambahan !== null) {
-                $jmlDinilai++;
-                $totalNilai += $scoreTambahan;
-            }
+            $totalKomponen = $totalRhk + ($hasTambahan ? 1 : 0);
+            $rataRataRhk = $jmlRhkDinilai > 0 ? round($totalNilaiRhk / $jmlRhkDinilai, 2) : 0.0;
+            $rataRata = $jmlDinilai > 0 ? round($totalNilai / $jmlDinilai, 2) : 0.0;
+            $rataRataNullable = $jmlDinilai > 0 ? round($totalNilai / $jmlDinilai, 2) : null;
+            $isLengkap = ($totalKomponen > 0 && $jmlDinilai >= $totalKomponen);
         }
-
-        $totalKomponen = $totalRhk + ($hasTambahan ? 1 : 0);
-        $rataRata = $jmlDinilai > 0 ? round($totalNilai / $jmlDinilai, 2) : 0.0;
-        $rataRataNullable = $jmlDinilai > 0 ? round($totalNilai / $jmlDinilai, 2) : null;
-        $isLengkap = ($totalKomponen > 0 && $jmlDinilai >= $totalKomponen);
 
         $predikatInfo = hitung_predikat_kinerja($rataRataNullable, $jmlDinilai > 0);
 
@@ -228,6 +358,10 @@ if (!function_exists('hitung_rekap_komponen_kinerja')) {
             'total_komponen'     => $totalKomponen,
             'jml_dinilai'        => $jmlDinilai,
             'total_nilai'        => $totalNilai,
+            'rata_rata_rhk'      => $rataRataRhk,
+            'bonus_remunerasi'   => $bonusRemun,
+            'bonus_dokumen'      => $bonusDocs,
+            'is_remun_mode'      => $isRemunMode,
             'rata_rata'          => $rataRata,
             'rata_rata_nullable' => $rataRataNullable,
             'is_lengkap'         => $isLengkap,

@@ -19,14 +19,23 @@ use CodeIgniter\Config\BaseService;
  */
 class Services extends BaseService
 {
-    /*
-     * public static function example($getShared = true)
-     * {
-     *     if ($getShared) {
-     *         return static::getSharedInstance('example');
-     *     }
-     *
-     *     return new \CodeIgniter\Example();
-     * }
-     */
+    public static function workingDayCalculator(bool $getShared = true): \App\Libraries\Remunerasi\WorkingDayCalculator
+    {
+        if ($getShared) {
+            return static::getSharedInstance('workingDayCalculator');
+        }
+
+        return new \App\Libraries\Remunerasi\WorkingDayCalculator();
+    }
+
+    public static function tugasTambahanRemunerasi(bool $getShared = true): \App\Libraries\Remunerasi\TugasTambahanRemunerasiService
+    {
+        if ($getShared) {
+            return static::getSharedInstance('tugasTambahanRemunerasi');
+        }
+
+        return new \App\Libraries\Remunerasi\TugasTambahanRemunerasiService(
+            workingDayCalculator: static::workingDayCalculator($getShared)
+        );
+    }
 }

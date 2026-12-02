@@ -151,7 +151,19 @@ class Dashboard extends BaseController
             }
         }
 
-        // --- 3. RENDER FULL VIEW JIKA BUKAN AJAX ---
+        // --- 3. RINGKASAN AKSI TUGAS TAMBAHAN REMUNERASI (REVISI SLA & ANTREAN PERSETUJUAN) ---
+        $remunActionSummary = [];
+        try {
+            $isRemunEnabled = ((new \App\Models\SettingModel())->getValue('remun_tt_enabled', '0') === '1');
+            if ($isRemunEnabled && !empty($user_id)) {
+                $actorRemun = $me ?? ['id' => (int) $user_id, 'role' => (string) ($role ?? session()->get('role'))];
+                $remunActionSummary = \Config\Services::tugasTambahanRemunerasi()->getUserActionSummary($actorRemun);
+            }
+        } catch (\Throwable $e) {
+            $remunActionSummary = [];
+        }
+
+        // --- 4. RENDER FULL VIEW JIKA BUKAN AJAX ---
         $data = [
             'page_title'             => 'Dashboard',
             'tahun_ecc'              => $tahun_ecc,
@@ -167,6 +179,7 @@ class Dashboard extends BaseController
             'isUnitPeers'            => $isUnitPeers ?? false,
             'peerUnitSubLabel'       => $peerUnitSubLabel ?? '',
             'rekapDashboard'         => $rekapDashboard ?? [],
+            'remunActionSummary'     => $remunActionSummary,
         ];
 
         return view('user/dashboard', $data);

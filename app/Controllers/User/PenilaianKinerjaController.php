@@ -305,6 +305,16 @@ class PenilaianKinerjaController extends BaseController
             $activeTab = 'individu';
         }
 
+        helper('kinerja');
+        $isRemunMode = is_remun_tt_mode_for_period((int) $tahunTerpilih, (int) $bulanTerpilih);
+        $emptyRemunSummary = ['approved_items' => [], 'bonus_bobot' => 0.0, 'bonus_dokumen' => 0, 'pending_count' => 0];
+        $remunSendiri = $isRemunMode
+            ? $this->getRemunSummaryForUser((int) $userId, (int) $tahunTerpilih, (int) $bulanTerpilih)
+            : $emptyRemunSummary;
+        $remunStaf = ($isRemunMode && $isPenilai && !empty($stafIdTerpilih))
+            ? $this->getRemunSummaryForUser((int) $stafIdTerpilih, (int) $tahunTerpilih, (int) $bulanTerpilih)
+            : $emptyRemunSummary;
+
         $data = [
             'title' => 'Rekap & Penilaian Kinerja',
             'active_tab' => $activeTab,
@@ -331,10 +341,67 @@ class PenilaianKinerjaController extends BaseController
             'unit_kerja_terpilih' => $unitKerjaTerpilih,
             'is_target_staf_disetujui' => $isTargetStafDisetujui,
             'target_staf_unapproved_count' => $targetStafBelumDisetujuiCount,
-            'can_evaluate_self' => PenilaianKinerjaPolicy::canEvaluateSelf($currentUser)
+            'can_evaluate_self' => PenilaianKinerjaPolicy::canEvaluateSelf($currentUser),
+            'is_remun_mode' => $isRemunMode,
+            'rhk_max_score' => $isRemunMode ? 100 : 150,
+            'remun_sendiri' => $remunSendiri,
+            'remun_staf' => $remunStaf,
         ];
 
         return view('user/penilaian_kinerja/index', $data);
+    }
+
+    /**
+     * Mengambil ringkasan Tugas Tambahan Remunerasi (Jenis 3) milik pegawai pada periode tertentu.
+     */
+    private function getRemunSummaryForUser(int $userId, int $tahun, int $bulan): array
+    {
+        $summary = [
+            'approved_items' => [],
+            'bonus_bobot'    => 0.0,
+            'bonus_dokumen'  => 0,
+            'pending_count'  => 0,
+        ];
+
+        if ($userId <= 0) {
+            return $summary;
+        }
+
+        try {
+            $db = \Config\Database::connect();
+            if (!$db->tableExists('tugas_tambahan_remunerasi')) {
+                return $summary;
+            }
+
+            $bonusMap = get_remun_tt_approved_bonus_map($tahun, $bulan, [$userId]);
+            $summary['bonus_bobot']   = (float) ($bonusMap[$userId][$bulan]['total_bobot'] ?? 0.0);
+            $summary['bonus_dokumen'] = (int) ($bonusMap[$userId][$bulan]['total_dokumen'] ?? 0);
+
+            $rows = $db->table('tugas_tambahan_remunerasi t')
+                ->select('t.id, t.judul_kegiatan, t.nomor_surat_tugas, t.kategori_penugasan, t.kode_level_bobot, t.persentase_capaian, t.bobot_final, t.status_approval, r.nama_level')
+                ->join('ref_bobot_tugas_tambahan r', 'r.kode_level = t.kode_level_bobot', 'left')
+                ->where('t.user_id', $userId)
+                ->where('t.periode_tahun', $tahun)
+                ->where('t.periode_bulan', $bulan)
+                ->where('t.klasifikasi', 'JENIS_3')
+                ->whereIn('t.status_approval', ['APPROVED', 'PENDING_UNIT_TUJUAN', 'PENDING_ATASAN', 'RETURNED'])
+                ->orderBy('t.tanggal_mulai', 'ASC')
+                ->orderBy('t.id', 'ASC')
+                ->get()
+                ->getResultArray();
+
+            foreach ($rows as $row) {
+                if (($row['status_approval'] ?? '') === 'APPROVED') {
+                    $summary['approved_items'][] = $row;
+                } else {
+                    $summary['pending_count']++;
+                }
+            }
+        } catch (\Throwable $e) {
+            return $summary;
+        }
+
+        return $summary;
     }
 
     /**
@@ -589,6 +656,11 @@ class PenilaianKinerjaController extends BaseController
         session()->set('penilaian_tahun', $evalYear);
         if (!empty($unitPost)) session()->set('penilaian_unit_kerja', $unitPost);
 
+        helper('kinerja');
+        $isRemunMode = is_remun_tt_mode_for_period($evalYear, $evalMonth);
+        $maxRhkScore = $isRemunMode ? 100.0 : 150.0;
+        $maxRhkLabel = $isRemunMode ? '100' : '150';
+
         // 5. Ekstraksi dan Validasi Input Array Target & Tugas Tambahan
         $rawLaporanIds = $this->request->getPost('laporan_id');
         $rawNilaiCapaian = $this->request->getPost('nilai_capaian');
@@ -596,9 +668,9 @@ class PenilaianKinerjaController extends BaseController
         $laporan_ids = is_array($rawLaporanIds) ? $rawLaporanIds : [];
         $nilai_capaian_arr = is_array($rawNilaiCapaian) ? $rawNilaiCapaian : [];
 
-        $rawTambahanIds = $this->request->getPost('log_tambahan_id');
-        $rawNilaiTambahan = $this->request->getPost('nilai_tambahan');
-        $nilai_tambahan_gabungan = $this->request->getPost('nilai_tugas_tambahan_gabungan');
+        $rawTambahanIds = $isRemunMode ? [] : $this->request->getPost('log_tambahan_id');
+        $rawNilaiTambahan = $isRemunMode ? [] : $this->request->getPost('nilai_tambahan');
+        $nilai_tambahan_gabungan = $isRemunMode ? null : $this->request->getPost('nilai_tugas_tambahan_gabungan');
 
         $log_tambahan_ids = is_array($rawTambahanIds) ? $rawTambahanIds : [];
         $nilai_tambahan_arr = is_array($rawNilaiTambahan) ? $rawNilaiTambahan : [];
@@ -680,11 +752,11 @@ class PenilaianKinerjaController extends BaseController
                 if ($action !== 'reset' && $valRaw !== '') {
                     $valClean = str_replace(',', '.', $valRaw);
                     if (!is_numeric($valClean) || !is_finite((float)$valClean)) {
-                        return redirect()->back()->withInput()->with('error', 'Nilai capaian harus berupa angka antara 0 hingga 150.');
+                        return redirect()->back()->withInput()->with('error', "Nilai capaian RHK harus berupa angka antara 0 hingga {$maxRhkLabel}.");
                     }
                     $numVal = (float)$valClean;
-                    if ($numVal < 0.0 || $numVal > 150.0) {
-                        return redirect()->back()->withInput()->with('error', 'Nilai capaian harus berada pada rentang 0 sampai 150.');
+                    if ($numVal < 0.0 || $numVal > $maxRhkScore) {
+                        return redirect()->back()->withInput()->with('error', "Nilai capaian RHK harus berada pada rentang 0 sampai {$maxRhkLabel}.");
                     }
                     $valScore = $numVal;
                     $rowPenilaiId = (int)$userId;

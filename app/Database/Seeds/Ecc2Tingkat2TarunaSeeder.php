@@ -6,7 +6,7 @@ use CodeIgniter\Database\Seeder;
 
 /**
  * Seeder non-destruktif & idempoten untuk menambahkan data taruna RSTJ Tingkat 2
- * dari direktori ECC 2.0/data taruna/tingkat 2 (Kelas 2A–2E) tanpa mengganggu Tingkat 3 & 4.
+ * dari direktori data taruna/rstj 2 (Kelas 2A–2E) tanpa mengganggu Tingkat 3 & 4.
  */
 class Ecc2Tingkat2TarunaSeeder extends Seeder
 {
@@ -15,7 +15,7 @@ class Ecc2Tingkat2TarunaSeeder extends Seeder
     public function run(): void
     {
         $this->seedRealLevelDirectory(
-            'tingkat 2',
+            'rstj 2',
             2,
             2025,
             ['A', 'B', 'C', 'D', 'E'],

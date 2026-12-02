@@ -70,6 +70,46 @@ class SettingsController extends BaseController
                 'setting_name'  => 'Tahun Penonaktifan Kalender Heatmap',
                 'setting_value' => '[]',
                 'description'   => 'Daftar tahun di mana kalender heatmap pada menu Rekap & Penilaian Kinerja disembunyikan untuk semua pengguna dan digantikan dengan tabel laporan harian.'
+            ],
+            'remun_tt_enabled' => [
+                'setting_name'  => 'Status Modul Tugas Tambahan Remunerasi BLU',
+                'setting_value' => '0',
+                'description'   => 'Aktifkan (ON) untuk membuka pengajuan dan penilaian Tugas Tambahan Remunerasi BLU sesuai SK Direktur PKTJ 2026.'
+            ],
+            'remun_tt_effective_ym' => [
+                'setting_name'  => 'Periode Mulai Berlaku Skema Remunerasi Tugas Tambahan',
+                'setting_value' => date('Y-m'),
+                'description'   => 'Bulan mulai berlakunya perhitungan baru (RHK maks 100% + bonus Tugas Tambahan Remunerasi). Periode sebelumnya tetap menjaga rumus historis.'
+            ],
+            'remun_tt_cutoff_day' => [
+                'setting_name'  => 'Tanggal Batas Cut-Off Remunerasi Bulanan',
+                'setting_value' => '0',
+                'description'   => 'Isi 0 untuk akhir bulan berjalan, atau 1 sampai 15 untuk tanggal batas di bulan berikutnya.'
+            ],
+            'remun_tt_cutoff_time' => [
+                'setting_name'  => 'Jam Batas Cut-Off Remunerasi Bulanan',
+                'setting_value' => '23:59',
+                'description'   => 'Jam batas akhir (WIB) pengajuan, revisi, dan persetujuan pada tanggal cut-off bulanan.'
+            ],
+            'remun_tt_sla_hari_kerja' => [
+                'setting_name'  => 'Batas Waktu Revisi Tugas Tambahan (Hari Kerja)',
+                'setting_value' => '1',
+                'description'   => 'Jumlah hari kerja bagi pegawai untuk memperbaiki bukti output setelah dikembalikan pejabat pemeriksa.'
+            ],
+            'remun_tt_max_revisi' => [
+                'setting_name'  => 'Batas Maksimal Siklus Revisi',
+                'setting_value' => '1',
+                'description'   => 'Jumlah maksimal kesempatan perbaikan bukti output per pengajuan tugas tambahan.'
+            ],
+            'remun_tt_max_bobot_item' => [
+                'setting_name'  => 'Batas Maksimal Bobot per Dokumen (%)',
+                'setting_value' => '1.50',
+                'description'   => 'Batas bobot maksimal yang dapat dibayarkan untuk 1 dokumen tugas tambahan sesuai SK Direktur.'
+            ],
+            'remun_tt_max_bobot_bulanan' => [
+                'setting_name'  => 'Plafon Total Bobot Bulanan per Pegawai (%)',
+                'setting_value' => '0',
+                'description'   => 'Isi 0 jika tanpa batas akumulasi bulanan, atau masukkan batas maksimal persentase per bulan.'
             ]
         ];
 
@@ -123,6 +163,7 @@ class SettingsController extends BaseController
             'isLogDeadlineActive'        => ($settingsMap['enable_log_deadline']['setting_value'] ?? '0') === '1',
             'isPenilaianDeadlineActive'  => ($settingsMap['enable_penilaian_deadline']['setting_value'] ?? '0') === '1',
             'isEditSubmittedLogActive'   => ($settingsMap['enable_edit_submitted_log']['setting_value'] ?? '0') === '1',
+            'isRemunTtEnabled'           => ($settingsMap['remun_tt_enabled']['setting_value'] ?? '0') === '1',
             'isMaintenanceActive'        => ($settingsMap['enable_maintenance_mode']['setting_value'] ?? '0') === '1',
             'maintenanceMessage'         => $settingsMap['maintenance_message']['setting_value'] ?? 'Layanan sedang diperbarui untuk sementara. Silakan coba kembali beberapa saat lagi.',
             'hiddenHeatmapYears'         => $hiddenHeatmapYears,
@@ -157,6 +198,7 @@ class SettingsController extends BaseController
                 'enable_log_deadline'         => $this->request->getPost('enable_log_deadline') ? '1' : '0',
                 'enable_penilaian_deadline'   => $this->request->getPost('enable_penilaian_deadline') ? '1' : '0',
                 'enable_edit_submitted_log'   => $this->request->getPost('enable_edit_submitted_log') ? '1' : '0',
+                'remun_tt_enabled'            => $this->request->getPost('remun_tt_enabled') ? '1' : '0',
                 'enable_maintenance_mode'     => $this->request->getPost('enable_maintenance_mode') ? '1' : '0',
             ];
 
@@ -173,7 +215,14 @@ class SettingsController extends BaseController
                 'toleransi_hari_bulan_lalu',
                 'batas_input_log',
                 'batas_penilaian_kinerja',
-                'maintenance_message'
+                'maintenance_message',
+                'remun_tt_cutoff_day',
+                'remun_tt_cutoff_time',
+                'remun_tt_sla_hari_kerja',
+                'remun_tt_max_revisi',
+                'remun_tt_max_bobot_item',
+                'remun_tt_max_bobot_bulanan',
+                'remun_tt_effective_ym',
             ];
 
             $settings = $this->request->getPost('settings');
@@ -184,21 +233,7 @@ class SettingsController extends BaseController
                         continue;
                     }
 
-                    if ($key === 'maintenance_message') {
-                        $valClean = trim((string)$value);
-                    } else {
-                        $rawVal = (int)trim((string)$value);
-                        if (in_array($key, ['batas_input_target', 'batas_penilaian_kinerja'], true)) {
-                            $valClean = (string)min(31, max(1, $rawVal));
-                        } elseif ($key === 'toleransi_hari_bulan_lalu') {
-                            $valClean = (string)min(30, max(0, $rawVal)); // Min 0 hari, Max 30 hari
-                        } elseif ($key === 'batas_input_log') {
-                            $valClean = (string)min(60, max(1, $rawVal));
-                        } else {
-                            $valClean = (string)max(0, $rawVal);
-                        }
-                    }
-
+                    $valClean = $this->sanitizeSettingValue($key, $value);
                     $cleanSettings[$key] = $valClean;
                     $settingModel->update($key, [
                         'setting_value' => (string)$valClean,
@@ -251,6 +286,132 @@ class SettingsController extends BaseController
             : 'Pengaturan sistem berhasil diperbarui.';
 
         return redirect()->back()->with('success', $msg);
+    }
+
+    /**
+     * Rilis 1-Klik Tugas Tambahan Remunerasi BLU:
+     * Mengaktifkan remun_tt_enabled = 1 sekaligus menyelaraskan periode mulai berlaku.
+     */
+    public function launchRemunTt()
+    {
+        if (!hasRole('admin')) {
+            return redirect()->to('dashboard')->with('error', 'Akses ditolak.');
+        }
+
+        $settingModel = new SettingModel();
+        $this->ensureDefaultSettings($settingModel);
+
+        $currentYm  = date('Y-m');
+        $rawYm      = trim((string) ($this->request->getPost('effective_ym') ?? ''));
+        $targetYm   = (preg_match('/^20\d{2}-(0[1-9]|1[0-2])$/', $rawYm) && $rawYm >= $currentYm)
+            ? $rawYm
+            : $currentYm;
+
+        $remunParamKeys = [
+            'remun_tt_cutoff_day',
+            'remun_tt_cutoff_time',
+            'remun_tt_sla_hari_kerja',
+            'remun_tt_max_revisi',
+            'remun_tt_max_bobot_item',
+            'remun_tt_max_bobot_bulanan',
+        ];
+        $postedSettings = (array) ($this->request->getPost('settings') ?? []);
+
+        $db  = \Config\Database::connect();
+        $now = date('Y-m-d H:i:s');
+        $db->transStart();
+        try {
+            $settingModel->update('remun_tt_enabled', [
+                'setting_value' => '1',
+                'updated_at'    => $now,
+            ]);
+            $settingModel->update('remun_tt_effective_ym', [
+                'setting_value' => $targetYm,
+                'updated_at'    => $now,
+            ]);
+
+            $savedParams = [];
+            foreach ($remunParamKeys as $rKey) {
+                if (array_key_exists($rKey, $postedSettings)) {
+                    $cleanVal = $this->sanitizeSettingValue($rKey, $postedSettings[$rKey]);
+                    $savedParams[$rKey] = $cleanVal;
+                    $settingModel->update($rKey, [
+                        'setting_value' => $cleanVal,
+                        'updated_at'    => $now,
+                    ]);
+                }
+            }
+
+            $db->transComplete();
+            if ($db->transStatus() === false) {
+                return redirect()->to('settings')->with('error', 'Gagal merilis fitur Tugas Tambahan Remunerasi. Silakan coba lagi.');
+            }
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', '[SettingsController::launchRemunTt] ' . $e->getMessage());
+            return redirect()->to('settings')->with('error', 'Gagal merilis fitur Tugas Tambahan Remunerasi. Silakan coba lagi.');
+        }
+
+        SettingModel::clearCache();
+        log_audit('LAUNCH_REMUN_TT', 'settings', 'remun_tt_enabled', null, [
+            'remun_tt_enabled'      => '1',
+            'remun_tt_effective_ym' => $targetYm,
+            'params'                => $savedParams,
+        ]);
+
+        return redirect()->to('settings')->with(
+            'success',
+            "Tugas Tambahan Remunerasi BLU resmi dirilis untuk seluruh pengguna mulai periode {$targetYm}."
+        );
+    }
+
+    /**
+     * Normalisasi dan pembatasan aman nilai pengaturan numerik/teks.
+     */
+    private function sanitizeSettingValue(string $key, $value): string
+    {
+        if ($key === 'maintenance_message') {
+            return trim((string) $value);
+        }
+        if ($key === 'remun_tt_effective_ym') {
+            $ymStr = trim((string) $value);
+            return preg_match('/^20\d{2}-(0[1-9]|1[0-2])$/', $ymStr) ? $ymStr : date('Y-m');
+        }
+        if ($key === 'remun_tt_cutoff_time') {
+            $timeStr = trim((string) $value);
+            return preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $timeStr) ? $timeStr : '23:59';
+        }
+        if ($key === 'remun_tt_max_bobot_item') {
+            $numDec = (float) str_replace(',', '.', trim((string) $value));
+            return number_format(min(5.00, max(0.25, $numDec)), 2, '.', '');
+        }
+        if ($key === 'remun_tt_max_bobot_bulanan') {
+            $numDec  = (float) str_replace(',', '.', trim((string) $value));
+            $clamped = min(50.00, max(0.00, $numDec));
+            return $clamped <= 0 ? '0' : number_format($clamped, 2, '.', '');
+        }
+
+        $rawVal = (int) trim((string) $value);
+        if (in_array($key, ['batas_input_target', 'batas_penilaian_kinerja'], true)) {
+            return (string) min(31, max(1, $rawVal));
+        }
+        if ($key === 'toleransi_hari_bulan_lalu') {
+            return (string) min(30, max(0, $rawVal));
+        }
+        if ($key === 'batas_input_log') {
+            return (string) min(60, max(1, $rawVal));
+        }
+        if ($key === 'remun_tt_cutoff_day') {
+            return (string) min(15, max(0, $rawVal));
+        }
+        if ($key === 'remun_tt_sla_hari_kerja') {
+            return (string) min(5, max(1, $rawVal));
+        }
+        if ($key === 'remun_tt_max_revisi') {
+            return (string) min(3, max(1, $rawVal));
+        }
+
+        return (string) max(0, $rawVal);
     }
 
     /**

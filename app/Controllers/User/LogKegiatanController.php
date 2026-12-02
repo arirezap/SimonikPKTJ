@@ -300,25 +300,74 @@ class LogKegiatanController extends BaseController
             }
         }
 
+        // Daftar induk penugasan Tugas Tambahan Remunerasi aktif (hanya dimuat jika modul aktif)
+        $daftarPenugasanRemunerasi = [];
+        $linkedPenugasanRemunerasi = [];
+        $isRemunTtEnabled = ((new SettingModel())->getValue('remun_tt_enabled', '0') === '1');
+        if ($isRemunTtEnabled) {
+            try {
+                $dbConn = \Config\Database::connect();
+                if ($dbConn->tableExists('tugas_tambahan_remunerasi')) {
+                    $awalBulan  = sprintf('%04d-%02d-01', (int) $tahunTerpilih, (int) $bulanTerpilih);
+                    $akhirBulan = date('Y-m-t', strtotime($awalBulan));
+
+                    $remunModel = new \App\Models\TugasTambahanRemunerasiModel();
+                    $daftarPenugasanRemunerasi = $remunModel
+                        ->select('id, kode_pengajuan, judul_kegiatan, nomor_surat_tugas, tanggal_mulai, tanggal_selesai, status_approval')
+                        ->where('user_id', $userId)
+                        ->whereNotIn('status_approval', ['DRAFT', 'REJECTED'])
+                        ->where('tanggal_mulai <=', $akhirBulan)
+                        ->where('tanggal_selesai >=', $awalBulan)
+                        ->orderBy('tanggal_mulai', 'DESC')
+                        ->orderBy('id', 'DESC')
+                        ->findAll();
+
+                    // Pastikan label penugasan yang sudah tertaut pada baris historis tetap tersedia untuk tampilan baca-saja
+                    $activeIds = array_flip(array_map(static fn($r) => (int) ($r['id'] ?? 0), $daftarPenugasanRemunerasi));
+                    $missingLinkedIds = [];
+                    foreach ($rekapDataTambahan as $rTmb) {
+                        $lid = (int) ($rTmb['tugas_tambahan_remunerasi_id'] ?? 0);
+                        if ($lid > 0 && !isset($activeIds[$lid])) {
+                            $missingLinkedIds[] = $lid;
+                        }
+                    }
+                    if (!empty($missingLinkedIds)) {
+                        $linkedPenugasanRemunerasi = $remunModel
+                            ->select('id, kode_pengajuan, judul_kegiatan, nomor_surat_tugas, tanggal_mulai, tanggal_selesai, status_approval')
+                            ->where('user_id', $userId)
+                            ->whereIn('id', array_values(array_unique($missingLinkedIds)))
+                            ->whereNotIn('status_approval', ['DRAFT', 'REJECTED'])
+                            ->findAll();
+                    }
+                }
+            } catch (\Throwable $e) {
+                $daftarPenugasanRemunerasi = [];
+                $linkedPenugasanRemunerasi = [];
+            }
+        }
+
         $data = [
-            'title'               => 'Lapor Kegiatan Harian',
-            'tanggal_terpilih'    => $tanggalTerpilih,
-            'today'               => $today,
-            'tomorrow'            => $tomorrow,
-            'max_future_date'     => $maxAllowedDate,
-            'is_future_date'      => $isFutureDate,
-            'is_tomorrow'         => $isTomorrow,
-            'daftar_target'       => $daftarTarget,
-            'target_progress_map' => $targetProgressMap,
-            'rekap_data'          => $rekapData,
-            'rekap_data_tambahan' => $rekapDataTambahan,
-            'is_locked'                => $isLocked,
-            'lock_reason'              => $lockReason,
-            'allow_edit_submitted_log' => $allowEditSubmittedLog,
-            'has_submitted_logs'       => $hasSubmittedLogs,
-            'target_status'            => $targetStatus,
-            'date_status_map'     => $flatpickrDateStatus,
-            'holiday_map'         => $holidayMap
+            'title'                       => 'Lapor Kegiatan Harian',
+            'tanggal_terpilih'            => $tanggalTerpilih,
+            'today'                       => $today,
+            'tomorrow'                    => $tomorrow,
+            'max_future_date'             => $maxAllowedDate,
+            'is_future_date'              => $isFutureDate,
+            'is_tomorrow'                 => $isTomorrow,
+            'daftar_target'               => $daftarTarget,
+            'target_progress_map'         => $targetProgressMap,
+            'rekap_data'                  => $rekapData,
+            'rekap_data_tambahan'         => $rekapDataTambahan,
+            'daftar_penugasan_remunerasi' => $daftarPenugasanRemunerasi,
+            'linked_penugasan_remunerasi' => $linkedPenugasanRemunerasi,
+            'is_remun_tt_enabled'         => $isRemunTtEnabled,
+            'is_locked'                   => $isLocked,
+            'lock_reason'                 => $lockReason,
+            'allow_edit_submitted_log'    => $allowEditSubmittedLog,
+            'has_submitted_logs'          => $hasSubmittedLogs,
+            'target_status'               => $targetStatus,
+            'date_status_map'             => $flatpickrDateStatus,
+            'holiday_map'                 => $holidayMap
         ];
 
         return view('user/log_kegiatan/index', $data);
@@ -423,6 +472,7 @@ class LogKegiatanController extends BaseController
         $link_bukti_arr         = (array) ($this->request->getPost('link_bukti') ?? []);
 
         $rawTambahanIds                  = (array) ($this->request->getPost('log_tambahan_id') ?? []);
+        $remunLinkIdsArr                 = (array) ($this->request->getPost('tugas_tambahan_remunerasi_id') ?? []);
         $deskripsi_kegiatan_tambahan_arr = (array) ($this->request->getPost('deskripsi_kegiatan_tambahan') ?? []);
         $jumlah_capaian_tambahan_arr     = (array) ($this->request->getPost('jumlah_capaian_tambahan') ?? []);
         $satuan_tambahan_arr             = (array) ($this->request->getPost('satuan_tambahan') ?? []);
@@ -762,6 +812,25 @@ class LogKegiatanController extends BaseController
             }
         }
 
+        // Validasi IDOR & status tautan Induk Penugasan Remunerasi (hanya aktif saat remun_tt_enabled = 1)
+        $isRemunTtEnabledStore = ((new SettingModel())->getValue('remun_tt_enabled', '0') === '1');
+        $cleanRemunLinkIds = $isRemunTtEnabledStore
+            ? array_values(array_unique(array_filter(array_map('intval', $remunLinkIdsArr), fn($v) => $v > 0)))
+            : [];
+        $validRemunLinkMap = [];
+        if ($isRemunTtEnabledStore && !empty($cleanRemunLinkIds)) {
+            $remunCheckRows = (new \App\Models\TugasTambahanRemunerasiModel())
+                ->select('id, user_id, status_approval')
+                ->whereIn('id', $cleanRemunLinkIds)
+                ->whereNotIn('status_approval', ['DRAFT', 'REJECTED'])
+                ->findAll();
+            foreach ($remunCheckRows as $rmRow) {
+                if ((int) $rmRow['user_id'] === (int) $userId) {
+                    $validRemunLinkMap[(int) $rmRow['id']] = true;
+                }
+            }
+        }
+
         $dataTambahanToUpdate = [];
         $dataTambahanToInsert = [];
         $allTambahanIds = []; // Semua ID tugas tambahan (existing + baru) untuk sinkronisasi UI
@@ -770,6 +839,10 @@ class LogKegiatanController extends BaseController
             $cleanDescTmb   = trim((string) ($deskripsi_kegiatan_tambahan_arr[$index] ?? ''));
             $candidateTmbId = !empty($rawTambahanIds[$index]) ? (int) $rawTambahanIds[$index] : 0;
             $isExistingTmb  = ($candidateTmbId > 0 && isset($validExistingTambahanIds[$candidateTmbId]));
+            $rawRemunLinkId = !empty($remunLinkIdsArr[$index]) ? (int) $remunLinkIdsArr[$index] : 0;
+            $remunLinkId    = $isRemunTtEnabledStore
+                ? (($rawRemunLinkId > 0 && isset($validRemunLinkMap[$rawRemunLinkId])) ? $rawRemunLinkId : null)
+                : ($isExistingTmb ? ($existingTambahanById[$candidateTmbId]['tugas_tambahan_remunerasi_id'] ?? null) : null);
 
             // Skip Tambahan yang sudah terkirim — tidak boleh diubah
             if ($candidateTmbId > 0 && in_array($candidateTmbId, $lockedTambahanIds, true)) {
@@ -821,14 +894,15 @@ class LogKegiatanController extends BaseController
             }
 
             $rowTmbData = [
-                'user_id'            => $userId,
-                'tanggal_kegiatan'   => $tanggal,
-                'deskripsi_kegiatan' => $cleanDescTmb,
-                'jumlah_capaian'     => $capaianSaveTmb,
-                'satuan'             => $satuanTmb,
-                'link_bukti'         => $linkBuktiTmb,
-                'status'             => $status,
-                'status_approval'    => ($isDirektur ? 'disetujui' : 'menunggu_persetujuan')
+                'user_id'                      => $userId,
+                'tugas_tambahan_remunerasi_id' => $remunLinkId,
+                'tanggal_kegiatan'             => $tanggal,
+                'deskripsi_kegiatan'           => $cleanDescTmb,
+                'jumlah_capaian'               => $capaianSaveTmb,
+                'satuan'                       => $satuanTmb,
+                'link_bukti'                   => $linkBuktiTmb,
+                'status'                       => $status,
+                'status_approval'              => ($isDirektur ? 'disetujui' : 'menunggu_persetujuan')
             ];
 
             if ($isExistingTmb) {

@@ -797,6 +797,11 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
     ];
     return $map[$badgeClass] ?? $badgeClass;
 };
+
+$isRemunMode = !empty($is_remun_mode);
+$rhkMaxScore = (int) ($rhk_max_score ?? ($isRemunMode ? 100 : 150));
+$remunSendiri = is_array($remun_sendiri ?? null) ? $remun_sendiri : ['approved_items' => [], 'bonus_bobot' => 0.0, 'bonus_dokumen' => 0, 'pending_count' => 0];
+$remunStaf = is_array($remun_staf ?? null) ? $remun_staf : ['approved_items' => [], 'bonus_bobot' => 0.0, 'bonus_dokumen' => 0, 'pending_count' => 0];
 ?>
 
 <div class="container-fluid px-2 px-md-3 pk-page-wrap">
@@ -910,10 +915,18 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
                         </div>
                     <?php else: ?>
                         <?php
-                            $rekapIndividu = hitung_rekap_komponen_kinerja($rekap_data_sendiri, $tugas_tambahan_sendiri, !$canEvaluateSelf);
+                            $remunOptSendiri = $isRemunMode ? [
+                                'is_remun_mode' => true,
+                                'bonus_bobot'   => (float) ($remunSendiri['bonus_bobot'] ?? 0.0),
+                                'bonus_dokumen' => (int) ($remunSendiri['bonus_dokumen'] ?? 0),
+                            ] : null;
+                            $rekapIndividu = hitung_rekap_komponen_kinerja($rekap_data_sendiri, $tugas_tambahan_sendiri, !$canEvaluateSelf, $remunOptSendiri);
                             $jmlDinilai = $rekapIndividu['jml_dinilai'];
                             $totalNilai = $rekapIndividu['total_nilai'];
                             $scoreTambahanIndividu = $rekapIndividu['score_tambahan'];
+                            $rataRataRhkIndividu = (float) ($rekapIndividu['rata_rata_rhk'] ?? 0.0);
+                            $bonusRemunIndividu = (float) ($rekapIndividu['bonus_remunerasi'] ?? 0.0);
+                            $bonusDokIndividu = (int) ($rekapIndividu['bonus_dokumen'] ?? 0);
                             $rataRataIndividu = $rekapIndividu['rata_rata'];
                             $predikatLabelIndividu = $rekapIndividu['predikat_label'];
                             $badgeColorRataIndividu = $mapPredikatBadgeClass($rekapIndividu['badge_class']);
@@ -937,7 +950,7 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
                                         }
                                     }
                                 }
-                                if (!empty($tugas_tambahan_sendiri)) {
+                                if (!$isRemunMode && !empty($tugas_tambahan_sendiri)) {
                                     foreach ($tugas_tambahan_sendiri as $tmbSelf) {
                                         if ($tmbSelf['nilai_capaian'] !== null && trim((string) $tmbSelf['nilai_capaian']) !== '') {
                                             if ($scoreTambahanDirekturForm === null) {
@@ -955,7 +968,9 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
                                 }
                             }
                             $statusMandiriGlobal = $hasMandiriDraft ? 'draft' : ($hasMandiriTerbit ? 'terbit' : 'belum_dinilai');
-                            $totalKomponenIndividu = count($rekap_data_sendiri) + (!empty($tugas_tambahan_sendiri) ? 1 : 0);
+                            $totalKomponenIndividu = $isRemunMode
+                                ? count($rekap_data_sendiri)
+                                : (count($rekap_data_sendiri) + (!empty($tugas_tambahan_sendiri) ? 1 : 0));
                         ?>
 
                         <?php if ($canEvaluateSelf): ?>
@@ -1013,7 +1028,7 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
                                                 <?php if ($canEvaluateSelf): ?>
                                                     <input type="hidden" name="laporan_id[]" value="<?= esc($row['id']) ?>">
                                                     <div class="input-group input-group-sm mb-2">
-                                                        <input type="number" step="0.01" min="0" max="150" name="nilai_capaian[<?= esc($row['id']) ?>]" class="form-control text-center text-primary-emphasis fw-bold num-tabular input-nilai-capaian" value="<?= esc(old('nilai_capaian.' . $row['id'], old('nilai_capaian.' . $index, $formatInputNumber($row['nilai_capaian'])))) ?>" data-status-penilaian="<?= $isTerbit ? 'terbit' : ($hasSelfRowVal ? 'draft' : 'none') ?>" data-initial-value="<?= esc($formatInputNumber($row['nilai_capaian'])) ?>" data-error="errMandiriRhk<?= esc($row['id']) ?>" aria-invalid="false" placeholder="0 - 150" aria-label="Nilai Capaian Mandiri RHK: <?= esc($row['indikator_kinerja']) ?>">
+                                                        <input type="number" step="0.01" min="0" max="<?= $rhkMaxScore ?>" name="nilai_capaian[<?= esc($row['id']) ?>]" class="form-control text-center text-primary-emphasis fw-bold num-tabular input-nilai-capaian" value="<?= esc(old('nilai_capaian.' . $row['id'], old('nilai_capaian.' . $index, $formatInputNumber($row['nilai_capaian'])))) ?>" data-status-penilaian="<?= $isTerbit ? 'terbit' : ($hasSelfRowVal ? 'draft' : 'none') ?>" data-initial-value="<?= esc($formatInputNumber($row['nilai_capaian'])) ?>" data-error="errMandiriRhk<?= esc($row['id']) ?>" aria-invalid="false" placeholder="0 - <?= $rhkMaxScore ?>" aria-label="Nilai Capaian Mandiri RHK: <?= esc($row['indikator_kinerja']) ?>">
                                                         <span class="input-group-text bg-light fw-bold">%</span>
                                                     </div>
                                                     <div class="predikat-badge-container d-flex align-items-center justify-content-center gap-1 flex-wrap">
@@ -1028,7 +1043,7 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
                                                             <span class="badge bg-light ecc-text-muted-aa border rounded-pill px-2 py-1">Belum dinilai</span>
                                                         <?php endif; ?>
                                                     </div>
-                                                    <div id="errMandiriRhk<?= esc($row['id']) ?>" class="invalid-feedback small">Nilai harus 0 - 150%.</div>
+                                                    <div id="errMandiriRhk<?= esc($row['id']) ?>" class="invalid-feedback small">Nilai harus 0 - <?= $rhkMaxScore ?>%.</div>
                                                 <?php else: ?>
                                                     <?php if ($isTerbit): ?>
                                                         <span class="fw-bold text-primary-emphasis num-tabular"><?= $formatDisplayDecimal($row['nilai_capaian']) ?>%</span>
@@ -1073,7 +1088,7 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
                                         <?php foreach ($tugas_tambahan_sendiri as $idx => $tmb): ?>
                                             <tr>
                                                 <td class="td-no text-center fw-bold ecc-text-muted-aa" data-label="Baris">
-                                                    <?php if ($canEvaluateSelf): ?>
+                                                    <?php if ($canEvaluateSelf && !$isRemunMode): ?>
                                                         <input type="hidden" name="log_tambahan_id[]" value="<?= esc($tmb['id']) ?>">
                                                     <?php endif; ?>
                                                     <?= $idx + 1 ?>
@@ -1102,7 +1117,7 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
                                         <?php endforeach; ?>
                                     <?php endif; ?>
                                 </tbody>
-                                <?php if (!empty($tugas_tambahan_sendiri)): ?>
+                                <?php if (!$isRemunMode && !empty($tugas_tambahan_sendiri)): ?>
                                     <tfoot class="table-light fw-bold">
                                         <tr>
                                             <td colspan="4" class="text-end text-dark fw-bold d-none d-md-table-cell">Nilai Tugas Tambahan (0 - 150%):</td>
@@ -1132,6 +1147,44 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
                             </table>
                         </div>
 
+                        <?php if ($isRemunMode): ?>
+                            <div class="card bg-light border rounded-4 p-3 mb-4">
+                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                    <div>
+                                        <span class="fw-bold text-dark small">Tambahan Remunerasi Tugas Tambahan (Disetujui)</span>
+                                        <span class="d-block small ecc-text-muted-aa">Ditambahkan otomatis di atas rata-rata Tugas Pokok (maks 100%).</span>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle rounded-pill px-3 py-1 fw-bold num-tabular">
+                                            +<?= $formatDisplayDecimal(number_format($bonusRemunIndividu, 2, '.', '')) ?>%
+                                        </span>
+                                        <a href="<?= site_url('tugas-tambahan-remunerasi?bulan=' . esc($bulan_terpilih) . '&tahun=' . esc($tahun_terpilih)) ?>" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-semibold">
+                                            Kelola Pengajuan
+                                        </a>
+                                    </div>
+                                </div>
+                                <?php if (!empty($remunSendiri['approved_items'])): ?>
+                                    <ul class="list-unstyled mb-0 d-flex flex-column gap-1 small">
+                                        <?php foreach ($remunSendiri['approved_items'] as $rItem): ?>
+                                            <li class="d-flex justify-content-between align-items-center gap-2 bg-white border rounded-3 px-3 py-2">
+                                                <span class="text-dark fw-medium">
+                                                    <?= esc($rItem['judul_kegiatan']) ?>
+                                                    <?php if (!empty($rItem['nama_level'])): ?>
+                                                        <span class="ecc-text-muted-aa fw-normal">(<?= esc($rItem['nama_level']) ?>)</span>
+                                                    <?php endif; ?>
+                                                </span>
+                                                <span class="fw-bold text-success-emphasis num-tabular text-nowrap">+<?= $formatDisplayDecimal(number_format((float) ($rItem['bobot_final'] ?? 0), 2, '.', '')) ?>%</span>
+                                            </li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                <?php else: ?>
+                                    <p class="small ecc-text-muted-aa mb-0">
+                                        Belum ada pengajuan Tugas Tambahan Remunerasi yang disetujui pada bulan ini<?= !empty($remunSendiri['pending_count']) ? ' (' . (int) $remunSendiri['pending_count'] . ' masih dalam proses verifikasi).' : '.' ?>
+                                    </p>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
+
                         <!-- RINGKASAN SKOR AKHIR INDIVIDU -->
                         <div class="card bg-white border border-2 border-<?= esc($borderMandiri) ?> rounded-4 p-3 p-md-4 shadow-sm mb-4 score-card-transition bento-stagger bento-stagger-3" id="cardKinerjaMandiriSummary" role="region" aria-label="Ringkasan Nilai Akhir Kinerja Bulanan">
                             <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
@@ -1150,9 +1203,16 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
                                     </div>
                                     <div class="d-flex flex-wrap gap-2 align-items-center">
                                         <span class="badge bg-light text-dark border px-3 py-1 pk-summary-pill">
-                                            <span id="countRhkMandiriTerisi"><?= $jmlDinilai - ($scoreTambahanIndividu !== null ? 1 : 0) ?></span> / <?= count($rekap_data_sendiri) ?> Target RHK
+                                            <span id="countRhkMandiriTerisi"><?= $isRemunMode ? $jmlDinilai : ($jmlDinilai - ($scoreTambahanIndividu !== null ? 1 : 0)) ?></span> / <?= count($rekap_data_sendiri) ?> Target RHK
                                         </span>
-                                        <?php if (!empty($tugas_tambahan_sendiri)): ?>
+                                        <?php if ($isRemunMode): ?>
+                                            <span class="badge bg-light text-dark border px-3 py-1 pk-summary-pill num-tabular">
+                                                Rata-rata RHK: <span id="textRhkAvgMandiri"><?= $jmlDinilai > 0 ? $formatDisplayDecimal(round($rataRataRhkIndividu, 2)) . '%' : '-' ?></span>
+                                            </span>
+                                            <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-1 pk-summary-pill num-tabular">
+                                                Tambahan Remunerasi: +<?= $formatDisplayDecimal(number_format($bonusRemunIndividu, 2, '.', '')) ?>%<?= $bonusDokIndividu > 0 ? ' (' . $bonusDokIndividu . ' dok.)' : '' ?>
+                                            </span>
+                                        <?php elseif (!empty($tugas_tambahan_sendiri)): ?>
                                             <span class="badge bg-light text-dark border px-3 py-1 pk-summary-pill">
                                                 Tugas Tambahan: <span id="textTambahanMandiriStatus"><?= $scoreTambahanIndividu !== null ? $formatDisplayDecimal($scoreTambahanIndividu) . '%' : 'Belum Dinilai' ?></span>
                                             </span>
@@ -1354,9 +1414,17 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
                                 </div>
                             <?php else: ?>
                                 <?php
-                                    $rekapStaf = hitung_rekap_komponen_kinerja($rekap_data_staf, $tugas_tambahan_staf, true);
+                                    $remunOptStaf = $isRemunMode ? [
+                                        'is_remun_mode' => true,
+                                        'bonus_bobot'   => (float) ($remunStaf['bonus_bobot'] ?? 0.0),
+                                        'bonus_dokumen' => (int) ($remunStaf['bonus_dokumen'] ?? 0),
+                                    ] : null;
+                                    $rekapStaf = hitung_rekap_komponen_kinerja($rekap_data_staf, $tugas_tambahan_staf, true, $remunOptStaf);
                                     $jmlDinilaiBwh = $rekapStaf['jml_dinilai'];
                                     $scoreTambahanStaf = $rekapStaf['score_tambahan'];
+                                    $rataRataRhkStaf = (float) ($rekapStaf['rata_rata_rhk'] ?? 0.0);
+                                    $bonusRemunStaf = (float) ($rekapStaf['bonus_remunerasi'] ?? 0.0);
+                                    $bonusDokStaf = (int) ($rekapStaf['bonus_dokumen'] ?? 0);
                                     $rataRataBwh = $rekapStaf['rata_rata'];
                                     $predikatLabelBwh = $rekapStaf['predikat_label'];
                                     $badgeColorRataBwh = $mapPredikatBadgeClass($rekapStaf['badge_class']);
@@ -1365,7 +1433,7 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
                                     $textStafClass = $mapColorTokenToClass($warnaScoreBwh);
 
                                     $scoreTambahanStafInput = $scoreTambahanStaf;
-                                    if ($scoreTambahanStafInput === null && !empty($tugas_tambahan_staf)) {
+                                    if (!$isRemunMode && $scoreTambahanStafInput === null && !empty($tugas_tambahan_staf)) {
                                         foreach ($tugas_tambahan_staf as $tmb) {
                                             if ($tmb['nilai_capaian'] !== null && trim((string) $tmb['nilai_capaian']) !== '') {
                                                 $scoreTambahanStafInput = (float) $tmb['nilai_capaian'];
@@ -1391,7 +1459,7 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
 
                                     $isTmbTerbit = false;
                                     $isTmbDraft = false;
-                                    if (!empty($tugas_tambahan_staf)) {
+                                    if (!$isRemunMode && !empty($tugas_tambahan_staf)) {
                                         foreach ($tugas_tambahan_staf as $tmbRow) {
                                             if ($tmbRow['nilai_capaian'] !== null && trim((string) $tmbRow['nilai_capaian']) !== '') {
                                                 $hasAnyNilai = true;
@@ -1521,7 +1589,7 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
                                                                 </div>
                                                             <?php else: ?>
                                                                 <div class="input-group input-group-sm mb-2">
-                                                                    <input type="number" name="nilai_capaian[<?= esc($row['id']) ?>]" class="form-control text-center input-nilai-capaian fw-bold text-primary-emphasis num-tabular" value="<?= esc(old('nilai_capaian.' . $row['id'], old('nilai_capaian.' . $index, $formatInputNumber($nilai_capaian)))) ?>" step="0.01" min="0" max="150" placeholder="0 - 150" data-status-penilaian="<?= $isRowTerbit ? 'terbit' : ($isRowDraft ? 'draft' : 'none') ?>" data-initial-value="<?= esc($formatInputNumber($nilai_capaian)) ?>" data-error="errStafRhk<?= esc($row['id']) ?>" aria-invalid="false" aria-label="Input Nilai Capaian RHK: <?= esc($row['indikator_kinerja']) ?>">
+                                                                    <input type="number" name="nilai_capaian[<?= esc($row['id']) ?>]" class="form-control text-center input-nilai-capaian fw-bold text-primary-emphasis num-tabular" value="<?= esc(old('nilai_capaian.' . $row['id'], old('nilai_capaian.' . $index, $formatInputNumber($nilai_capaian)))) ?>" step="0.01" min="0" max="<?= $rhkMaxScore ?>" placeholder="0 - <?= $rhkMaxScore ?>" data-status-penilaian="<?= $isRowTerbit ? 'terbit' : ($isRowDraft ? 'draft' : 'none') ?>" data-initial-value="<?= esc($formatInputNumber($nilai_capaian)) ?>" data-error="errStafRhk<?= esc($row['id']) ?>" aria-invalid="false" aria-label="Input Nilai Capaian RHK: <?= esc($row['indikator_kinerja']) ?>">
                                                                     <span class="input-group-text bg-primary-subtle text-primary-emphasis fw-bold">%</span>
                                                                 </div>
                                                                 <div class="predikat-badge-container d-flex align-items-center justify-content-center gap-1 flex-wrap">
@@ -1532,7 +1600,7 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
                                                                     <?php endif; ?>
                                                                     <span class="badge <?= esc($predikatBadge) ?> rounded-pill px-2 py-1 badge-predikat-val"><?= esc($predikatLabel) ?></span>
                                                                 </div>
-                                                                <div id="errStafRhk<?= esc($row['id']) ?>" class="invalid-feedback small">Nilai harus 0 - 150%.</div>
+                                                                <div id="errStafRhk<?= esc($row['id']) ?>" class="invalid-feedback small">Nilai harus 0 - <?= $rhkMaxScore ?>%.</div>
                                                             <?php endif; ?>
                                                         </td>
                                                     </tr>
@@ -1566,7 +1634,9 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
                                                     <?php foreach ($tugas_tambahan_staf as $idx => $tmb): ?>
                                                         <tr>
                                                             <td class="td-no text-center fw-bold ecc-text-muted-aa" data-label="Baris">
-                                                                <input type="hidden" name="log_tambahan_id[]" value="<?= esc($tmb['id']) ?>">
+                                                                <?php if (!$isRemunMode): ?>
+                                                                    <input type="hidden" name="log_tambahan_id[]" value="<?= esc($tmb['id']) ?>">
+                                                                <?php endif; ?>
                                                                 <?= $idx + 1 ?>
                                                             </td>
                                                             <td data-label="Deskripsi Tugas Tambahan"><?= nl2br(esc($tmb['deskripsi_kegiatan'])) ?></td>
@@ -1593,7 +1663,7 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
                                                     <?php endforeach; ?>
                                                 <?php endif; ?>
                                             </tbody>
-                                            <?php if (!empty($tugas_tambahan_staf)): ?>
+                                            <?php if (!$isRemunMode && !empty($tugas_tambahan_staf)): ?>
                                                 <tfoot class="table-light fw-bold">
                                                     <tr>
                                                         <td colspan="4" class="text-end text-dark fw-bold d-none d-md-table-cell">Nilai Tugas Tambahan (0 - 150%):</td>
@@ -1619,6 +1689,47 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
                                         </table>
                                     </div>
 
+                                    <?php if ($isRemunMode): ?>
+                                        <div class="card bg-light border rounded-4 p-3 mb-4">
+                                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                                <div>
+                                                    <span class="fw-bold text-dark small">Tambahan Remunerasi Tugas Tambahan Staf (Disetujui)</span>
+                                                    <span class="d-block small ecc-text-muted-aa">Bobot otomatis ditambahkan di atas rata-rata nilai RHK (maks 100%).</span>
+                                                </div>
+                                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle rounded-pill px-3 py-1 fw-bold num-tabular">
+                                                        +<?= $formatDisplayDecimal(number_format($bonusRemunStaf, 2, '.', '')) ?>%
+                                                    </span>
+                                                    <a href="<?= site_url('tugas-tambahan-remunerasi/persetujuan?bulan=' . esc($bulan_terpilih) . '&tahun=' . esc($tahun_terpilih)) ?>" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-semibold">
+                                                        Persetujuan Tugas Tambahan
+                                                    </a>
+                                                </div>
+                                            </div>
+                                            <?php if (!empty($remunStaf['pending_count'])): ?>
+                                                <div class="alert alert-warning border-warning-subtle py-2 px-3 small rounded-3 mb-2">
+                                                    Terdapat <strong><?= (int) $remunStaf['pending_count'] ?> pengajuan</strong> tugas tambahan staf bulan ini yang masih menunggu verifikasi atau perbaikan.
+                                                </div>
+                                            <?php endif; ?>
+                                            <?php if (!empty($remunStaf['approved_items'])): ?>
+                                                <ul class="list-unstyled mb-0 d-flex flex-column gap-1 small">
+                                                    <?php foreach ($remunStaf['approved_items'] as $rStafItem): ?>
+                                                        <li class="d-flex justify-content-between align-items-center gap-2 bg-white border rounded-3 px-3 py-2">
+                                                            <span class="text-dark fw-medium">
+                                                                <?= esc($rStafItem['judul_kegiatan']) ?>
+                                                                <?php if (!empty($rStafItem['nama_level'])): ?>
+                                                                    <span class="ecc-text-muted-aa fw-normal">(<?= esc($rStafItem['nama_level']) ?> &middot; <?= $formatDisplayDecimal($rStafItem['persentase_capaian'] ?? 100) ?>%)</span>
+                                                                <?php endif; ?>
+                                                            </span>
+                                                            <span class="fw-bold text-success-emphasis num-tabular text-nowrap">+<?= $formatDisplayDecimal(number_format((float) ($rStafItem['bobot_final'] ?? 0), 2, '.', '')) ?>%</span>
+                                                        </li>
+                                                    <?php endforeach; ?>
+                                                </ul>
+                                            <?php else: ?>
+                                                <p class="small ecc-text-muted-aa mb-0">Belum ada pengajuan Tugas Tambahan Remunerasi staf yang disetujui pada bulan ini.</p>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endif; ?>
+
                                     <!-- RINGKASAN EXECUTIVE SKOR AKHIR STAF -->
                                     <div class="card bg-white border border-2 border-<?= esc($borderStaf) ?> rounded-4 p-3 p-md-4 shadow-sm mb-4 score-card-transition bento-stagger bento-stagger-3" id="cardKinerjaStafSummary" role="region" aria-label="Ringkasan Nilai Akhir Kinerja Staf">
                                         <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
@@ -1635,9 +1746,16 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
                                                 </div>
                                                 <div class="d-flex flex-wrap gap-2 align-items-center">
                                                     <span class="badge bg-light text-dark border px-3 py-1 pk-summary-pill">
-                                                        <span id="countRhkTerisi"><?= $jmlDinilaiBwh - ($scoreTambahanStaf !== null ? 1 : 0) ?></span> / <?= count($rekap_data_staf) ?> RHK Terisi
+                                                        <span id="countRhkTerisi"><?= $isRemunMode ? $jmlDinilaiBwh : ($jmlDinilaiBwh - ($scoreTambahanStaf !== null ? 1 : 0)) ?></span> / <?= count($rekap_data_staf) ?> RHK Terisi
                                                     </span>
-                                                    <?php if (!empty($tugas_tambahan_staf)): ?>
+                                                    <?php if ($isRemunMode): ?>
+                                                        <span class="badge bg-light text-dark border px-3 py-1 pk-summary-pill num-tabular">
+                                                            Rata-rata RHK: <span id="textRhkAvgStaf"><?= $jmlDinilaiBwh > 0 ? $formatDisplayDecimal(round($rataRataRhkStaf, 2)) . '%' : '-' ?></span>
+                                                        </span>
+                                                        <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-1 pk-summary-pill num-tabular">
+                                                            Tambahan Remunerasi: +<?= $formatDisplayDecimal(number_format($bonusRemunStaf, 2, '.', '')) ?>%<?= $bonusDokStaf > 0 ? ' (' . $bonusDokStaf . ' dok.)' : '' ?>
+                                                        </span>
+                                                    <?php elseif (!empty($tugas_tambahan_staf)): ?>
                                                         <span class="badge bg-light text-dark border px-3 py-1 pk-summary-pill" id="badgeTambahanStatus">
                                                             Tugas Tambahan: <span id="textTambahanStatus"><?= $scoreTambahanStafInput !== null ? $formatDisplayDecimal($scoreTambahanStafInput) . '%' . ($isTmbTerbit ? ' (Terbit)' : ' (Draf)') : 'Belum Dinilai' ?></span>
                                                         </span>
@@ -2177,10 +2295,18 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
                 $(config.allFilledSelector).removeClass('d-none');
             }
 
-            const avg = count > 0 ? (Math.round((total / count) * 100) / 100) : 0;
-            $(config.totalTextSelector).text(avg.toString().replace('.', ','));
+            const avgRhk = count > 0 ? (Math.round((total / count) * 100) / 100) : 0;
+            const bonusRemun = config.isRemunMode ? (Number(config.bonusRemun) || 0) : 0;
+            const finalScore = count > 0
+                ? (config.isRemunMode ? Math.min(150, Math.round((avgRhk + bonusRemun) * 100) / 100) : avgRhk)
+                : 0;
 
-            const pRata = getPredikatInfo(count > 0 ? avg : null);
+            if (config.rhkAvgSelector) {
+                $(config.rhkAvgSelector).text(count > 0 ? (avgRhk.toString().replace('.', ',') + '%') : '-');
+            }
+            $(config.totalTextSelector).text(finalScore.toString().replace('.', ','));
+
+            const pRata = getPredikatInfo(count > 0 ? finalScore : null);
             const $textEl = $(config.totalTextSelector);
             const $wrapper = $(config.summaryCardSelector);
             const $badgeEl = $(config.totalBadgeSelector);
@@ -2195,11 +2321,19 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
             return { totalUnfilled, count, totalFilled, totalComponents };
         }
 
+        const IS_REMUN_MODE = <?= $isRemunMode ? 'true' : 'false' ?>;
+        const RHK_MAX_SCORE = <?= (int) $rhkMaxScore ?>;
+        const BONUS_REMUN_STAF = <?= json_encode((float) ($remunStaf['bonus_bobot'] ?? 0.0)) ?>;
+        const BONUS_REMUN_MANDIRI = <?= json_encode((float) ($remunSendiri['bonus_bobot'] ?? 0.0)) ?>;
+
         const stafScoreConfig = {
             rhkSelector: '#tablePenilaianStaf tbody .input-nilai-capaian',
             tmbSelector: '#inputNilaiTambahanGabungan',
             tmbHintSelector: '#hintTambahanContainer',
             tmbStatusTextSelector: '#textTambahanStatus',
+            rhkAvgSelector: '#textRhkAvgStaf',
+            isRemunMode: IS_REMUN_MODE,
+            bonusRemun: BONUS_REMUN_STAF,
             summaryStatusBadgeSelector: '#badgeSummaryStatusPenilaian',
             countRhkSelector: '#countRhkTerisi',
             countUnfilledSelector: '#textCountUnfilled',
@@ -2215,6 +2349,9 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
             tmbSelector: '#inputNilaiTambahanMandiri',
             tmbHintSelector: '#hintTambahanMandiriContainer',
             tmbStatusTextSelector: '#textTambahanMandiriStatus',
+            rhkAvgSelector: '#textRhkAvgMandiri',
+            isRemunMode: IS_REMUN_MODE,
+            bonusRemun: BONUS_REMUN_MANDIRI,
             summaryStatusBadgeSelector: '#badgeSummaryStatusMandiri',
             countRhkSelector: '#countRhkMandiriTerisi',
             countUnfilledSelector: null,
@@ -2230,6 +2367,13 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
         }
         if (canEvaluateSelf && $('#tablePenilaianMandiri').length) {
             recalculateFormSummary(mandiriScoreConfig);
+        }
+
+        function getMaxScoreForInput($input) {
+            if ($input.attr('id') === 'inputNilaiTambahanGabungan' || $input.attr('id') === 'inputNilaiTambahanMandiri') {
+                return 150;
+            }
+            return RHK_MAX_SCORE;
         }
 
         function setNilaiInvalidState($input, isInvalid) {
@@ -2252,10 +2396,11 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
         $(document).on('input change keyup', '.input-nilai-capaian, #inputNilaiTambahanGabungan, #inputNilaiTambahanMandiri', function() {
             const $input = $(this);
             const val = parseFloat($input.val());
+            const maxAllowed = getMaxScoreForInput($input);
             const $form = $input.closest('form');
             const $btnSubmit = $form.find('button[type="submit"]');
 
-            if (!isNaN(val) && (val < 0 || val > 150)) {
+            if (!isNaN(val) && (val < 0 || val > maxAllowed)) {
                 setNilaiInvalidState($input, true);
                 $btnSubmit.prop('disabled', true);
             } else {
@@ -2355,7 +2500,8 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
             form.find('.input-nilai-capaian').each(function() {
                 const $el = $(this);
                 const v = parseFloat($el.val());
-                if (!isNaN(v) && (v < 0 || v > 150)) {
+                const maxAllowed = getMaxScoreForInput($el);
+                if (!isNaN(v) && (v < 0 || v > maxAllowed)) {
                     hasInvalid = true;
                     setNilaiInvalidState($el, true);
                 } else {
@@ -2366,7 +2512,7 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
             if (hasInvalid) {
                 e.preventDefault();
                 const firstInvalid = form.find('.input-nilai-capaian.is-invalid').first();
-                const invalidMsg = 'Nilai capaian harus di antara 0 dan 150%.';
+                const invalidMsg = 'Nilai capaian RHK harus di antara 0 dan ' + RHK_MAX_SCORE + '%.';
                 if (typeof Swal !== 'undefined') {
                     Swal.fire({ icon: 'error', title: 'Nilai di Luar Batas', text: invalidMsg }).then(function() {
                         if (firstInvalid.length) firstInvalid.focus();
@@ -2451,7 +2597,8 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
             form.find('.input-nilai-capaian').each(function() {
                 const $el = $(this);
                 const v = parseFloat($el.val());
-                if (!isNaN(v) && (v < 0 || v > 150)) {
+                const maxAllowed = getMaxScoreForInput($el);
+                if (!isNaN(v) && (v < 0 || v > maxAllowed)) {
                     hasInvalid = true;
                     setNilaiInvalidState($el, true);
                 } else {
@@ -2462,7 +2609,7 @@ $mapPredikatBadgeClass = static function (string $badgeClass): string {
             if (hasInvalid) {
                 e.preventDefault();
                 const firstInvalid = form.find('.input-nilai-capaian.is-invalid').first();
-                const invalidMsg = 'Nilai capaian harus di antara 0 dan 150%.';
+                const invalidMsg = 'Nilai capaian RHK harus di antara 0 dan ' + RHK_MAX_SCORE + '%.';
                 if (typeof Swal !== 'undefined') {
                     Swal.fire({ icon: 'error', title: 'Nilai di Luar Batas', text: invalidMsg }).then(function() {
                         if (firstInvalid.length) firstInvalid.focus();

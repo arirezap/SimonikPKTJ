@@ -301,19 +301,29 @@
     </table>
 
     <!-- TABEL UTAMA REKAP KINERJA -->
+    <?php
+    $showRemunMonthlyCols = ($bulan_terpilih !== 'all' && !empty($is_remun_mode));
+    $showRemunAnnualCol   = ($bulan_terpilih === 'all' && !empty($is_remun_mode_any));
+    $emptyColspanPdf = ($bulan_terpilih === 'all')
+        ? ($showRemunAnnualCol ? 21 : 20)
+        : ($showRemunMonthlyCols ? 12 : 10);
+    ?>
     <table class="data-table">
         <thead>
             <?php if ($bulan_terpilih === 'all'): ?>
                 <tr>
                     <th rowspan="2" style="width: 3%;">No</th>
-                    <th rowspan="2" style="width: 16%;">Nama Pegawai / NIP</th>
-                    <th rowspan="2" style="width: 12%;">Jabatan</th>
-                    <th rowspan="2" style="width: 11%;">Unit Kerja</th>
+                    <th rowspan="2" style="width: <?= $showRemunAnnualCol ? '15%' : '16%' ?>;">Nama Pegawai / NIP</th>
+                    <th rowspan="2" style="width: <?= $showRemunAnnualCol ? '11%' : '12%' ?>;">Jabatan</th>
+                    <th rowspan="2" style="width: <?= $showRemunAnnualCol ? '10%' : '11%' ?>;">Unit Kerja</th>
                     <th colspan="12" style="width: 34%;">Nilai Capaian Kinerja Bulanan (%)</th>
-                    <th rowspan="2" style="width: 5%;">T. Pokok</th>
-                    <th rowspan="2" style="width: 5%;">T. Tambahan</th>
-                    <th rowspan="2" style="width: 7%;">Rata-Rata</th>
-                    <th rowspan="2" style="width: 7%;">Predikat</th>
+                    <th rowspan="2" style="width: <?= $showRemunAnnualCol ? '4.5%' : '5%' ?>;">T. Pokok</th>
+                    <th rowspan="2" style="width: <?= $showRemunAnnualCol ? '4.5%' : '5%' ?>;">T. Tambahan</th>
+                    <?php if ($showRemunAnnualCol): ?>
+                        <th rowspan="2" style="width: 5.5%;">Bonus (+%)</th>
+                    <?php endif; ?>
+                    <th rowspan="2" style="width: <?= $showRemunAnnualCol ? '6%' : '7%' ?>;">Rata-Rata</th>
+                    <th rowspan="2" style="width: <?= $showRemunAnnualCol ? '6.5%' : '7%' ?>;">Predikat</th>
                 </tr>
                 <tr>
                     <th style="width: 2.8%;">Jan</th>
@@ -329,10 +339,25 @@
                     <th style="width: 2.8%;">Nov</th>
                     <th style="width: 2.8%;">Des</th>
                 </tr>
+            <?php elseif ($showRemunMonthlyCols): ?>
+                <tr>
+                    <th style="width: 3%;">No</th>
+                    <th style="width: 17%;">Nama Lengkap &amp; NIP</th>
+                    <th style="width: 11%;">Jabatan</th>
+                    <th style="width: 11%;">Unit Kerja</th>
+                    <th style="width: 12%;">Atasan Penilai</th>
+                    <th style="width: 5.5%;">T. Pokok</th>
+                    <th style="width: 5.5%;">T. Tambahan</th>
+                    <th style="width: 6%;">Dinilai</th>
+                    <th style="width: 7%;">Rata RHK (%)</th>
+                    <th style="width: 7%;">Bonus (+%)</th>
+                    <th style="width: 7%;">Nilai (%)</th>
+                    <th style="width: 8%;">Predikat</th>
+                </tr>
             <?php else: ?>
                 <tr>
                     <th style="width: 3.5%;">No</th>
-                    <th style="width: 20%;">Nama Lengkap & NIP</th>
+                    <th style="width: 20%;">Nama Lengkap &amp; NIP</th>
                     <th style="width: 14%;">Jabatan</th>
                     <th style="width: 14%;">Unit Kerja</th>
                     <th style="width: 15%;">Atasan Penilai</th>
@@ -347,7 +372,7 @@
         <tbody>
             <?php if (empty($rekap_kinerja)): ?>
                 <tr>
-                    <td colspan="<?= ($bulan_terpilih === 'all') ? '22' : '10' ?>" class="text-center" style="padding: 15px; color: #64748b;">
+                    <td colspan="<?= $emptyColspanPdf ?>" class="text-center" style="padding: 15px; color: #64748b;">
                         Tidak ada data kinerja pegawai yang sesuai dengan kriteria filter.
                     </td>
                 </tr>
@@ -357,6 +382,8 @@
                 foreach ($rekap_kinerja as $row): 
                     $p = $row['pegawai'];
                     $score = (float)$row['rata_rata'];
+                    $avgRhkRow = (float) ($row['rata_rata_rhk'] ?? $score);
+                    $bonusRemunRow = (float) ($row['bonus_remunerasi'] ?? 0.0);
                     
                     // Predikat Resmi Institusi ECC
                     $isTerbit = ((int)$row['rhk_dinilai'] > 0);
@@ -392,6 +419,11 @@
                             
                             <td class="text-center fw-bold" style="color: #1e40af;"><?= $row['jumlah_pokok'] ?? $row['jumlah_rhk'] ?></td>
                             <td class="text-center fw-bold" style="color: #065f46;"><?= $row['jumlah_tambahan'] ?? 0 ?></td>
+                            <?php if ($showRemunAnnualCol): ?>
+                                <td class="text-center fw-bold" style="color: #065f46;">
+                                    <?= $bonusRemunRow > 0 ? '+' . number_format($bonusRemunRow, 2, ',', '.') : '0,00' ?>
+                                </td>
+                            <?php endif; ?>
                             <td class="text-center fw-bold" style="color: #1e3a8a;">
                                 <?= ($score > 0) ? str_replace('.', ',', round($score, 2)) : '-' ?>
                             </td>
@@ -418,6 +450,14 @@
                             <td class="text-center">
                                 <?= $row['rhk_dinilai'] ?> / <?= $row['jumlah_komponen'] ?>
                             </td>
+                            <?php if ($showRemunMonthlyCols): ?>
+                                <td class="text-center fw-bold" style="color: #1e40af;">
+                                    <?= ($row['rhk_dinilai'] > 0) ? number_format($avgRhkRow, 2, ',', '.') : '-' ?>
+                                </td>
+                                <td class="text-center fw-bold" style="color: #065f46;">
+                                    <?= $bonusRemunRow > 0 ? '+' . number_format($bonusRemunRow, 2, ',', '.') : '0,00' ?>
+                                </td>
+                            <?php endif; ?>
                             <td class="text-center fw-bold" style="color: #1e3a8a;">
                                 <?= ($row['rhk_dinilai'] > 0) ? str_replace('.', ',', round($score, 2)) : '-' ?>
                             </td>
@@ -430,6 +470,12 @@
             <?php endif; ?>
         </tbody>
     </table>
+
+    <?php if ($showRemunMonthlyCols || $showRemunAnnualCol): ?>
+        <div style="margin-top: 6px; font-size: 7pt; color: #475569;">
+            <strong>Keterangan Perhitungan:</strong> Nilai Akhir periode skema remunerasi baru merupakan penjumlahan <em>Rata-rata RHK (maks. 100%)</em> ditambah <em>Tambahan Remunerasi Tugas Tambahan yang disetujui</em> (maks. 150%).
+        </div>
+    <?php endif; ?>
 
     <!-- LEMBAR PENGESAHAN / TANDA TANGAN -->
     <table class="signature-table">

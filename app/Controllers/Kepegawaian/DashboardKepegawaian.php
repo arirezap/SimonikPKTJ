@@ -180,6 +180,20 @@ class DashboardKepegawaian extends BaseController
         $rataRataDinilai = $sudahDinilai > 0 ? round($sumRataInstansi / $sudahDinilai, 2) : 0;
         $rataRataKeseluruhan = $totalPegawai > 0 ? round($sumRataInstansi / $totalPegawai, 2) : 0;
 
+        helper('kinerja');
+        $isRemunMode = ($bulanTerpilih !== 'all') && is_remun_tt_mode_for_period((int) $tahunTerpilih, (int) $bulanTerpilih);
+        $isRemunModeAny = false;
+        if ($bulanTerpilih === 'all') {
+            for ($mCheck = 1; $mCheck <= 12; $mCheck++) {
+                if (is_remun_tt_mode_for_period((int) $tahunTerpilih, $mCheck)) {
+                    $isRemunModeAny = true;
+                    break;
+                }
+            }
+        } else {
+            $isRemunModeAny = $isRemunMode;
+        }
+
         return [
             'bulan_terpilih'        => $bulanTerpilih,
             'tahun_terpilih'        => $tahunTerpilih,
@@ -196,7 +210,9 @@ class DashboardKepegawaian extends BaseController
             'belum_dinilai'         => $belumDinilai,
             'rata_rata_dinilai'     => $rataRataDinilai,
             'rata_rata_keseluruhan' => $rataRataKeseluruhan,
-            'rata_rata_instansi'    => $rataRataDinilai // Backward compatibility
+            'rata_rata_instansi'    => $rataRataDinilai, // Backward compatibility
+            'is_remun_mode'         => $isRemunMode,
+            'is_remun_mode_any'     => $isRemunModeAny,
         ];
     }
 
@@ -382,6 +398,39 @@ class DashboardKepegawaian extends BaseController
             $tmbByUser[$tmb['user_id']][$m][] = $tmb;
         }
 
+        helper('kinerja');
+        $remunBonusMap = get_remun_tt_approved_bonus_map(
+            (int) $tahunTerpilih,
+            $bulanTerpilih === 'all' ? null : (int) $bulanTerpilih
+        );
+
+        // Jika meminta rincian detail (Excel Sheet 2), ambil pula item Tugas Tambahan Remunerasi yang disetujui
+        $remunApprovedItemsByUser = [];
+        if ($includeRincianDetail) {
+            try {
+                if ($db->tableExists('tugas_tambahan_remunerasi')) {
+                    $rBuilder = $db->table('tugas_tambahan_remunerasi AS t')
+                        ->select('t.user_id, t.periode_bulan, t.kode_pengajuan, t.judul_kegiatan, t.nomor_surat_tugas, t.bobot_final, t.persentase_capaian, t.bukti_output_url, rb.nama_level')
+                        ->join('ref_bobot_tugas_tambahan AS rb', 'rb.kode_level = t.kode_level_bobot', 'left')
+                        ->where('t.periode_tahun', (int) $tahunTerpilih)
+                        ->where('t.klasifikasi', 'JENIS_3')
+                        ->where('t.status_approval', 'APPROVED');
+                    if ($bulanTerpilih !== 'all') {
+                        $rBuilder->where('t.periode_bulan', (int) $bulanTerpilih);
+                    }
+                    foreach ($rBuilder->orderBy('t.periode_bulan', 'ASC')->orderBy('t.tanggal_mulai', 'ASC')->get()->getResultArray() as $rItem) {
+                        $uidR = (int) ($rItem['user_id'] ?? 0);
+                        $mR   = (int) ($rItem['periode_bulan'] ?? 0);
+                        if ($uidR > 0 && $mR >= 1 && $mR <= 12 && is_remun_tt_mode_for_period((int) $tahunTerpilih, $mR)) {
+                            $remunApprovedItemsByUser[$uidR][$mR][] = $rItem;
+                        }
+                    }
+                }
+            } catch (\Throwable $e) {
+                $remunApprovedItemsByUser = [];
+            }
+        }
+
         // 3. Proses Agregasi Kinerja di Memori (O(N) Execution)
         $rekapKinerja = [];
         $rincianDetail = [];
@@ -404,11 +453,15 @@ class DashboardKepegawaian extends BaseController
             $hasTugasTambahan = false;
             $scoreTambahan = null;
             $rataRataPerBulan = array_fill(1, 12, null);
+            $rataRataRhk = 0.0;
+            $bonusRemunerasi = 0.0;
+            $isRemunModeRow = false;
 
             if ($bulanTerpilih === 'all') {
                 $targetsPerBulan = array_fill(1, 12, 0);
                 $dinilaiPerBulan = array_fill(1, 12, 0);
                 $nilaiPerBulan   = array_fill(1, 12, 0);
+                $rataRataRhkPerBulan = array_fill(1, 12, null);
 
                 foreach ($userTargets as $rd) {
                     $b = (int)$rd['bulan'];
@@ -449,28 +502,31 @@ class DashboardKepegawaian extends BaseController
 
                 // Cek Tugas Tambahan per bulan
                 for ($m = 1; $m <= 12; $m++) {
+                    $isRemunModeM = is_remun_tt_mode_for_period((int) $tahunTerpilih, $m);
                     $tmbBulan = $tmbByUser[$uId][$m] ?? [];
                     if (!empty($tmbBulan)) {
                         $jmlTugasTambahan += count($tmbBulan);
                         $hasTugasTambahan = true;
-                        $targetsPerBulan[$m]++;
-                        $scoreM = null;
-                        foreach ($tmbBulan as $tmb) {
-                            if (($tmb['status_penilaian'] ?? '') === 'terbit' && $tmb['nilai_capaian'] !== null && trim((string)$tmb['nilai_capaian']) !== '') {
-                                $scoreM = (float)$tmb['nilai_capaian'];
-                                break;
+                        if (!$isRemunModeM) {
+                            $targetsPerBulan[$m]++;
+                            $scoreM = null;
+                            foreach ($tmbBulan as $tmb) {
+                                if (($tmb['status_penilaian'] ?? '') === 'terbit' && $tmb['nilai_capaian'] !== null && trim((string)$tmb['nilai_capaian']) !== '') {
+                                    $scoreM = (float)$tmb['nilai_capaian'];
+                                    break;
+                                }
                             }
-                        }
-                        if ($scoreM !== null) {
-                            $dinilaiPerBulan[$m]++;
-                            $nilaiPerBulan[$m] += $scoreM;
-                            $jmlDinilai++;
-                            $totalNilai += $scoreM;
+                            if ($scoreM !== null) {
+                                $dinilaiPerBulan[$m]++;
+                                $nilaiPerBulan[$m] += $scoreM;
+                                $jmlDinilai++;
+                                $totalNilai += $scoreM;
+                            }
                         }
 
                         if ($includeRincianDetail) {
                             foreach ($tmbBulan as $tmbItem) {
-                                $tmbNilai = (($tmbItem['status_penilaian'] ?? '') === 'terbit' && $tmbItem['nilai_capaian'] !== null) ? (float)$tmbItem['nilai_capaian'] : null;
+                                $tmbNilai = (!$isRemunModeM && ($tmbItem['status_penilaian'] ?? '') === 'terbit' && $tmbItem['nilai_capaian'] !== null) ? (float)$tmbItem['nilai_capaian'] : null;
                                 $rincianDetail[] = [
                                     'nama'       => $pegawai['nama_lengkap'],
                                     'nip'        => $pegawai['nip'] ?? '-',
@@ -484,7 +540,7 @@ class DashboardKepegawaian extends BaseController
                                     'satuan'     => 'Kegiatan',
                                     'gap'        => 0,
                                     'nilai'      => $tmbNilai,
-                                    'predikat'   => $this->getPredikatKinerja($tmbNilai !== null ? 1 : 0, $tmbNilai ?? 0)['text'],
+                                    'predikat'   => $isRemunModeM ? 'Log Harian' : $this->getPredikatKinerja($tmbNilai !== null ? 1 : 0, $tmbNilai ?? 0)['text'],
                                     'bukti'      => $tmbItem['link_bukti'] ?? '-',
                                     'status_app' => $tmbItem['status_approval'] ?? 'disetujui'
                                 ];
@@ -494,14 +550,60 @@ class DashboardKepegawaian extends BaseController
                 }
 
                 for ($i = 1; $i <= 12; $i++) {
+                    $isRemunI = is_remun_tt_mode_for_period((int) $tahunTerpilih, $i);
+                    if ($isRemunI) {
+                        $isRemunModeRow = true;
+                        $bonusI = (float) ($remunBonusMap[$uId][$i]['total_bobot'] ?? 0.0);
+                        $bonusRemunerasi = round($bonusRemunerasi + $bonusI, 2);
+
+                        if ($includeRincianDetail && !empty($remunApprovedItemsByUser[$uId][$i])) {
+                            foreach ($remunApprovedItemsByUser[$uId][$i] as $remIt) {
+                                $rincianDetail[] = [
+                                    'nama'       => $pegawai['nama_lengkap'],
+                                    'nip'        => $pegawai['nip'] ?? '-',
+                                    'unit'       => $pegawai['unit'] ?? '-',
+                                    'bulan'      => $bulanIndo[$i - 1] ?? "Bulan {$i}",
+                                    'tipe'       => 'Remunerasi Tugas Tambahan',
+                                    'sasaran'    => (string) ($remIt['nama_level'] ?? 'Tugas Tambahan'),
+                                    'indikator'  => trim((string) ($remIt['judul_kegiatan'] ?? '-')) . (!empty($remIt['nomor_surat_tugas']) ? ' (No. ' . $remIt['nomor_surat_tugas'] . ')' : ''),
+                                    'target'     => 100,
+                                    'realisasi'  => round((float) ($remIt['persentase_capaian'] ?? 100), 2),
+                                    'satuan'     => '%',
+                                    'gap'        => 0,
+                                    'nilai'      => round((float) ($remIt['bobot_final'] ?? 0), 2),
+                                    'predikat'   => 'Tambahan (+%)',
+                                    'bukti'      => !empty($remIt['bukti_output_url']) ? $remIt['bukti_output_url'] : '-',
+                                    'status_app' => 'APPROVED',
+                                ];
+                            }
+                        }
+                    }
+
                     if ($targetsPerBulan[$i] > 0) {
-                        $rataRataPerBulan[$i] = $dinilaiPerBulan[$i] > 0 ? round($nilaiPerBulan[$i] / $dinilaiPerBulan[$i], 2) : 0;
+                        if ($dinilaiPerBulan[$i] > 0) {
+                            $avgI = round($nilaiPerBulan[$i] / $dinilaiPerBulan[$i], 2);
+                            $rataRataRhkPerBulan[$i] = $avgI;
+                            if ($isRemunI) {
+                                $bonusI = (float) ($remunBonusMap[$uId][$i]['total_bobot'] ?? 0.0);
+                                $rataRataPerBulan[$i] = min(150.0, round($avgI + $bonusI, 2));
+                            } else {
+                                $rataRataPerBulan[$i] = $avgI;
+                            }
+                        } else {
+                            $rataRataPerBulan[$i] = 0;
+                        }
                     }
                 }
                 $validMonths = array_filter($rataRataPerBulan, fn($v) => $v !== null && $v > 0);
                 $rataRata = count($validMonths) > 0 ? round(array_sum($validMonths) / count($validMonths), 2) : 0;
+                $validRhkMonths = array_filter($rataRataRhkPerBulan, fn($v) => $v !== null && $v > 0);
+                $rataRataRhk = count($validRhkMonths) > 0 ? round(array_sum($validRhkMonths) / count($validRhkMonths), 2) : 0.0;
                 $jmlTotalKomponen = array_sum($targetsPerBulan);
             } else {
+                $mSel = (int) $bulanTerpilih;
+                $isRemunModeSel = is_remun_tt_mode_for_period((int) $tahunTerpilih, $mSel);
+                $isRemunModeRow = $isRemunModeSel;
+
                 foreach ($userTargets as $rd) {
                     if (($rd['status_penilaian'] ?? '') === 'terbit' && $rd['nilai_capaian'] !== null && $rd['nilai_capaian'] !== '') {
                         $jmlDinilai++;
@@ -535,17 +637,17 @@ class DashboardKepegawaian extends BaseController
                 }
 
                 // Cek Tugas Tambahan
-                $tugasTambahan = $tmbByUser[$uId][(int)$bulanTerpilih] ?? [];
+                $tugasTambahan = $tmbByUser[$uId][$mSel] ?? [];
                 if (!empty($tugasTambahan)) {
                     $hasTugasTambahan = true;
                     $jmlTugasTambahan = count($tugasTambahan);
                     foreach ($tugasTambahan as $tmb) {
-                        if (($tmb['status_penilaian'] ?? '') === 'terbit' && $tmb['nilai_capaian'] !== null && $scoreTambahan === null) {
+                        if (!$isRemunModeSel && ($tmb['status_penilaian'] ?? '') === 'terbit' && $tmb['nilai_capaian'] !== null && $scoreTambahan === null) {
                             $scoreTambahan = (float)$tmb['nilai_capaian'];
                         }
 
                         if ($includeRincianDetail) {
-                            $tmbNilai = (($tmb['status_penilaian'] ?? '') === 'terbit' && $tmb['nilai_capaian'] !== null) ? (float)$tmb['nilai_capaian'] : null;
+                            $tmbNilai = (!$isRemunModeSel && ($tmb['status_penilaian'] ?? '') === 'terbit' && $tmb['nilai_capaian'] !== null) ? (float)$tmb['nilai_capaian'] : null;
                             $rincianDetail[] = [
                                 'nama'       => $pegawai['nama_lengkap'],
                                 'nip'        => $pegawai['nip'] ?? '-',
@@ -559,20 +661,52 @@ class DashboardKepegawaian extends BaseController
                                 'satuan'     => 'Kegiatan',
                                 'gap'        => 0,
                                 'nilai'      => $tmbNilai,
-                                'predikat'   => $this->getPredikatKinerja($tmbNilai !== null ? 1 : 0, $tmbNilai ?? 0)['text'],
+                                'predikat'   => $isRemunModeSel ? 'Log Harian' : $this->getPredikatKinerja($tmbNilai !== null ? 1 : 0, $tmbNilai ?? 0)['text'],
                                 'bukti'      => $tmb['link_bukti'] ?? '-',
                                 'status_app' => $tmb['status_approval'] ?? 'disetujui'
                             ];
                         }
                     }
-                    if ($scoreTambahan !== null) {
+                    if (!$isRemunModeSel && $scoreTambahan !== null) {
                         $jmlDinilai++;
                         $totalNilai += $scoreTambahan;
                     }
                 }
 
-                $jmlTotalKomponen = $jmlPokok + ($hasTugasTambahan ? 1 : 0);
-                $rataRata = $jmlDinilai > 0 ? round($totalNilai / $jmlDinilai, 2) : 0;
+                if ($isRemunModeSel) {
+                    $bonusRemunSel = (float) ($remunBonusMap[$uId][$mSel]['total_bobot'] ?? 0.0);
+                    $jmlTotalKomponen = $jmlPokok;
+                    $avgRhkSel = $jmlDinilai > 0 ? round($totalNilai / $jmlDinilai, 2) : 0.0;
+                    $rataRataRhk = $avgRhkSel;
+                    $bonusRemunerasi = $bonusRemunSel;
+                    $rataRata = $jmlDinilai > 0 ? min(150.0, round($avgRhkSel + $bonusRemunSel, 2)) : 0;
+
+                    if ($includeRincianDetail && !empty($remunApprovedItemsByUser[$uId][$mSel])) {
+                        foreach ($remunApprovedItemsByUser[$uId][$mSel] as $remIt) {
+                            $rincianDetail[] = [
+                                'nama'       => $pegawai['nama_lengkap'],
+                                'nip'        => $pegawai['nip'] ?? '-',
+                                'unit'       => $pegawai['unit'] ?? '-',
+                                'bulan'      => $namaBulan,
+                                'tipe'       => 'Remunerasi Tugas Tambahan',
+                                'sasaran'    => (string) ($remIt['nama_level'] ?? 'Tugas Tambahan'),
+                                'indikator'  => trim((string) ($remIt['judul_kegiatan'] ?? '-')) . (!empty($remIt['nomor_surat_tugas']) ? ' (No. ' . $remIt['nomor_surat_tugas'] . ')' : ''),
+                                'target'     => 100,
+                                'realisasi'  => round((float) ($remIt['persentase_capaian'] ?? 100), 2),
+                                'satuan'     => '%',
+                                'gap'        => 0,
+                                'nilai'      => round((float) ($remIt['bobot_final'] ?? 0), 2),
+                                'predikat'   => 'Tambahan (+%)',
+                                'bukti'      => !empty($remIt['bukti_output_url']) ? $remIt['bukti_output_url'] : '-',
+                                'status_app' => 'APPROVED',
+                            ];
+                        }
+                    }
+                } else {
+                    $jmlTotalKomponen = $jmlPokok + ($hasTugasTambahan ? 1 : 0);
+                    $rataRata = $jmlDinilai > 0 ? round($totalNilai / $jmlDinilai, 2) : 0;
+                    $rataRataRhk = $rataRata;
+                }
             }
 
             $rekapKinerja[] = [
@@ -584,6 +718,9 @@ class DashboardKepegawaian extends BaseController
                 'rhk_dinilai'         => $jmlDinilai,
                 'has_tugas_tambahan'  => $hasTugasTambahan,
                 'score_tambahan'      => $scoreTambahan,
+                'is_remun_mode'       => $isRemunModeRow,
+                'rata_rata_rhk'       => $rataRataRhk,
+                'bonus_remunerasi'    => $bonusRemunerasi,
                 'rata_rata'           => $rataRata,
                 'rata_rata_per_bulan' => $rataRataPerBulan
             ];
@@ -637,6 +774,8 @@ class DashboardKepegawaian extends BaseController
         $belumDinilai        = $dataset['belum_dinilai'];
         $rataRataDinilai     = $dataset['rata_rata_dinilai'];
         $rataRataKeseluruhan = $dataset['rata_rata_keseluruhan'];
+        $isRemunMode         = !empty($dataset['is_remun_mode']);
+        $isRemunModeAny      = !empty($dataset['is_remun_mode_any']);
 
         // INSIALISASI SPREADSHEET
         $spreadsheet = new Spreadsheet();
@@ -706,13 +845,25 @@ class DashboardKepegawaian extends BaseController
             $headers = [
                 'No', 'Nama Lengkap Pegawai', 'NIP', 'Jabatan', 'Unit Kerja', 'Nama Atasan Penilai',
                 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
-                'Total Tugas Pokok', 'Total Tugas Tambahan', 'Total Komponen', 'Komponen Dinilai', 'Nilai Akhir Tahunan (%)', 'Predikat Kinerja'
+                'Total Tugas Pokok', 'Total Tugas Tambahan', 'Total Komponen', 'Komponen Dinilai',
             ];
+            if ($isRemunModeAny) {
+                $headers[] = 'Akumulasi Bonus Remun (%)';
+            }
+            $headers[] = 'Nilai Akhir Tahunan (%)';
+            $headers[] = 'Predikat Kinerja';
         } else {
             $headers = [
                 'No', 'Nama Lengkap Pegawai', 'NIP', 'Jabatan', 'Unit Kerja', 'Nama Atasan Penilai',
-                'Jumlah Tugas Pokok (RHK)', 'Jumlah Tugas Tambahan', 'Komponen Dinilai', 'Nilai Kinerja (%)', 'Predikat Kinerja', 'Status Evaluasi'
+                'Jumlah Tugas Pokok (RHK)', 'Jumlah Tugas Tambahan', 'Komponen Dinilai',
             ];
+            if ($isRemunMode) {
+                $headers[] = 'Rata-rata RHK (%)';
+                $headers[] = 'Tambahan Remunerasi (+%)';
+            }
+            $headers[] = 'Nilai Kinerja (%)';
+            $headers[] = 'Predikat Kinerja';
+            $headers[] = 'Status Evaluasi';
         }
 
         $colIdx = 1;
@@ -772,8 +923,14 @@ class DashboardKepegawaian extends BaseController
                 $sheet1->setCellValue("T{$rowNum}", $row['jumlah_tambahan'] ?? 0);
                 $sheet1->setCellValue("U{$rowNum}", $row['jumlah_komponen']);
                 $sheet1->setCellValue("V{$rowNum}", $row['rhk_dinilai']);
-                $sheet1->setCellValue("W{$rowNum}", $score);
-                $sheet1->setCellValue("X{$rowNum}", $pred['text']);
+                if ($isRemunModeAny) {
+                    $sheet1->setCellValue("W{$rowNum}", round((float) ($row['bonus_remunerasi'] ?? 0), 2));
+                    $sheet1->setCellValue("X{$rowNum}", $score);
+                    $sheet1->setCellValue("Y{$rowNum}", $pred['text']);
+                } else {
+                    $sheet1->setCellValue("W{$rowNum}", $score);
+                    $sheet1->setCellValue("X{$rowNum}", $pred['text']);
+                }
             } else {
                 $statusEval = ($row['rhk_dinilai'] > 0) ? 'Selesai Dinilai' : 'Belum Dinilai';
 
@@ -786,16 +943,28 @@ class DashboardKepegawaian extends BaseController
                 $sheet1->setCellValue("G{$rowNum}", $row['jumlah_pokok'] ?? $row['jumlah_rhk']);
                 $sheet1->setCellValue("H{$rowNum}", $row['jumlah_tambahan'] ?? 0);
                 $sheet1->setCellValue("I{$rowNum}", "{$row['rhk_dinilai']} / {$row['jumlah_komponen']}");
-                $sheet1->setCellValue("J{$rowNum}", $score);
-                $sheet1->setCellValue("K{$rowNum}", $pred['text']);
-                $sheet1->setCellValue("L{$rowNum}", $statusEval);
+                if ($isRemunMode) {
+                    $sheet1->setCellValue("J{$rowNum}", $row['rhk_dinilai'] > 0 ? round((float) ($row['rata_rata_rhk'] ?? 0), 2) : '-');
+                    $sheet1->setCellValue("K{$rowNum}", round((float) ($row['bonus_remunerasi'] ?? 0), 2));
+                    $sheet1->setCellValue("L{$rowNum}", $score);
+                    $sheet1->setCellValue("M{$rowNum}", $pred['text']);
+                    $sheet1->setCellValue("N{$rowNum}", $statusEval);
+                } else {
+                    $sheet1->setCellValue("J{$rowNum}", $score);
+                    $sheet1->setCellValue("K{$rowNum}", $pred['text']);
+                    $sheet1->setCellValue("L{$rowNum}", $statusEval);
+                }
             }
 
             $rowNum++;
         }
 
         // Batch Predikat Color Styling: max 5 getStyle() untuk seluruh baris (bukan N kali)
-        $predColorCol = ($bulanTerpilih === 'all') ? 'X' : 'K';
+        if ($bulanTerpilih === 'all') {
+            $predColorCol = $isRemunModeAny ? 'Y' : 'X';
+        } else {
+            $predColorCol = $isRemunMode ? 'M' : 'K';
+        }
         foreach ($predikatRows as $group) {
             foreach ($group['rows'] as $r) {
                 $sheet1->getStyle("{$predColorCol}{$r}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($group['fill']);
@@ -811,12 +980,14 @@ class DashboardKepegawaian extends BaseController
             $sheet1->getStyle("C10:C{$s1LastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
             if ($bulanTerpilih === 'all') {
-                $sheet1->getStyle("G10:X{$s1LastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                $sheet1->getStyle("G10:{$lastHeaderCol}{$s1LastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
                 $sheet1->getStyle("G10:R{$s1LastRow}")->getNumberFormat()->setFormatCode('#,##0.00');
-                $sheet1->getStyle("W10:W{$s1LastRow}")->getNumberFormat()->setFormatCode('#,##0.00');
+                $scoreRange = $isRemunModeAny ? "W10:X{$s1LastRow}" : "W10:W{$s1LastRow}";
+                $sheet1->getStyle($scoreRange)->getNumberFormat()->setFormatCode('#,##0.00');
             } else {
-                $sheet1->getStyle("G10:L{$s1LastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-                $sheet1->getStyle("J10:J{$s1LastRow}")->getNumberFormat()->setFormatCode('#,##0.00');
+                $sheet1->getStyle("G10:{$lastHeaderCol}{$s1LastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                $scoreRange = $isRemunMode ? "J10:L{$s1LastRow}" : "J10:J{$s1LastRow}";
+                $sheet1->getStyle($scoreRange)->getNumberFormat()->setFormatCode('#,##0.00');
             }
 
             $sheet1->getStyle("A10:{$lastHeaderCol}{$s1LastRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('E2E8F0');
@@ -842,13 +1013,26 @@ class DashboardKepegawaian extends BaseController
             $sheet1->getColumnDimension('T')->setWidth(16);
             $sheet1->getColumnDimension('U')->setWidth(18);
             $sheet1->getColumnDimension('V')->setWidth(18);
+            if ($isRemunModeAny) {
+                $sheet1->getColumnDimension('W')->setWidth(20);
+                $sheet1->getColumnDimension('X')->setWidth(20);
+                $sheet1->getColumnDimension('Y')->setWidth(18);
+            }
         } else {
             $sheet1->getColumnDimension('G')->setWidth(16);
             $sheet1->getColumnDimension('H')->setWidth(16);
             $sheet1->getColumnDimension('I')->setWidth(16);
-            $sheet1->getColumnDimension('J')->setWidth(18);
-            $sheet1->getColumnDimension('K')->setWidth(18);
-            $sheet1->getColumnDimension('L')->setWidth(18);
+            if ($isRemunMode) {
+                $sheet1->getColumnDimension('J')->setWidth(18);
+                $sheet1->getColumnDimension('K')->setWidth(20);
+                $sheet1->getColumnDimension('L')->setWidth(18);
+                $sheet1->getColumnDimension('M')->setWidth(18);
+                $sheet1->getColumnDimension('N')->setWidth(18);
+            } else {
+                $sheet1->getColumnDimension('J')->setWidth(18);
+                $sheet1->getColumnDimension('K')->setWidth(18);
+                $sheet1->getColumnDimension('L')->setWidth(18);
+            }
         }
 
         // ==========================================
@@ -1159,12 +1343,20 @@ class DashboardKepegawaian extends BaseController
             ];
         }
 
+        helper(['kinerja']);
+        $isRemunModeDetail = ($bulan !== 'all') && is_remun_tt_mode_for_period((int) $tahun, (int) $bulan);
+        $bonusRemunDetail = 0.0;
+        if ($isRemunModeDetail) {
+            $detailBonusMap = get_remun_tt_approved_bonus_map((int) $tahun, (int) $bulan, [(int) $userId]);
+            $bonusRemunDetail = (float) ($detailBonusMap[(int) $userId][(int) $bulan]['total_bobot'] ?? 0.0);
+        }
+
         $scoreTambahan = null;
         $formattedTambahan = [];
         if (!empty($tugasTambahan)) {
             foreach ($tugasTambahan as $tmb) {
                 $isTmbTerbit = ($tmb['status_penilaian'] ?? '') === 'terbit';
-                if ($isTmbTerbit && $tmb['nilai_capaian'] !== null && $scoreTambahan === null) {
+                if (!$isRemunModeDetail && $isTmbTerbit && $tmb['nilai_capaian'] !== null && $scoreTambahan === null) {
                     $scoreTambahan = (float)$tmb['nilai_capaian'];
                 }
                 $formattedTambahan[] = [
@@ -1176,16 +1368,21 @@ class DashboardKepegawaian extends BaseController
                     'link_bukti' => $tmb['link_bukti'] ?? null
                 ];
             }
-            if ($scoreTambahan !== null) {
+            if (!$isRemunModeDetail && $scoreTambahan !== null) {
                 $totalNilai += $scoreTambahan;
                 $jmlDinilai++;
             }
         }
 
-        $totalKomponen = count($rekapRhk) + (!empty($tugasTambahan) ? 1 : 0);
-        $rataRata = $jmlDinilai > 0 ? round($totalNilai / $jmlDinilai, 2) : 0;
+        if ($isRemunModeDetail) {
+            $totalKomponen = count($rekapRhk);
+            $avgRhkDetail = $jmlDinilai > 0 ? round($totalNilai / $jmlDinilai, 2) : 0.0;
+            $rataRata = $jmlDinilai > 0 ? min(150.0, round($avgRhkDetail + $bonusRemunDetail, 2)) : 0;
+        } else {
+            $totalKomponen = count($rekapRhk) + (!empty($tugasTambahan) ? 1 : 0);
+            $rataRata = $jmlDinilai > 0 ? round($totalNilai / $jmlDinilai, 2) : 0;
+        }
 
-        helper(['kinerja']);
         $predikatData = hitung_predikat_kinerja($jmlDinilai > 0 ? $rataRata : null, $jmlDinilai > 0);
         $predikatLabel = $predikatData['label'];
         $badgeClass    = $predikatData['badge_class'];
@@ -1208,6 +1405,8 @@ class DashboardKepegawaian extends BaseController
             'rekap_rhk' => $formattedRhk,
             'tugas_tambahan' => $formattedTambahan,
             'score_tambahan' => $scoreTambahan,
+            'is_remun_mode' => $isRemunModeDetail,
+            'bonus_remunerasi' => $bonusRemunDetail,
             'total_rhk' => count($formattedRhk),
             'total_pokok' => count($formattedRhk),
             'total_tambahan' => count($formattedTambahan),

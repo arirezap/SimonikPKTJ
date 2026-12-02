@@ -8,12 +8,33 @@
 <link rel="stylesheet" href="<?= base_url('assets/vendor/select2/select2.min.css') ?>">
 <link rel="stylesheet" href="<?= base_url('assets/vendor/select2/select2-bootstrap-5-theme.min.css') ?>">
 <style>
+    :root {
+        --ecc-surface: #ffffff;
+        --ecc-surface-muted: #f8fafc;
+        --ecc-border: #e2e8f0;
+        --ecc-border-strong: #cbd5e1;
+        --ecc-border-subtle: #f1f5f9;
+        --ecc-text-primary: #0f172a;
+        --ecc-text-secondary: #334155;
+        --ecc-text-muted: #475569;
+        --ecc-text-placeholder: #64748b;
+        --ecc-primary: #0d6efd;
+        --ecc-primary-dark: #1e40af;
+        --ecc-primary-tint: #eff6ff;
+        --ecc-success: #10b981;
+        --ecc-success-tint: #ecfdf5;
+        --ecc-warning: #f59e0b;
+        --ecc-danger: #ef4444;
+        --ecc-danger-tint: #fef2f2;
+        --ecc-focus-ring: 0 0 0 3px rgba(13, 110, 253, 0.15);
+    }
+
     .num-tabular {
         font-variant-numeric: tabular-nums;
         font-feature-settings: "tnum";
     }
     .ecc-text-muted-aa {
-        color: #475569;
+        color: var(--ecc-text-muted);
     }
 
     /* Proportional Desktop Table (No Forced Horizontal Overflow) */
@@ -28,13 +49,13 @@
         margin-bottom: 0;
     }
     .tabel-log-bento thead th {
-        background-color: #f8fafc !important;
-        color: #475569 !important;
+        background-color: var(--ecc-surface-muted) !important;
+        color: var(--ecc-text-muted) !important;
         font-weight: 700;
         font-size: 0.75rem;
         text-transform: uppercase;
         letter-spacing: 0.4px;
-        border-bottom: 2px solid #e2e8f0;
+        border-bottom: 2px solid var(--ecc-border);
         padding: 12px 16px;
         vertical-align: middle;
         white-space: normal;
@@ -43,7 +64,7 @@
     .tabel-log-bento tbody td {
         padding: 12px 16px;
         vertical-align: top !important;
-        border-color: #f1f5f9;
+        border-color: var(--ecc-border-subtle);
         transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1);
         overflow-wrap: break-word;
     }
@@ -54,35 +75,35 @@
         padding: 12px 8px;
     }
     .tabel-log-bento tbody tr:not(#rowHeaderPokok):not(#rowHeaderTambahan) {
-        transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     }
     .tabel-log-bento tbody tr:not(#rowHeaderPokok):not(#rowHeaderTambahan):hover td {
-        background-color: #f8fafc;
+        background-color: var(--ecc-surface-muted);
     }
     .tabel-log-bento tbody tr:last-child td {
         border-bottom: 0;
     }
 
     .col-no-log {
-        width: 56px;
+        width: 48px;
         white-space: nowrap !important;
         padding-left: 8px !important;
         padding-right: 8px !important;
     }
     .col-target-log {
-        width: 23%;
+        width: 24%;
     }
     .col-deskripsi-log {
         width: auto;
     }
     .col-capaian-log {
-        width: 22%;
+        width: 20%;
     }
     .col-bukti-log {
-        width: 17%;
+        width: 16%;
     }
     .col-aksi-log {
-        width: 64px;
+        width: 72px;
         white-space: nowrap !important;
         padding-left: 8px !important;
         padding-right: 8px !important;
@@ -94,10 +115,142 @@
         width: auto;
     }
     .tabel-log-bento.is-locked-table .col-capaian-log {
-        width: 22%;
+        width: 21%;
     }
     .tabel-log-bento.is-locked-table .col-bukti-log {
         width: 17%;
+    }
+
+    /* Section Header Controls (8-Point Grid) */
+    .btn-section-action {
+        min-height: 32px;
+        padding: 4px 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        font-size: 0.8125rem;
+    }
+    .btn-remun-shortcut {
+        min-height: 32px;
+        padding: 4px 12px;
+        border-radius: 50rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--ecc-primary-dark);
+        text-decoration: none;
+        transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease;
+    }
+    .btn-remun-shortcut:hover {
+        background-color: var(--ecc-primary-tint);
+        color: var(--ecc-primary);
+    }
+    .btn-remun-shortcut:focus-visible {
+        outline: none;
+        box-shadow: var(--ecc-focus-ring);
+    }
+
+    /* Uniform Native Select for Bagian B Penugasan Link */
+    .tabel-log-bento select.select-remun-link {
+        min-height: 36px;
+        padding: 8px 32px 8px 12px;
+        font-size: 0.875rem;
+        line-height: 1.45;
+        color: var(--ecc-text-primary);
+        border: 1px solid var(--ecc-border-strong);
+        border-radius: 8px;
+        background-color: var(--ecc-surface);
+        text-overflow: ellipsis;
+    }
+
+    /* Panduan & Aturan Modal (8-Point Grid & Clean Typography) */
+    .btn-panduan-trigger {
+        min-height: 36px;
+        padding: 4px 16px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--ecc-text-secondary);
+        background-color: var(--ecc-surface);
+        border: 1px solid var(--ecc-border-strong);
+        border-radius: 50rem;
+    }
+    .btn-panduan-trigger:hover {
+        color: var(--ecc-primary-dark);
+        background-color: var(--ecc-primary-tint);
+        border-color: var(--ecc-primary);
+    }
+    .btn-panduan-trigger:focus-visible {
+        outline: none;
+        box-shadow: var(--ecc-focus-ring);
+    }
+    .panduan-section {
+        background-color: var(--ecc-surface-muted);
+        border: 1px solid var(--ecc-border);
+        border-radius: 12px;
+        padding: 16px;
+    }
+    .panduan-section-title {
+        font-size: 0.9375rem;
+        font-weight: 700;
+        color: var(--ecc-text-primary);
+        margin-bottom: 12px;
+    }
+    .panduan-steps {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+    .panduan-step-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        font-size: 0.875rem;
+        line-height: 1.5;
+        color: var(--ecc-text-secondary);
+    }
+    .panduan-step-num {
+        flex: 0 0 24px;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background-color: var(--ecc-primary);
+        color: #ffffff;
+        font-size: 0.75rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-top: 2px;
+    }
+    .panduan-list {
+        margin: 0;
+        padding-left: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        font-size: 0.875rem;
+        line-height: 1.5;
+        color: var(--ecc-text-secondary);
+    }
+    .panduan-list li strong {
+        color: var(--ecc-text-primary);
+    }
+    .panduan-legend-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+        margin-top: 8px;
     }
 
     .input-capaian-num::-webkit-outer-spin-button,
@@ -734,10 +887,11 @@
         transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
         cursor: pointer;
     }
-    .date-selector-box:hover {
-        background-color: #eff6ff !important;
-        border-color: var(--bs-primary) !important;
-        box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.15) !important;
+    .date-selector-box:hover,
+    .date-selector-box:focus-within {
+        background-color: var(--ecc-primary-tint) !important;
+        border-color: var(--ecc-primary) !important;
+        box-shadow: var(--ecc-focus-ring) !important;
     }
     .date-selector-box:active {
         transform: scale(0.985);
@@ -803,8 +957,8 @@
         background-color: #ef4444;
     }
 
-    /* Mobile Card Stack (< 768px) */
-    @media (max-width: 767.98px) {
+    /* Tablet & Mobile Card Stack (< 992px) */
+    @media (max-width: 991.98px) {
         .form-control,
         .form-select {
             font-size: var(--bs-body-font-size, 1rem) !important;
@@ -814,6 +968,9 @@
         .date-today-btn,
         .btn-hapus-baris,
         .btn-bukti-link,
+        .btn-section-action,
+        .btn-remun-shortcut,
+        .btn-panduan-trigger,
         .btn-action-container .btn {
             min-height: 44px;
         }
@@ -836,7 +993,8 @@
         .capaian-input-group .badge-capaian-satuan {
             line-height: 36px;
         }
-        .select2-container--bootstrap-5 .select2-selection--single.target-rhk-selection {
+        .select2-container--bootstrap-5 .select2-selection--single.target-rhk-selection,
+        .tabel-log-bento select.select-remun-link {
             min-height: 44px !important;
             padding: 12px 32px 12px 12px !important;
         }
@@ -875,8 +1033,8 @@
         }
         .tabel-log-bento tr.row-tugas-pokok,
         .tabel-log-bento tr.row-tugas-tambahan {
-            background-color: #ffffff;
-            border: 1px solid #e2e8f0;
+            background-color: var(--ecc-surface);
+            border: 1px solid var(--ecc-border);
             border-radius: 12px;
             margin-bottom: 12px;
             padding: 12px;
@@ -890,7 +1048,7 @@
         }
         .tabel-log-bento tr.row-tugas-pokok td.td-no,
         .tabel-log-bento tr.row-tugas-tambahan td.td-no {
-            border-bottom: 1px solid #f1f5f9;
+            border-bottom: 1px solid var(--ecc-border-subtle);
             padding-bottom: 8px;
             margin-bottom: 4px;
         }
@@ -898,7 +1056,7 @@
         .tabel-log-bento tr.row-tugas-tambahan td.td-no::before {
             content: attr(data-label) " ";
             font-weight: 700;
-            color: #475569;
+            color: var(--ecc-text-muted);
             margin-right: 4px;
         }
         .tabel-log-bento td[data-label]:not(.td-no)::before {
@@ -906,16 +1064,19 @@
             display: block;
             font-size: 0.75rem;
             font-weight: 700;
-            color: #475569;
+            color: var(--ecc-text-muted);
             text-transform: uppercase;
             letter-spacing: 0.4px;
             margin-bottom: 4px;
         }
         .tabel-log-bento td.td-aksi {
-            border-top: 1px solid #f1f5f9;
+            border-top: 1px solid var(--ecc-border-subtle);
             margin-top: 4px;
             padding-top: 12px;
         }
+    }
+
+    @media (max-width: 767.98px) {
         .btn-action-container {
             flex-direction: column-reverse;
             align-items: stretch !important;
@@ -930,7 +1091,6 @@
         .row-tugas-tambahan.row-slide-in,
         .row-slide-out,
         .badge-satuan-pop,
-        .rhk-progress-box,
         .rhk-prog-current,
         .rhk-seg,
         .btn-tactile,
@@ -939,11 +1099,10 @@
         .date-selector-box,
         .date-today-btn,
         .form-control.is-invalid,
-        .form-select.is-invalid,
-        .tabel-log-bento tbody tr {
+        .form-select.is-invalid {
             animation: none !important;
             transform: none !important;
-            transition: none !important;
+            transition-property: background-color, border-color, color, box-shadow !important;
         }
     }
 </style>
@@ -982,6 +1141,21 @@ $today                 = $today ?? date('Y-m-d');
 $maxAllowedDate        = $max_future_date ?? date('Y-m-t', strtotime($today));
 $allowEditSubmittedLog = !empty($allow_edit_submitted_log);
 $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_submitted_logs));
+$penugasanRemunList    = is_array($daftar_penugasan_remunerasi ?? null) ? $daftar_penugasan_remunerasi : [];
+$linkedRemunList       = is_array($linked_penugasan_remunerasi ?? null) ? $linked_penugasan_remunerasi : [];
+$penugasanRemunMap     = [];
+foreach (array_merge($penugasanRemunList, $linkedRemunList) as $prItem) {
+    $penugasanRemunMap[(int) ($prItem['id'] ?? 0)] = $prItem;
+}
+$formatRemunLabel = static function (array $pr): string {
+    $judul = trim((string) ($pr['judul_kegiatan'] ?? ''));
+    $noSt  = trim((string) ($pr['nomor_surat_tugas'] ?? ''));
+    if ($judul === '') {
+        return $noSt !== '' ? $noSt : 'Penugasan Remunerasi';
+    }
+    return $noSt !== '' ? ($judul . ' — ' . $noSt) : $judul;
+};
+$isRemunTtEnabledView  = !empty($is_remun_tt_enabled);
 ?>
 
 <div class="container-fluid px-2 px-md-3">
@@ -990,6 +1164,12 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
         <div>
             <h1 class="h3 mb-1 fw-bold text-dark">Lapor Kegiatan Harian</h1>
             <p class="ecc-text-muted-aa small mb-0">Catat realisasi aktivitas kerja harian beserta tautan bukti pekerjaan.</p>
+        </div>
+        <div>
+            <button type="button" class="btn btn-sm btn-panduan-trigger btn-tactile" data-bs-toggle="modal" data-bs-target="#modalPanduanLogKegiatan">
+                <i class="bi bi-book" aria-hidden="true"></i>
+                <span>Panduan &amp; Aturan</span>
+            </button>
         </div>
     </div>
 
@@ -1138,7 +1318,7 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
                                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 header-section-wrapper">
                                         <span class="fs-6 fw-bold">A. Tugas Pokok (RHK)</span>
                                         <?php if (!$is_locked): ?>
-                                            <button type="button" id="tambahBaris" class="btn btn-sm btn-primary btn-tactile rounded-pill px-3 py-1 shadow-sm fw-semibold">
+                                            <button type="button" id="tambahBaris" class="btn btn-sm btn-primary btn-tactile btn-section-action rounded-pill shadow-sm fw-semibold">
                                                 + Tambah Kegiatan
                                             </button>
                                         <?php endif; ?>
@@ -1204,13 +1384,14 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
                                             <?php if ($showAksiCol): ?>
                                                 <td class="td-aksi text-center">
                                                     <i class="bi bi-lock-fill text-warning-emphasis fs-6" title="Terkunci" aria-hidden="true"></i>
+                                                    <span class="visually-hidden">Terkunci</span>
                                                 </td>
                                             <?php endif; ?>
                                         <?php else: ?>
                                             <!-- Editable Draft View -->
                                             <td data-label="Indikator RHK / Tugas">
                                                 <select name="target_id[]" class="form-select form-select-sm target-rhk-select" aria-label="Pilih Target RHK baris <?= $currentNum ?>">
-                                                    <option value="">-- Pilih Target / RHK --</option>
+                                                    <option value="">Pilih Target RHK</option>
                                                     <?php
                                                     $foundSelected = false;
                                                     foreach ($daftar_target as $target):
@@ -1264,7 +1445,7 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
                                     </td>
                                     <td data-label="Indikator RHK / Tugas">
                                         <select name="target_id[]" class="form-select form-select-sm target-rhk-select" aria-label="Pilih Target RHK baris 1">
-                                            <option value="">-- Pilih Target / RHK --</option>
+                                            <option value="">Pilih Target RHK</option>
                                             <?php foreach ($daftar_target as $target): ?>
                                                 <?php
                                                 $cleanIndikator = str_replace('`', '', esc($target['indikator_kinerja']));
@@ -1301,11 +1482,18 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
                                 <td colspan="<?= $tableColspan ?>" class="py-3 px-3 bg-light border-top border-bottom border-secondary-subtle">
                                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 header-section-wrapper">
                                         <span class="text-dark fs-6 fw-bold">B. Tugas Tambahan</span>
-                                        <?php if (!$is_locked): ?>
-                                            <button type="button" id="tambahBarisTambahan" class="btn btn-sm btn-outline-success btn-tactile rounded-pill px-3 py-1 shadow-sm fw-semibold">
-                                                + Tambah Tugas
-                                            </button>
-                                        <?php endif; ?>
+                                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                                            <?php if ($isRemunTtEnabledView): ?>
+                                                <a href="<?= site_url('tugas-tambahan-remunerasi') ?>" class="btn-remun-shortcut" title="Buka halaman pengajuan tugas tambahan remunerasi">
+                                                    Ajukan Remunerasi <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+                                                </a>
+                                            <?php endif; ?>
+                                            <?php if (!$is_locked): ?>
+                                                <button type="button" id="tambahBarisTambahan" class="btn btn-sm btn-outline-success btn-tactile btn-section-action rounded-pill shadow-sm fw-semibold">
+                                                    + Tambah Tugas
+                                                </button>
+                                            <?php endif; ?>
+                                        </div>
                                     </div>
                                 </td>
                             </tr>
@@ -1329,6 +1517,15 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
                                                 <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-1 rounded-pill fw-semibold">
                                                     Tugas Tambahan
                                                 </span>
+                                                <?php
+                                                $linkedPrId = (int) ($rowTmb['tugas_tambahan_remunerasi_id'] ?? 0);
+                                                $linkedPr = ($linkedPrId > 0 && isset($penugasanRemunMap[$linkedPrId])) ? $penugasanRemunMap[$linkedPrId] : null;
+                                                ?>
+                                                <?php if ($linkedPr): ?>
+                                                    <div class="small text-primary-emphasis fw-semibold mt-2" title="<?= esc($formatRemunLabel($linkedPr)) ?>">
+                                                        <?= esc($formatRemunLabel($linkedPr)) ?>
+                                                    </div>
+                                                <?php endif; ?>
                                             </td>
                                             <td data-label="Deskripsi Kegiatan">
                                                 <div class="readonly-box text-body-secondary"><?= nl2br(esc($rowTmb['deskripsi_kegiatan'])) ?></div>
@@ -1356,21 +1553,41 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
                                             <?php if ($showAksiCol): ?>
                                                 <td class="td-aksi text-center">
                                                     <i class="bi bi-lock-fill text-warning-emphasis fs-6" title="Terkunci" aria-hidden="true"></i>
+                                                    <span class="visually-hidden">Terkunci</span>
                                                 </td>
                                             <?php endif; ?>
                                         <?php else: ?>
                                             <!-- Editable Draft View -->
-                                            <td data-label="Kategori">
-                                                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-1 rounded-pill fw-semibold">
-                                                    Tugas Tambahan
-                                                </span>
+                                            <td data-label="<?= !empty($penugasanRemunList) ? 'Tautan Penugasan' : 'Kategori' ?>">
+                                                <?php if (!empty($penugasanRemunList)): ?>
+                                                    <select name="tugas_tambahan_remunerasi_id[]" class="form-select select-remun-link" aria-label="Tautkan Penugasan baris <?= $currentTmbNum ?>">
+                                                        <option value="">Tanpa tautan penugasan</option>
+                                                        <?php foreach ($penugasanRemunList as $prOpt): ?>
+                                                            <?php $prLabel = $formatRemunLabel($prOpt); ?>
+                                                            <option value="<?= (int) $prOpt['id'] ?>" <?= ((int) ($rowTmb['tugas_tambahan_remunerasi_id'] ?? 0) === (int) $prOpt['id']) ? 'selected' : '' ?>>
+                                                                <?= esc($prLabel) ?>
+                                                            </option>
+                                                        <?php endforeach; ?>
+                                                    </select>
+                                                <?php else: ?>
+                                                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-1 rounded-pill fw-semibold">
+                                                        Tugas Tambahan
+                                                    </span>
+                                                    <input type="hidden" name="tugas_tambahan_remunerasi_id[]" value="<?= esc($rowTmb['tugas_tambahan_remunerasi_id'] ?? '') ?>">
+                                                <?php endif; ?>
                                             </td>
                                             <td data-label="Deskripsi Kegiatan">
-                                                <textarea name="deskripsi_kegiatan_tambahan[]" class="form-control form-control-sm auto-grow-textarea" rows="2" placeholder="Jelaskan tugas tambahan Anda..." aria-label="Deskripsi Kegiatan Tambahan baris <?= $currentTmbNum ?>"><?= esc($rowTmb['deskripsi_kegiatan']) ?></textarea>
+                                                <textarea name="deskripsi_kegiatan_tambahan[]" class="form-control form-control-sm auto-grow-textarea" rows="2" placeholder="Jelaskan tugas tambahan yang Anda kerjakan hari ini..." aria-label="Deskripsi Kegiatan Tambahan baris <?= $currentTmbNum ?>"><?= esc($rowTmb['deskripsi_kegiatan']) ?></textarea>
                                             </td>
                                             <td class="col-capaian-log" data-label="Capaian">
+                                                <?php
+                                                $rawCapaianTmb = $rowTmb['jumlah_capaian'] ?? null;
+                                                $isZeroDraftTmb = ($rawCapaianTmb === null || $rawCapaianTmb === '' || (((float) $rawCapaianTmb) == 0.0 && ($rowTmb['status'] ?? 'draft') === 'draft'));
+                                                $valCapaianTmb = $isZeroDraftTmb ? '' : $formatInputDecimal($rawCapaianTmb);
+                                                $titleCapaianTmb = $isZeroDraftTmb ? '' : $formatDisplayDecimal($rawCapaianTmb);
+                                                ?>
                                                 <div class="capaian-input-group">
-                                                    <input type="text" inputmode="decimal" maxlength="20" autocomplete="off" name="jumlah_capaian_tambahan[]" class="form-control input-capaian-num input-target-val text-center num-tabular fw-bold text-success-emphasis" placeholder="0" value="<?= isset($rowTmb['jumlah_capaian']) ? esc($formatInputDecimal($rowTmb['jumlah_capaian'])) : '' ?>" title="<?= isset($rowTmb['jumlah_capaian']) ? $formatDisplayDecimal($rowTmb['jumlah_capaian']) : '' ?>" aria-label="Jumlah Capaian Tambahan baris <?= $currentTmbNum ?>">
+                                                    <input type="text" inputmode="decimal" maxlength="20" autocomplete="off" name="jumlah_capaian_tambahan[]" class="form-control input-capaian-num input-target-val text-center num-tabular fw-bold text-success-emphasis" placeholder="0" value="<?= esc($valCapaianTmb) ?>" title="<?= esc($titleCapaianTmb) ?>" aria-label="Jumlah Capaian Tambahan baris <?= $currentTmbNum ?>">
                                                     <input type="text" name="satuan_tambahan[]" class="form-control input-satuan-val input-satuan-tambahan text-center" placeholder="Satuan" list="daftarSatuanStandar" value="<?= esc($rowTmb['satuan'] ?? '') ?>" title="<?= esc($rowTmb['satuan'] ?? '') ?>" aria-label="Satuan Capaian Tambahan baris <?= $currentTmbNum ?>">
                                                 </div>
                                             </td>
@@ -1418,7 +1635,7 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
                     </td>
                     <td data-label="Indikator RHK / Tugas">
                         <select name="target_id[]" class="form-select form-select-sm target-rhk-select" aria-label="Pilih Target RHK">
-                            <option value="">-- Pilih Target / RHK --</option>
+                            <option value="">Pilih Target RHK</option>
                             <?php if (!empty($daftar_target)): ?>
                                 <?php foreach ($daftar_target as $target): ?>
                                     <?php
@@ -1458,10 +1675,23 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
                         <span class="nomor-baris-tmb">1</span>
                         <input type="hidden" name="log_tambahan_id[]" value="">
                     </td>
-                    <td data-label="Kategori">
-                        <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-1 rounded-pill fw-semibold">
-                            Tugas Tambahan
-                        </span>
+                    <td data-label="<?= !empty($penugasanRemunList) ? 'Tautan Penugasan' : 'Kategori' ?>">
+                        <?php if (!empty($penugasanRemunList)): ?>
+                            <select name="tugas_tambahan_remunerasi_id[]" class="form-select select-remun-link" aria-label="Tautkan Penugasan">
+                                <option value="">Tanpa tautan penugasan</option>
+                                <?php foreach ($penugasanRemunList as $prOpt): ?>
+                                    <?php $prLabel = $formatRemunLabel($prOpt); ?>
+                                    <option value="<?= (int) $prOpt['id'] ?>">
+                                        <?= esc($prLabel) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        <?php else: ?>
+                            <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-1 rounded-pill fw-semibold">
+                                Tugas Tambahan
+                            </span>
+                            <input type="hidden" name="tugas_tambahan_remunerasi_id[]" value="">
+                        <?php endif; ?>
                     </td>
                     <td data-label="Deskripsi Kegiatan">
                         <textarea name="deskripsi_kegiatan_tambahan[]" class="form-control form-control-sm auto-grow-textarea" rows="2" placeholder="Jelaskan tugas tambahan yang Anda kerjakan hari ini..." aria-label="Deskripsi Kegiatan Tambahan"></textarea>
@@ -1482,6 +1712,129 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
                     </td>
                 </tr>
             </template>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL PANDUAN & ATURAN LAPOR KEGIATAN HARIAN -->
+<div class="modal fade" id="modalPanduanLogKegiatan" tabindex="-1" aria-labelledby="modalPanduanLogLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-bottom px-4 py-3">
+                <div>
+                    <h2 class="modal-title h5 fw-bold text-dark mb-1" id="modalPanduanLogLabel">Panduan &amp; Aturan Lapor Kegiatan Harian</h2>
+                    <p class="small ecc-text-muted-aa mb-0">Ringkasan tata cara pengisian dan ketentuan pelaporan harian di Evidence Command Center (ECC).</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body px-4 py-4">
+                <div class="d-flex flex-column gap-3">
+                    <!-- 1. Alur Pengisian -->
+                    <section class="panduan-section" aria-labelledby="panduanAlurTitle">
+                        <h3 class="panduan-section-title" id="panduanAlurTitle">1. Alur Pengisian Harian</h3>
+                        <ol class="panduan-steps">
+                            <li class="panduan-step-item">
+                                <span class="panduan-step-num num-tabular" aria-hidden="true">1</span>
+                                <div>
+                                    <strong>Pastikan Target Bulanan Disetujui.</strong> Buat target pada menu <strong>Target Kinerja Bulanan</strong> dan tunggu persetujuan atasan langsung sebelum mengisi laporan harian.
+                                </div>
+                            </li>
+                            <li class="panduan-step-item">
+                                <span class="panduan-step-num num-tabular" aria-hidden="true">2</span>
+                                <div>
+                                    <strong>Pilih Tanggal Kegiatan.</strong> Gunakan pemilih tanggal atau tombol panah kiri/kanan. Warna titik pada kalender menandakan status harian:
+                                    <div class="panduan-legend-row">
+                                        <span class="legend-item text-success-emphasis"><span class="legend-dot legend-dot-success" aria-hidden="true"></span> Terkirim</span>
+                                        <span class="legend-item text-warning-emphasis"><span class="legend-dot legend-dot-warning" aria-hidden="true"></span> Draf</span>
+                                        <span class="legend-item text-danger-emphasis"><span class="legend-dot legend-dot-danger" aria-hidden="true"></span> Hari kerja belum diisi</span>
+                                    </div>
+                                </div>
+                            </li>
+                            <li class="panduan-step-item">
+                                <span class="panduan-step-num num-tabular" aria-hidden="true">3</span>
+                                <div>
+                                    <strong>Lengkapi Bagian A (Tugas Pokok) atau Bagian B (Tugas Tambahan).</strong> Isi uraian pekerjaan, angka capaian, dan tautan bukti pekerjaan (contoh: Google Drive diawali <code>https://</code>).
+                                </div>
+                            </li>
+                            <li class="panduan-step-item">
+                                <span class="panduan-step-num num-tabular" aria-hidden="true">4</span>
+                                <div>
+                                    <strong>Simpan Draf atau Kirim Laporan.</strong> Pilih <strong>Simpan Draf</strong> jika pekerjaan masih berlangsung. Pilih <strong>Kirim Laporan</strong> jika seluruh data hari tersebut sudah lengkap.
+                                </div>
+                            </li>
+                        </ol>
+                    </section>
+
+                    <!-- 2. Perbedaan Tugas Pokok & Tugas Tambahan -->
+                    <section class="panduan-section" aria-labelledby="panduanBagianTitle">
+                        <h3 class="panduan-section-title" id="panduanBagianTitle">2. Tugas Pokok vs Tugas Tambahan</h3>
+                        <ul class="panduan-list">
+                            <li>
+                                <strong>Bagian A — Tugas Pokok (RHK):</strong> Pekerjaan yang sesuai dengan target RHK bulanan Anda. Setiap angka capaian langsung dihitung terhadap progres target bulan berjalan.
+                            </li>
+                            <li>
+                                <strong>Bagian B — Tugas Tambahan:</strong> Pekerjaan di luar target RHK bulanan, termasuk:
+                                <ul class="mt-2 mb-0 ps-3 d-flex flex-column gap-1">
+                                    <li>Tugas penunjang harian atau kegiatan yang sudah menerima <strong>uang perjalanan dinas, lembur, honorarium, atau tunjangan lain</strong> tetap wajib dicatat di Bagian B sebagai bukti kinerja harian (tidak perlu diajukan untuk tambahan remunerasi).</li>
+                                    <li>Tugas tambahan murni di luar tupoksi tanpa imbalan lain (termasuk piket ketarunaan) dapat diajukan pada menu <strong>Tugas Tambahan Remunerasi</strong> agar dinilai bobot remunerasinya.</li>
+                                </ul>
+                            </li>
+                        </ul>
+                    </section>
+
+                    <?php if ($isRemunTtEnabledView): ?>
+                    <!-- 3. Kaitan dengan Tugas Tambahan Remunerasi -->
+                    <section class="panduan-section" aria-labelledby="panduanRemunTitle">
+                        <h3 class="panduan-section-title" id="panduanRemunTitle">3. Kaitan dengan Tugas Tambahan Remunerasi</h3>
+                        <ul class="panduan-list">
+                            <li>
+                                <strong>Pengajuan Draf Belum Muncul di Tautan:</strong> Pilihan tautan penugasan di Bagian B hanya menampilkan penugasan yang sudah resmi diajukan (bukan yang masih berstatus Draf atau Ditolak). Anda tetap dapat mencatat tugas tambahan harian tanpa tautan.
+                            </li>
+                            <li>
+                                <strong>Kegiatan 1 Hari:</strong> Jika Anda mencentang opsi pencatatan otomatis saat mengajukan di menu <strong>Tugas Tambahan Remunerasi</strong>, catatan harian akan otomatis dibuat setelah pengajuan resmi dikirim.
+                            </li>
+                            <li>
+                                <strong>Kegiatan Multi-Hari atau Lintas Bulan:</strong> Ajukan <strong>1 kali saja</strong> per surat tugas pada menu <strong>Tugas Tambahan Remunerasi</strong> (periode mengikuti tanggal selesai), lalu catat aktivitas harian pada setiap tanggal pelaksanaan di Bagian B dan tautkan ke penugasan tersebut.
+                            </li>
+                            <li>
+                                <strong>Persiapan Sebelum Hari-H &amp; Pencegahan Pembayaran Ganda:</strong> Aktivitas persiapan harian (misalnya rapat atau gladi resik) tetap dapat dicatat di laporan harian. Jika hari pelaksanaan atau persiapan sudah dibayarkan melalui uang lembur atau perjalanan dinas, kegiatan tersebut hanya dicatat sebagai laporan harian tanpa tambahan bobot remunerasi.
+                            </li>
+                        </ul>
+                    </section>
+                    <?php endif; ?>
+
+                    <!-- 4. Ketentuan Penting -->
+                    <section class="panduan-section" aria-labelledby="panduanAturanTitle">
+                        <h3 class="panduan-section-title" id="panduanAturanTitle"><?= $isRemunTtEnabledView ? '4.' : '3.' ?> Ketentuan Penting</h3>
+                        <ul class="panduan-list">
+                            <li>
+                                <strong>Rencana Tanggal Mendatang:</strong> Tanggal yang belum tiba hanya dapat disimpan sebagai <strong>Draf</strong> dan baru dapat dikirim saat hari pelaksanaan tiba.
+                            </li>
+                            <li>
+                                <strong>Syarat Kirim Laporan:</strong> Isi minimal 1 baris kegiatan. Setiap baris yang diisi wajib memiliki uraian kegiatan, capaian lebih dari <code>0</code>, dan tautan bukti pekerjaan yang benar (<code>https://...</code>).
+                            </li>
+                            <li>
+                                <strong>Laporan Terkunci:</strong> Setelah laporan terkirim dan terkunci, perubahan hanya dapat dilakukan jika atasan langsung membuka kunci revisi.
+                            </li>
+                            <li>
+                                <strong>Ketertiban Pengisian:</strong> Isi laporan secara rutin setiap hari kerja agar pemantauan progres target bulanan dan penilaian kinerja oleh atasan langsung berjalan lancar.
+                            </li>
+                        </ul>
+                    </section>
+                </div>
+            </div>
+            <div class="modal-footer border-top px-4 py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <?php if ($isRemunTtEnabledView): ?>
+                    <a href="<?= site_url('tugas-tambahan-remunerasi') ?>" class="btn-remun-shortcut">
+                        Buka Tugas Tambahan Remunerasi <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+                    </a>
+                <?php else: ?>
+                    <span></span>
+                <?php endif; ?>
+                <button type="button" class="btn btn-primary btn-tactile rounded-pill px-4 fw-semibold" data-bs-dismiss="modal">
+                    Mengerti
+                </button>
+            </div>
         </div>
     </div>
 </div>
@@ -1779,14 +2132,6 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
             updateCapaianTooltip(this);
         });
 
-        // Cegah perubahan nilai angka saat pengguna scrolling halaman (passive listener)
-        document.addEventListener('wheel', function() {
-            const active = document.activeElement;
-            if (active && active.tagName === 'INPUT' && active.type === 'number') {
-                active.blur();
-            }
-        }, { passive: true });
-
         function updateRowNumbers() {
             tabelLog.find('tr.row-tugas-pokok').each(function(index) {
                 const num = index + 1;
@@ -1802,6 +2147,7 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
             tabelLog.find('tr.row-tugas-tambahan').each(function(index) {
                 const num = index + 1;
                 $(this).find('.nomor-baris-tmb').text(num);
+                $(this).find('select[name="tugas_tambahan_remunerasi_id[]"]').attr('aria-label', `Tautkan Penugasan baris ${num}`);
                 $(this).find('textarea[name="deskripsi_kegiatan_tambahan[]"]').attr('aria-label', `Deskripsi Kegiatan Tambahan baris ${num}`);
                 $(this).find('input[name="jumlah_capaian_tambahan[]"]').attr('aria-label', `Jumlah Capaian Tambahan baris ${num}`);
                 $(this).find('input[name="satuan_tambahan[]"]').attr('aria-label', `Satuan Capaian Tambahan baris ${num}`);
@@ -1976,31 +2322,18 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
             }
         });
 
-        // Tambah Baris Tugas Tambahan
+        // Tambah Baris Tugas Tambahan (selalu instansiasi bersih dari template agar tidak membawa atribut baris lama)
         $('#tambahBarisTambahan').on('click', function() {
-            const templateRowTmb = tabelLog.find('tr.row-tugas-tambahan:first');
-            let newRow;
+            const tplTmb = document.getElementById('templateRowTambahan');
+            if (!tplTmb) return;
+            const newRow = $(tplTmb.content.cloneNode(true)).find('tr');
 
-            if (templateRowTmb.length > 0 && templateRowTmb.find('textarea[name="deskripsi_kegiatan_tambahan[]"]').length > 0) {
-                newRow = templateRowTmb.clone();
-                newRow.removeClass('row-slide-out').addClass('row-slide-in');
-                newRow.find('input[name="log_tambahan_id[]"]').val('');
-                newRow.find('input.input-capaian-num').val('').removeAttr('title');
-                newRow.find('input[name="satuan_tambahan[]"]').val('').attr('title', '');
-                newRow.find('input[type="url"]').val('').removeAttr('title');
-                newRow.find('textarea').val('').css('height', '');
-                newRow.find('.hapus-baris-tmb').removeAttr('data-id');
-                newRow.find('.is-invalid').removeClass('is-invalid');
-            } else {
-                const tplTmb = document.getElementById('templateRowTambahan');
-                newRow = $(tplTmb.content.cloneNode(true)).find('tr');
-            }
             tabelLog.append(newRow);
             updateRowNumbers();
             resizeAllTextareas(newRow);
 
             setTimeout(() => {
-                $(newRow).find('textarea[name="deskripsi_kegiatan_tambahan[]"]').focus();
+                $(newRow).find('textarea[name="deskripsi_kegiatan_tambahan[]"]').trigger('focus');
             }, 80);
         });
 
@@ -2420,8 +2753,8 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
         });
 
         // Flatpickr Datepicker with Colored Status Dots
-        const dateStatusMap = <?= json_encode($date_status_map ?? []) ?>;
-        const holidayMap = <?= json_encode($holiday_map ?? []) ?>;
+        const dateStatusMap = <?= json_encode($date_status_map ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+        const holidayMap = <?= json_encode($holiday_map ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
         const todayStr = '<?= date('Y-m-d') ?>';
 
         if (typeof flatpickr !== 'undefined' && document.getElementById('tanggalPicker')) {
@@ -2439,7 +2772,6 @@ $isEditingSubmittedLog = (!$is_locked && $allowEditSubmittedLog && !empty($has_s
                         fp.input.setAttribute('aria-hidden', 'true');
                         fp.altInput.setAttribute('id', 'tanggalPickerDisplay');
                         fp.altInput.setAttribute('aria-labelledby', 'labelTanggalKegiatan');
-                        fp.altInput.setAttribute('aria-label', 'Pilih Tanggal Kegiatan');
                         const lbl = document.getElementById('labelTanggalKegiatan');
                         if (lbl) {
                             lbl.setAttribute('for', 'tanggalPickerDisplay');

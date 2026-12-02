@@ -107,6 +107,7 @@ $routes->post('notifications/read-all', 'NotificationController::markAllAsRead')
     // Pengaturan Sistem
     $routes->get('settings', 'Admin\SettingsController::index');
     $routes->post('settings/store', 'Admin\SettingsController::store');
+    $routes->post('settings/launch-remun-tt', 'Admin\SettingsController::launchRemunTt');
     $routes->get('settings/backup-db', 'Admin\SettingsController::backupDatabase');
     $routes->post('settings/purge-logs', 'Admin\SettingsController::purgeLogs');
     $routes->post('settings/purge-app-logs', 'Admin\SettingsController::purgeAppLogs');
@@ -159,6 +160,12 @@ $routes->post('notifications/read-all', 'NotificationController::markAllAsRead')
         $routes->post('unit-kerja/store', 'Admin\MasterDataController::storeUnitKerja');
         $routes->post('unit-kerja/update/(:num)', 'Admin\MasterDataController::updateUnitKerja/$1');
         $routes->post('unit-kerja/delete/(:num)', 'Admin\MasterDataController::deleteUnitKerja/$1');
+
+        // Rute untuk Skala Bobot Tugas Tambahan Remunerasi (Admin & Kepegawaian)
+        $routes->get('bobot-tugas-tambahan', 'Admin\MasterDataController::bobotTugasTambahan');
+        $routes->post('bobot-tugas-tambahan/store', 'Admin\MasterDataController::storeBobotTugasTambahan');
+        $routes->post('bobot-tugas-tambahan/update/(:num)', 'Admin\MasterDataController::updateBobotTugasTambahan/$1');
+        $routes->post('bobot-tugas-tambahan/toggle/(:num)', 'Admin\MasterDataController::toggleBobotTugasTambahan/$1');
         
         // Rute untuk Kriteria LED
         $routes->get('led', 'Admin\MasterDataController::led');
@@ -240,6 +247,17 @@ $routes->group('', ['filter' => ['auth', 'employee_only']], function ($routes) {
     $routes->post('log-kegiatan/storeTugasTambahan', 'User\LogKegiatanController::storeTugasTambahan');
     $routes->post('log-kegiatan/hapusTugasTambahan', 'User\LogKegiatanController::hapusTugasTambahan');
     $routes->post('log-kegiatan/buka-kunci', 'User\LogKegiatanController::bukaKunci'); // [SUPERADMIN] Buka kunci laporan
+
+    // --- Tugas Tambahan Remunerasi BLU (SK Direktur 2026) ---
+    $routes->get('tugas-tambahan-remunerasi', 'User\TugasTambahanRemunerasiController::index');
+    $routes->post('tugas-tambahan-remunerasi/simpan', 'User\TugasTambahanRemunerasiController::simpan');
+    $routes->get('tugas-tambahan-remunerasi/detail/(:num)', 'User\TugasTambahanRemunerasiController::detail/$1');
+    $routes->post('tugas-tambahan-remunerasi/revisi/(:num)', 'User\TugasTambahanRemunerasiController::revisi/$1');
+    $routes->post('tugas-tambahan-remunerasi/hapus/(:num)', 'User\TugasTambahanRemunerasiController::hapus/$1');
+    $routes->get('tugas-tambahan-remunerasi/persetujuan', 'User\TugasTambahanRemunerasiController::persetujuan');
+    $routes->post('tugas-tambahan-remunerasi/persetujuan/setujui/(:num)', 'User\TugasTambahanRemunerasiController::setujui/$1');
+    $routes->post('tugas-tambahan-remunerasi/persetujuan/kembalikan/(:num)', 'User\TugasTambahanRemunerasiController::kembalikan/$1');
+    $routes->post('tugas-tambahan-remunerasi/persetujuan/tolak/(:num)', 'User\TugasTambahanRemunerasiController::tolak/$1');
 
     // --- Rekap & Penilaian Kinerja ---
     $routes->match(['GET', 'POST'], 'penilaian-kinerja', 'User\PenilaianKinerjaController::index');
@@ -501,6 +519,12 @@ $routes->group('kepegawaian', ['filter' => ['auth', 'employee_only']], function 
     $routes->post('survei-pemetaan/reset-draf', 'Kepegawaian\HasilSurveiController::resetDraf');
     $routes->post('survei-pemetaan/buka-kunci', 'Kepegawaian\HasilSurveiController::bukaKunci');
     $routes->post('survei-pemetaan/arsipkan', 'Kepegawaian\HasilSurveiController::arsipkanRespon');
+
+    // Submenu 4: Rekap & Cut-Off Remunerasi Tugas Tambahan BLU
+    $routes->get('remunerasi-tambahan', 'Kepegawaian\RekapRemunerasiTambahanController::index');
+    $routes->post('remunerasi-tambahan/cutoff', 'Kepegawaian\RekapRemunerasiTambahanController::cutoff');
+    $routes->get('remunerasi-tambahan/export-excel', 'Kepegawaian\RekapRemunerasiTambahanController::exportExcel');
+    $routes->get('remunerasi-tambahan/export-pdf', 'Kepegawaian\RekapRemunerasiTambahanController::exportPdf');
 });
 
 /*

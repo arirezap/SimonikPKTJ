@@ -10,6 +10,8 @@ use App\Models\User;
 use App\Models\UnitKerja;
 use App\Models\LedCriteria;
 use App\Models\LedStandar;
+use App\Models\RefBobotTugasTambahanModel;
+use App\Models\SettingModel;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx as XlsxWriter;
 use PhpOffice\PhpSpreadsheet\Reader\Xlsx as XlsxReader;
@@ -35,6 +37,24 @@ class MasterDataController extends BaseController
                 'ip'  => $request->getIPAddress(),
             ]);
             throw PageNotFoundException::forPageNotFound();
+        }
+
+        $bobotMethods = [
+            'bobottugastambahan',
+            'storebobottugastambahan',
+            'updatebobottugastambahan',
+            'togglebobottugastambahan',
+        ];
+        if (in_array($method, $bobotMethods, true)) {
+            $isRemunEnabled = ((new SettingModel())->getValue('remun_tt_enabled', '0') === '1');
+            $canAccessBobot = hasRole('admin') || ($isRemunEnabled && hasRole('kepegawaian'));
+            if (!$canAccessBobot) {
+                log_audit('UNAUTHORIZED_ACCESS', 'master_data', $method, null, [
+                    'uri' => (string) $request->getUri()->getPath(),
+                    'ip'  => $request->getIPAddress(),
+                ]);
+                throw PageNotFoundException::forPageNotFound();
+            }
         }
     }
     // ==========================================================
@@ -278,16 +298,43 @@ class MasterDataController extends BaseController
     // FUNGSI-FUNGSI UNTUK UNIT KERJA
     // ==========================================================
 
+    private function resolveValidApproverUserId($rawId): ?int
+    {
+        if (empty($rawId) || !is_numeric($rawId)) {
+            return null;
+        }
+        $uid = (int) $rawId;
+        if ($uid <= 0) {
+            return null;
+        }
+        $userModel = new User();
+        $found = $userModel->select('id, role, status_pegawai')
+            ->where('id', $uid)
+            ->where('status_pegawai', 'aktif')
+            ->whereNotIn('role', ['taruna', 'alumni'])
+            ->first();
+
+        return $found ? $uid : null;
+    }
+
     public function unitKerja()
     {
         $unitKerjaModel = new UnitKerja();
+        $userModel = new User();
         $items = $unitKerjaModel->getUnitsWithUserCount();
+        $approverCandidates = $userModel->select('id, nama_lengkap, jabatan, unit')
+            ->where('status_pegawai', 'aktif')
+            ->whereNotIn('role', ['taruna', 'alumni'])
+            ->orderBy('nama_lengkap', 'ASC')
+            ->findAll();
+
         $data = [
-            'page_title'       => 'Master Unit Kerja',
-            'items'            => $items,
-            'hierarchySummary' => $unitKerjaModel->getHierarchyOverview($items),
-            'potentialParents' => $unitKerjaModel->getPotentialParentUnits(),
-            'validation'       => \Config\Services::validation()
+            'page_title'         => 'Master Unit Kerja',
+            'items'              => $items,
+            'hierarchySummary'   => $unitKerjaModel->getHierarchyOverview($items),
+            'potentialParents'   => $unitKerjaModel->getPotentialParentUnits(),
+            'approverCandidates' => $approverCandidates,
+            'validation'         => \Config\Services::validation()
         ];
         return view('admin/master/unit_kerja', $data);
     }
@@ -308,17 +355,43 @@ class MasterDataController extends BaseController
             $parentBagian = $parentRow['parent_unit'] ?? $parentBagian;
         }
 
+        $kepalaUnitRaw = $this->request->getPost('kepala_unit_id');
+        $kepalaUnitId  = $this->resolveValidApproverUserId($kepalaUnitRaw);
+        if (!empty($kepalaUnitRaw) && $kepalaUnitId === null) {
+            return redirect()->to('master-data/unit-kerja')->withInput()
+                ->with('error', 'Kepala unit yang dipilih tidak valid.');
+        }
+
+        $koordRaw = $this->request->getPost('koordinator_approver_id');
+        $koordId  = $this->resolveValidApproverUserId($koordRaw);
+        if (!empty($koordRaw) && $koordId === null) {
+            return redirect()->to('master-data/unit-kerja')->withInput()
+                ->with('error', 'Approver pengganti yang dipilih tidak valid.');
+        }
+
+        $isKetarunaan = $this->request->getPost('is_unit_ketarunaan') ? 1 : 0;
+
         $data = [
-            'nama_unit'      => trim((string) $this->request->getPost('nama_unit')),
-            'parent_unit'    => $parentBagian,
-            'parent_unit_id' => $parentUnitId,
+            'nama_unit'               => trim((string) $this->request->getPost('nama_unit')),
+            'parent_unit'             => $parentBagian,
+            'parent_unit_id'          => $parentUnitId,
+            'kepala_unit_id'          => $kepalaUnitId,
+            'koordinator_approver_id' => $koordId,
+            'is_unit_ketarunaan'      => $isKetarunaan,
         ];
 
         if (!$unitKerjaModel->save($data)) {
             return redirect()->to('master-data/unit-kerja')->withInput()
                 ->with('errors', $unitKerjaModel->errors());
         }
-        log_audit('CREATE', 'master_unit_kerja', $unitKerjaModel->getInsertID(), null, $data);
+        $newId = (int) $unitKerjaModel->getInsertID();
+        if ($isKetarunaan === 1) {
+            \Config\Database::connect()->table('unit_kerja')
+                ->where('id !=', $newId)
+                ->update(['is_unit_ketarunaan' => 0]);
+        }
+
+        log_audit('CREATE', 'master_unit_kerja', $newId, null, $data);
         return redirect()->to('master-data/unit-kerja')->with('success', 'Unit Kerja baru berhasil ditambahkan.');
     }
 
@@ -348,10 +421,29 @@ class MasterDataController extends BaseController
             $parentBagian = $parentRow['parent_unit'] ?? $parentBagian;
         }
 
+        $kepalaUnitRaw = $this->request->getPost('kepala_unit_id');
+        $kepalaUnitId  = $this->resolveValidApproverUserId($kepalaUnitRaw);
+        if (!empty($kepalaUnitRaw) && $kepalaUnitId === null) {
+            return redirect()->to('master-data/unit-kerja')->withInput()
+                ->with('error', 'Kepala unit yang dipilih tidak valid.');
+        }
+
+        $koordRaw = $this->request->getPost('koordinator_approver_id');
+        $koordId  = $this->resolveValidApproverUserId($koordRaw);
+        if (!empty($koordRaw) && $koordId === null) {
+            return redirect()->to('master-data/unit-kerja')->withInput()
+                ->with('error', 'Approver pengganti yang dipilih tidak valid.');
+        }
+
+        $isKetarunaan = $this->request->getPost('is_unit_ketarunaan') ? 1 : 0;
+
         $data = [
-            'nama_unit'      => $namaUnitBaru,
-            'parent_unit'    => $parentBagian,
-            'parent_unit_id' => $parentUnitId,
+            'nama_unit'               => $namaUnitBaru,
+            'parent_unit'             => $parentBagian,
+            'parent_unit_id'          => $parentUnitId,
+            'kepala_unit_id'          => $kepalaUnitId,
+            'koordinator_approver_id' => $koordId,
+            'is_unit_ketarunaan'      => $isKetarunaan,
         ];
 
         if (!$unitKerjaModel->update($id, $data)) {
@@ -365,6 +457,9 @@ class MasterDataController extends BaseController
         $db->table('users')->where('unit_id', $id)->set(['unit' => $namaUnitBaru])->update();
         if (in_array($parentBagian, ['aak', 'kuk'], true)) {
             $db->table('unit_kerja')->where('parent_unit_id', $id)->set(['parent_unit' => $parentBagian])->update();
+        }
+        if ($isKetarunaan === 1) {
+            $db->table('unit_kerja')->where('id !=', (int) $id)->update(['is_unit_ketarunaan' => 0]);
         }
 
         log_audit('UPDATE', 'master_unit_kerja', $id, null, $data);
@@ -1022,5 +1117,289 @@ class MasterDataController extends BaseController
             return redirect()->to('master-data/holidays')->with('success', 'Hari libur berhasil dihapus.');
         }
         return redirect()->to('master-data/holidays')->with('error', 'Gagal menghapus data.');
+    }
+
+    // ==========================================================
+    // MASTER SKALA BOBOT TUGAS TAMBAHAN REMUNERASI BLU
+    // ==========================================================
+
+    /**
+     * Halaman pengelolaan skala bobot tugas tambahan (ref_bobot_tugas_tambahan).
+     */
+    public function bobotTugasTambahan()
+    {
+        $bobotModel = new RefBobotTugasTambahanModel();
+        $items      = $bobotModel->orderBy('urutan_level', 'ASC')->orderBy('id', 'ASC')->findAll();
+
+        $usageCounts = [];
+        try {
+            $db   = \Config\Database::connect();
+            $rows = $db->table('tugas_tambahan_remunerasi')
+                ->select('kode_level, COUNT(*) AS total')
+                ->groupBy('kode_level')
+                ->get()
+                ->getResultArray();
+            foreach ($rows as $row) {
+                $usageCounts[(string) $row['kode_level']] = (int) $row['total'];
+            }
+        } catch (\Throwable $e) {
+            $usageCounts = [];
+        }
+
+        $maxItemCeiling = 1.50;
+        try {
+            $rawCeiling     = (new SettingModel())->getValue('remun_tt_max_bobot_item', '1.50');
+            $parsedCeiling  = (float) str_replace(',', '.', trim((string) $rawCeiling));
+            if ($parsedCeiling > 0) {
+                $maxItemCeiling = $parsedCeiling;
+            }
+        } catch (\Throwable $e) {
+            $maxItemCeiling = 1.50;
+        }
+
+        $activeItems       = array_values(array_filter($items, static fn(array $r): bool => (int) ($r['is_aktif'] ?? 0) === 1));
+        $activeBobots      = array_map(static fn(array $r): float => (float) ($r['bobot_maksimal'] ?? 0), $activeItems);
+        $defaultPiketItem  = null;
+        $exceedCeilingCount = 0;
+
+        foreach ($items as $item) {
+            if ((int) ($item['is_default_piket'] ?? 0) === 1) {
+                $defaultPiketItem = $item;
+            }
+            if ((int) ($item['is_aktif'] ?? 0) === 1 && (float) ($item['bobot_maksimal'] ?? 0) > $maxItemCeiling + 0.0001) {
+                $exceedCeilingCount++;
+            }
+        }
+
+        return view('admin/master/bobot_tugas_tambahan', [
+            'page_title'         => 'Master Skala Bobot Remunerasi',
+            'items'              => $items,
+            'usageCounts'        => $usageCounts,
+            'maxItemCeiling'     => $maxItemCeiling,
+            'activeCount'        => count($activeItems),
+            'totalCount'         => count($items),
+            'defaultPiketItem'   => $defaultPiketItem,
+            'minActiveBobot'     => !empty($activeBobots) ? min($activeBobots) : 0.0,
+            'maxActiveBobot'     => !empty($activeBobots) ? max($activeBobots) : 0.0,
+            'exceedCeilingCount' => $exceedCeilingCount,
+            'isSystemAdmin'      => hasRole('admin'),
+        ]);
+    }
+
+    /**
+     * Menyimpan level skala bobot tugas tambahan baru.
+     */
+    public function storeBobotTugasTambahan()
+    {
+        $parsed = $this->parseBobotInput($this->request->getPost(), true);
+        if (!empty($parsed['errors'])) {
+            return redirect()->to('master-data/bobot-tugas-tambahan')
+                ->withInput()
+                ->with('errors', $parsed['errors'])
+                ->with('show_modal', 'addBobotModal');
+        }
+
+        $data       = $parsed['data'];
+        $bobotModel = new RefBobotTugasTambahanModel();
+
+        if ($bobotModel->where('kode_level', $data['kode_level'])->first()) {
+            return redirect()->to('master-data/bobot-tugas-tambahan')
+                ->withInput()
+                ->with('errors', ['Kode level "' . $data['kode_level'] . '" sudah terdaftar. Gunakan kode lain.'])
+                ->with('show_modal', 'addBobotModal');
+        }
+
+        if ((int) $data['is_default_piket'] === 1) {
+            $data['is_aktif'] = 1;
+        }
+
+        $db = \Config\Database::connect();
+        try {
+            $db->transStart();
+            if ((int) $data['is_default_piket'] === 1) {
+                $db->table('ref_bobot_tugas_tambahan')->update(['is_default_piket' => 0]);
+            }
+            $bobotModel->insert($data);
+            $newId = (int) $bobotModel->getInsertID();
+            $db->transComplete();
+
+            if ($db->transStatus() === false) {
+                return redirect()->to('master-data/bobot-tugas-tambahan')
+                    ->withInput()
+                    ->with('error', 'Gagal menyimpan level skala bobot. Silakan coba lagi.');
+            }
+
+            log_audit('CREATE', 'ref_bobot_tugas_tambahan', $newId, null, $data);
+            return redirect()->to('master-data/bobot-tugas-tambahan')
+                ->with('success', 'Level skala bobot "' . $data['nama_level'] . '" berhasil ditambahkan.');
+        } catch (\Throwable $e) {
+            return redirect()->to('master-data/bobot-tugas-tambahan')
+                ->withInput()
+                ->with('error', 'Gagal menyimpan level skala bobot. Silakan coba lagi.');
+        }
+    }
+
+    /**
+     * Memperbarui level skala bobot yang sudah ada (kode_level bersifat tetap).
+     */
+    public function updateBobotTugasTambahan($id)
+    {
+        $bobotModel = new RefBobotTugasTambahanModel();
+        $existing   = $bobotModel->find((int) $id);
+        if (!$existing) {
+            return redirect()->to('master-data/bobot-tugas-tambahan')
+                ->with('error', 'Data level skala bobot tidak ditemukan.');
+        }
+
+        $parsed = $this->parseBobotInput($this->request->getPost(), false);
+        if (!empty($parsed['errors'])) {
+            return redirect()->to('master-data/bobot-tugas-tambahan')
+                ->withInput()
+                ->with('errors', $parsed['errors'])
+                ->with('edit_bobot_id', (int) $id)
+                ->with('show_modal', 'editBobotModal');
+        }
+
+        $data = $parsed['data'];
+        if ((int) $data['is_default_piket'] === 1) {
+            $data['is_aktif'] = 1;
+        }
+
+        if ((int) $data['is_aktif'] === 0) {
+            if ((int) ($existing['is_default_piket'] ?? 0) === 1 && (int) $data['is_default_piket'] === 0) {
+                return redirect()->to('master-data/bobot-tugas-tambahan')
+                    ->withInput()
+                    ->with('error', 'Pindahkan penanda default piket ke level lain sebelum menonaktifkan level ini.');
+            }
+            $otherActiveCount = $bobotModel->where('is_aktif', 1)->where('id !=', (int) $id)->countAllResults();
+            if ($otherActiveCount < 1) {
+                return redirect()->to('master-data/bobot-tugas-tambahan')
+                    ->withInput()
+                    ->with('error', 'Minimal harus ada 1 level skala bobot yang aktif.');
+            }
+        }
+
+        $db = \Config\Database::connect();
+        try {
+            $db->transStart();
+            if ((int) $data['is_default_piket'] === 1) {
+                $db->table('ref_bobot_tugas_tambahan')
+                    ->where('id !=', (int) $id)
+                    ->update(['is_default_piket' => 0]);
+            }
+            $bobotModel->update((int) $id, $data);
+            $db->transComplete();
+
+            if ($db->transStatus() === false) {
+                return redirect()->to('master-data/bobot-tugas-tambahan')
+                    ->withInput()
+                    ->with('error', 'Gagal memperbarui level skala bobot. Silakan coba lagi.');
+            }
+
+            log_audit('UPDATE', 'ref_bobot_tugas_tambahan', (int) $id, $existing, $data);
+            return redirect()->to('master-data/bobot-tugas-tambahan')
+                ->with('success', 'Level skala bobot "' . $data['nama_level'] . '" berhasil diperbarui.');
+        } catch (\Throwable $e) {
+            return redirect()->to('master-data/bobot-tugas-tambahan')
+                ->withInput()
+                ->with('error', 'Gagal memperbarui level skala bobot. Silakan coba lagi.');
+        }
+    }
+
+    /**
+     * Mengaktifkan atau menonaktifkan level skala bobot tanpa menghapus riwayat historis.
+     */
+    public function toggleBobotTugasTambahan($id)
+    {
+        $bobotModel = new RefBobotTugasTambahanModel();
+        $existing   = $bobotModel->find((int) $id);
+        if (!$existing) {
+            return redirect()->to('master-data/bobot-tugas-tambahan')
+                ->with('error', 'Data level skala bobot tidak ditemukan.');
+        }
+
+        $newStatus = ((int) ($existing['is_aktif'] ?? 0) === 1) ? 0 : 1;
+
+        if ($newStatus === 0) {
+            if ((int) ($existing['is_default_piket'] ?? 0) === 1) {
+                return redirect()->to('master-data/bobot-tugas-tambahan')
+                    ->with('error', 'Level bawaan tugas piket tidak dapat dinonaktifkan. Pindahkan penanda default piket terlebih dahulu.');
+            }
+
+            $otherActiveCount = $bobotModel->where('is_aktif', 1)->where('id !=', (int) $id)->countAllResults();
+            if ($otherActiveCount < 1) {
+                return redirect()->to('master-data/bobot-tugas-tambahan')
+                    ->with('error', 'Minimal harus ada 1 level skala bobot yang aktif.');
+            }
+        }
+
+        try {
+            $bobotModel->update((int) $id, ['is_aktif' => $newStatus]);
+            log_audit('UPDATE', 'ref_bobot_tugas_tambahan', (int) $id, ['is_aktif' => (int) $existing['is_aktif']], ['is_aktif' => $newStatus]);
+            $labelStatus = $newStatus === 1 ? 'diaktifkan' : 'dinonaktifkan';
+            return redirect()->to('master-data/bobot-tugas-tambahan')
+                ->with('success', 'Level "' . $existing['nama_level'] . '" berhasil ' . $labelStatus . '.');
+        } catch (\Throwable $e) {
+            return redirect()->to('master-data/bobot-tugas-tambahan')
+                ->with('error', 'Gagal mengubah status level skala bobot. Silakan coba lagi.');
+        }
+    }
+
+    /**
+     * Memvalidasi dan menormalkan input form skala bobot (termasuk angka desimal koma Indonesia).
+     */
+    private function parseBobotInput(array $post, bool $requireKode): array
+    {
+        $errors          = [];
+        $urutan          = (int) ($post['urutan_level'] ?? 0);
+        $namaLevel       = trim((string) ($post['nama_level'] ?? ''));
+        $kategoriPeran   = trim((string) ($post['kategori_peran'] ?? ''));
+        $contohPenugasan = trim((string) ($post['contoh_penugasan'] ?? ''));
+        $bobotRaw        = str_replace(',', '.', trim((string) ($post['bobot_maksimal'] ?? '')));
+        $isDefaultPiket  = !empty($post['is_default_piket']) ? 1 : 0;
+        $isAktif         = !empty($post['is_aktif']) ? 1 : 0;
+
+        $data = [];
+        if ($requireKode) {
+            $kodeLevel = strtoupper(trim((string) ($post['kode_level'] ?? '')));
+            if (!preg_match('/^[A-Z0-9_]{2,10}$/', $kodeLevel)) {
+                $errors[] = 'Kode level wajib berisi 2–10 karakter huruf kapital, angka, atau garis bawah (contoh: LVL_7).';
+            }
+            $data['kode_level'] = $kodeLevel;
+        }
+
+        if ($urutan < 1 || $urutan > 99) {
+            $errors[] = 'Urutan level harus berupa angka antara 1 sampai 99.';
+        }
+
+        if ($namaLevel === '' || mb_strlen($namaLevel) > 60) {
+            $errors[] = 'Nama level wajib diisi (maksimal 60 karakter).';
+        }
+
+        if ($kategoriPeran === '' || mb_strlen($kategoriPeran) > 100) {
+            $errors[] = 'Kategori peran wajib diisi (maksimal 100 karakter).';
+        }
+
+        if ($bobotRaw === '' || !is_numeric($bobotRaw)) {
+            $errors[] = 'Bobot maksimal wajib berupa angka yang valid.';
+        } else {
+            $bobotVal = round((float) $bobotRaw, 2);
+            if ($bobotVal < 0.05 || $bobotVal > 5.00) {
+                $errors[] = 'Bobot maksimal harus berada di antara 0,05% sampai 5,00%.';
+            }
+            $data['bobot_maksimal'] = number_format($bobotVal, 2, '.', '');
+        }
+
+        $data['urutan_level']     = $urutan;
+        $data['nama_level']       = $namaLevel;
+        $data['kategori_peran']   = $kategoriPeran;
+        $data['contoh_penugasan'] = $contohPenugasan !== '' ? $contohPenugasan : null;
+        $data['is_default_piket'] = $isDefaultPiket;
+        $data['is_aktif']         = $isAktif;
+
+        return [
+            'errors' => $errors,
+            'data'   => $data,
+        ];
     }
 }

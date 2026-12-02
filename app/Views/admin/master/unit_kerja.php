@@ -255,6 +255,7 @@ $summary = $hierarchySummary ?? [
     'kuk'      => ['label' => 'Bagian KUK', 'subtitle' => 'Keuangan, Umum & Kerjasama', 'unit_count' => 0, 'sub_unit_count' => 0, 'employee_count' => 0],
 ];
 $parentsList = $potentialParents ?? [];
+$approverList = $approverCandidates ?? [];
 ?>
 
 <?php if (session()->getFlashdata('success')): ?>
@@ -388,7 +389,10 @@ $parentsList = $potentialParents ?? [];
                         $stafBagian    = max(0, $jmlBinaan - $jmlDirect);
                         $protectedSubs = $isInduk ? ($bagianUnits + $bagianSubs) : $subUnitCount;
                         $parentText    = $parent === 'pimpinan' ? 'top manajemen pimpinan' : ($parent !== '' ? $parent : 'belum diatur');
-                        $searchVal     = strtolower(($item['nama_unit'] ?? '') . ' ' . $parentText . ' ' . $parentName . ($isInduk ? ' unit induk' : '') . ($isSubUnit ? ' kelompok kerja pokja' : ''));
+                        $kepalaNama    = trim((string) ($item['kepala_unit_nama'] ?? ''));
+                        $koordNama     = trim((string) ($item['koordinator_approver_nama'] ?? ''));
+                        $isKetarunaan  = !empty($item['is_unit_ketarunaan']);
+                        $searchVal     = strtolower(($item['nama_unit'] ?? '') . ' ' . $parentText . ' ' . $parentName . ' ' . $kepalaNama . ' ' . $koordNama . ($isInduk ? ' unit induk' : '') . ($isSubUnit ? ' kelompok kerja pokja' : '') . ($isKetarunaan ? ' piket ketarunaan' : ''));
                         ?>
                         <tr
                             class="unit-row <?= ($isInduk || $parent === 'pimpinan') ? 'row-induk' : '' ?>"
@@ -401,6 +405,9 @@ $parentsList = $potentialParents ?? [];
                                     <div class="uk-sub-unit-wrap">
                                         <div class="fw-semibold text-dark uk-body">
                                             <i class="bi bi-arrow-return-right text-secondary me-1" aria-hidden="true"></i><?= esc($item['nama_unit']) ?>
+                                            <?php if ($isKetarunaan): ?>
+                                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill ms-1 fw-semibold">Unit Piket Ketarunaan</span>
+                                            <?php endif; ?>
                                         </div>
                                         <div class="uk-meta">
                                             Kelompok Kerja di bawah <?= esc($parentName) ?> &middot; Pelaporan kinerja ke Katim
@@ -409,6 +416,9 @@ $parentsList = $potentialParents ?? [];
                                 <?php else: ?>
                                     <div class="<?= ($isInduk || $parent === 'pimpinan' || $subUnitCount > 0) ? 'fw-bold' : 'fw-semibold' ?> text-dark uk-body">
                                         <?= esc($item['nama_unit']) ?>
+                                        <?php if ($isKetarunaan): ?>
+                                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill ms-1 fw-semibold">Unit Piket Ketarunaan</span>
+                                        <?php endif; ?>
                                     </div>
                                     <?php if ($parent === 'pimpinan'): ?>
                                         <div class="uk-meta">Direktur &amp; Wakil Direktur</div>
@@ -421,6 +431,13 @@ $parentsList = $potentialParents ?? [];
                                             Membawahi <?= $subUnitCount ?> Kelompok Kerja (Pokja)
                                         </div>
                                     <?php endif; ?>
+                                <?php endif; ?>
+                                <?php if ($kepalaNama !== ''): ?>
+                                    <div class="uk-meta mt-1">
+                                        Kepala Unit: <span class="text-dark fw-semibold"><?= esc($kepalaNama) ?></span><?= $koordNama !== '' ? (' &middot; Pengganti: ' . esc($koordNama)) : '' ?>
+                                    </div>
+                                <?php elseif ($parent !== 'pimpinan'): ?>
+                                    <div class="uk-meta mt-1 text-warning-emphasis">Kepala Unit belum ditetapkan</div>
                                 <?php endif; ?>
                             </td>
                             <td class="text-center unit-parent">
@@ -509,7 +526,10 @@ $parentsList = $potentialParents ?? [];
                 $stafBagian    = max(0, $jmlBinaan - $jmlDirect);
                 $protectedSubs = $isInduk ? ($bagianUnits + $bagianSubs) : $subUnitCount;
                 $parentText    = $parent === 'pimpinan' ? 'top manajemen pimpinan' : ($parent !== '' ? $parent : 'belum diatur');
-                $searchVal     = strtolower(($item['nama_unit'] ?? '') . ' ' . $parentText . ' ' . $parentName . ($isInduk ? ' unit induk' : '') . ($isSubUnit ? ' kelompok kerja pokja' : ''));
+                $kepalaNama    = trim((string) ($item['kepala_unit_nama'] ?? ''));
+                $koordNama     = trim((string) ($item['koordinator_approver_nama'] ?? ''));
+                $isKetarunaan  = !empty($item['is_unit_ketarunaan']);
+                $searchVal     = strtolower(($item['nama_unit'] ?? '') . ' ' . $parentText . ' ' . $parentName . ' ' . $kepalaNama . ' ' . $koordNama . ($isInduk ? ' unit induk' : '') . ($isSubUnit ? ' kelompok kerja pokja' : '') . ($isKetarunaan ? ' piket ketarunaan' : ''));
                 ?>
                 <article
                     class="uk-mobile-card unit-mobile-item <?= ($isInduk || $parent === 'pimpinan') ? 'row-induk' : '' ?> <?= $isSubUnit ? 'row-subunit' : '' ?>"
@@ -524,6 +544,9 @@ $parentsList = $potentialParents ?? [];
                                 <?php endif; ?>
                                 <?= esc($item['nama_unit']) ?>
                             </div>
+                            <?php if ($isKetarunaan): ?>
+                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill mt-1 fw-semibold">Unit Piket Ketarunaan</span>
+                            <?php endif; ?>
                             <?php if ($parent === 'pimpinan'): ?>
                                 <div class="uk-meta">Direktur &amp; Wakil Direktur</div>
                             <?php elseif ($isInduk): ?>
@@ -532,6 +555,9 @@ $parentsList = $potentialParents ?? [];
                                 <div class="uk-meta">Kelompok Kerja di bawah <?= esc($parentName) ?></div>
                             <?php elseif ($subUnitCount > 0): ?>
                                 <div class="uk-meta tabular-nums">Membawahi <?= $subUnitCount ?> Kelompok Kerja (Pokja)</div>
+                            <?php endif; ?>
+                            <?php if ($kepalaNama !== ''): ?>
+                                <div class="uk-meta mt-1">Kepala Unit: <span class="text-dark fw-semibold"><?= esc($kepalaNama) ?></span></div>
                             <?php endif; ?>
                         </div>
                         <?php if ($parent === 'pimpinan'): ?>
@@ -613,7 +639,7 @@ $parentsList = $potentialParents ?? [];
                         </select>
                         <div class="uk-meta mt-1">Isi jika unit ini adalah Kelompok Kerja (Pokja) yang melapor ke Katim induknya.</div>
                     </div>
-                    <div class="mb-1">
+                    <div class="mb-3">
                         <label for="parent_unit" class="form-label fw-semibold text-dark uk-body mb-1">Penanggung Jawab</label>
                         <select name="parent_unit" id="parent_unit" class="form-select uk-control">
                             <option value="">-- Pilih Penanggung Jawab (Opsional) --</option>
@@ -622,6 +648,36 @@ $parentsList = $potentialParents ?? [];
                             <option value="kuk" <?= (old('parent_unit') === 'kuk') ? 'selected' : '' ?>>KUK (Bagian Keuangan, Umum &amp; Kerjasama)</option>
                         </select>
                         <div class="uk-meta mt-1">Menentukan pengelompokan unit, hirarki atasan, dan bukti LED.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="kepala_unit_id" class="form-label fw-semibold text-dark uk-body mb-1">Kepala Unit (Approver Tahap 1)</label>
+                        <select name="kepala_unit_id" id="kepala_unit_id" class="form-select uk-control">
+                            <option value="">-- Pilih Kepala Unit (Opsional) --</option>
+                            <?php foreach ($approverList as $ap): ?>
+                                <option value="<?= (int) $ap['id'] ?>" <?= ((string) old('kepala_unit_id') === (string) $ap['id']) ? 'selected' : '' ?>>
+                                    <?= esc($ap['nama_lengkap']) ?><?= !empty($ap['jabatan']) ? (' — ' . esc($ap['jabatan'])) : '' ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <div class="uk-meta mt-1">Pejabat yang memverifikasi penugasan lintas unit ke unit ini.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="koordinator_approver_id" class="form-label fw-semibold text-dark uk-body mb-1">Approver Pengganti / Koordinator (Opsional)</label>
+                        <select name="koordinator_approver_id" id="koordinator_approver_id" class="form-select uk-control">
+                            <option value="">-- Tidak Ada --</option>
+                            <?php foreach ($approverList as $ap): ?>
+                                <option value="<?= (int) $ap['id'] ?>" <?= ((string) old('koordinator_approver_id') === (string) $ap['id']) ? 'selected' : '' ?>>
+                                    <?= esc($ap['nama_lengkap']) ?><?= !empty($ap['jabatan']) ? (' — ' . esc($ap['jabatan'])) : '' ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <div class="uk-meta mt-1">Pejabat pengganti bila Kepala Unit berhalangan atau Koordinator Piket.</div>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="is_unit_ketarunaan" value="1" id="is_unit_ketarunaan" <?= old('is_unit_ketarunaan') ? 'checked' : '' ?>>
+                        <label class="form-check-label uk-body text-dark fw-semibold" for="is_unit_ketarunaan">
+                            Unit Pengelola Ketarunaan (Tujuan Otomatis Piket)
+                        </label>
                     </div>
                 </div>
                 <div class="modal-footer border-top px-4 py-3">
@@ -672,7 +728,7 @@ $parentsList = $potentialParents ?? [];
                                     <div class="uk-meta mt-1">Pilih Tim Substansi induk jika unit ini adalah Kelompok Kerja (Pokja).</div>
                                 </div>
                             <?php endif; ?>
-                            <div class="mb-1">
+                            <div class="mb-3">
                                 <label for="parent_unit_<?= $itemId ?>" class="form-label fw-semibold text-dark uk-body mb-1">Penanggung Jawab</label>
                                 <select name="parent_unit" id="parent_unit_<?= $itemId ?>" class="form-select uk-control">
                                     <option value="">-- Pilih Penanggung Jawab (Opsional) --</option>
@@ -680,6 +736,34 @@ $parentsList = $potentialParents ?? [];
                                     <option value="aak" <?= (($item['parent_unit'] ?? '') === 'aak') ? 'selected' : '' ?>>AAK (Bagian Administrasi Akademik &amp; Ketarunaan)</option>
                                     <option value="kuk" <?= (($item['parent_unit'] ?? '') === 'kuk') ? 'selected' : '' ?>>KUK (Bagian Keuangan, Umum &amp; Kerjasama)</option>
                                 </select>
+                            </div>
+                            <div class="mb-3">
+                                <label for="kepala_unit_id_<?= $itemId ?>" class="form-label fw-semibold text-dark uk-body mb-1">Kepala Unit (Approver Tahap 1)</label>
+                                <select name="kepala_unit_id" id="kepala_unit_id_<?= $itemId ?>" class="form-select uk-control">
+                                    <option value="">-- Pilih Kepala Unit (Opsional) --</option>
+                                    <?php foreach ($approverList as $ap): ?>
+                                        <option value="<?= (int) $ap['id'] ?>" <?= ((int) ($item['kepala_unit_id'] ?? 0) === (int) $ap['id']) ? 'selected' : '' ?>>
+                                            <?= esc($ap['nama_lengkap']) ?><?= !empty($ap['jabatan']) ? (' — ' . esc($ap['jabatan'])) : '' ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label for="koordinator_approver_id_<?= $itemId ?>" class="form-label fw-semibold text-dark uk-body mb-1">Approver Pengganti / Koordinator (Opsional)</label>
+                                <select name="koordinator_approver_id" id="koordinator_approver_id_<?= $itemId ?>" class="form-select uk-control">
+                                    <option value="">-- Tidak Ada --</option>
+                                    <?php foreach ($approverList as $ap): ?>
+                                        <option value="<?= (int) $ap['id'] ?>" <?= ((int) ($item['koordinator_approver_id'] ?? 0) === (int) $ap['id']) ? 'selected' : '' ?>>
+                                            <?= esc($ap['nama_lengkap']) ?><?= !empty($ap['jabatan']) ? (' — ' . esc($ap['jabatan'])) : '' ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="is_unit_ketarunaan" value="1" id="is_unit_ketarunaan_<?= $itemId ?>" <?= !empty($item['is_unit_ketarunaan']) ? 'checked' : '' ?>>
+                                <label class="form-check-label uk-body text-dark fw-semibold" for="is_unit_ketarunaan_<?= $itemId ?>">
+                                    Unit Pengelola Ketarunaan (Tujuan Otomatis Piket)
+                                </label>
                             </div>
                         </div>
                         <div class="modal-footer border-top px-4 py-3">

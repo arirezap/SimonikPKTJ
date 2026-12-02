@@ -1302,7 +1302,13 @@ function loadDetailPegawai(userId, nama, triggerEl) {
             // Tabel B: Tugas Tambahan
             const tambBody = document.getElementById('modalTableTambahanBody');
             const badgeTambahan = document.getElementById('modalBadgeScoreTambahan');
-            if (data.score_tambahan !== null) {
+            if (data.is_remun_mode) {
+                const bonusVal = Number(data.bonus_remunerasi || 0);
+                badgeTambahan.className = bonusVal > 0
+                    ? 'badge bg-success-subtle text-success-emphasis border border-success-subtle ecc-pill-badge'
+                    : 'badge bg-light ecc-text-muted-aa border ecc-pill-badge';
+                badgeTambahan.innerHTML = `Tambahan Remunerasi: <strong class="ms-1">+${escapeHtml(formatAngkaIndo(bonusVal))}%</strong>`;
+            } else if (data.score_tambahan !== null) {
                 badgeTambahan.className = 'badge bg-success-subtle text-success-emphasis border border-success-subtle ecc-pill-badge';
                 badgeTambahan.innerHTML = `Nilai: <strong class="ms-1">${escapeHtml(formatAngkaIndo(data.score_tambahan))}%</strong>`;
             } else if (data.tugas_tambahan && data.tugas_tambahan.length > 0) {
