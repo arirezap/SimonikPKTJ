@@ -247,6 +247,7 @@ $routes->group('', ['filter' => ['auth', 'employee_only']], function ($routes) {
     $routes->post('log-kegiatan/storeTugasTambahan', 'User\LogKegiatanController::storeTugasTambahan');
     $routes->post('log-kegiatan/hapusTugasTambahan', 'User\LogKegiatanController::hapusTugasTambahan');
     $routes->post('log-kegiatan/buka-kunci', 'User\LogKegiatanController::bukaKunci'); // [SUPERADMIN] Buka kunci laporan
+    $routes->post('log-kegiatan/buka-kunci-massal', 'User\LogKegiatanController::bukaKunciMassal'); // [SUPERADMIN] Buka kunci banyak tanggal sekaligus
 
     // --- Tugas Tambahan Remunerasi BLU (SK Direktur 2026) ---
     $routes->get('tugas-tambahan-remunerasi', 'User\TugasTambahanRemunerasiController::index');

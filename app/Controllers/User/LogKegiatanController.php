@@ -1584,6 +1584,195 @@ class LogKegiatanController extends BaseController
     }
 
     /**
+     * Membuka kunci laporan harian staf untuk banyak tanggal sekaligus (1 staf terpilih).
+     */
+    public function bukaKunciMassal()
+    {
+        $targetUserId = (int) $this->request->getPost('target_user_id');
+        $rawTanggalList = $this->request->getPost('tanggal_list');
+
+        if (is_string($rawTanggalList)) {
+            $decoded = json_decode($rawTanggalList, true);
+            $rawTanggalList = is_array($decoded) ? $decoded : explode(',', $rawTanggalList);
+        }
+
+        $tanggalList = [];
+        if (is_array($rawTanggalList)) {
+            foreach ($rawTanggalList as $tgl) {
+                $tglClean = trim((string) $tgl);
+                if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $tglClean) && strtotime($tglClean) !== false) {
+                    $tanggalList[$tglClean] = $tglClean;
+                }
+            }
+        }
+        $tanggalList = array_values($tanggalList);
+        sort($tanggalList);
+
+        if ($targetUserId <= 0 || empty($tanggalList)) {
+            return $this->response->setJSON([
+                'success'   => false,
+                'message'   => 'Pilih minimal 1 tanggal laporan.',
+                'csrf_hash' => csrf_hash(),
+            ]);
+        }
+
+        helper(['notification']);
+        $currentUserId  = session()->get('id') ?? session()->get('user_id');
+        $logModel       = new LogKegiatanHarian();
+        $logTambahanModel = new LogTugasTambahan();
+        $userModel      = new User();
+        $selectUserCols = 'id, nama_lengkap, nip, username, role, unit, status_pegawai, tmt_selesai, dispensasi_lampau_sampai, atasan_id';
+
+        $currentUser = $userModel->select($selectUserCols)->find($currentUserId);
+        if (!$currentUser) {
+            return $this->response->setJSON([
+                'success'   => false,
+                'message'   => 'Sesi telah berakhir.',
+                'csrf_hash' => csrf_hash(),
+            ]);
+        }
+
+        $targetUser = $userModel->select($selectUserCols)->find($targetUserId);
+        if (!$targetUser) {
+            return $this->response->setJSON([
+                'success'   => false,
+                'message'   => 'Staf tidak ditemukan.',
+                'csrf_hash' => csrf_hash(),
+            ]);
+        }
+
+        // Validasi otorisasi untuk setiap periode bulan/tahun dari tanggal yang dipilih
+        $checkedPeriods = [];
+        foreach ($tanggalList as $tgl) {
+            $ts = strtotime($tgl);
+            $revBulan = (int) date('n', $ts);
+            $revTahun = (int) date('Y', $ts);
+            $periodKey = $revTahun . '-' . $revBulan;
+            if (!isset($checkedPeriods[$periodKey])) {
+                if (!PenilaianKinerjaPolicy::canOpenRevision($currentUser, $targetUser, $revBulan, $revTahun)) {
+                    return $this->response->setJSON([
+                        'success'   => false,
+                        'message'   => 'Akses ditolak. Izin revisi hanya untuk atasan langsung atau pimpinan.',
+                        'csrf_hash' => csrf_hash(),
+                    ]);
+                }
+                $checkedPeriods[$periodKey] = true;
+            }
+        }
+
+        $existingData = $logModel->where('user_id', $targetUserId)
+                                 ->whereIn('tanggal_kegiatan', $tanggalList)
+                                 ->findAll();
+        $existingTambahan = $logTambahanModel->where('user_id', $targetUserId)
+                                             ->whereIn('tanggal_kegiatan', $tanggalList)
+                                             ->findAll();
+
+        $validDatesMap = [];
+        foreach ($existingData as $row) {
+            if (!empty($row['tanggal_kegiatan'])) {
+                $validDatesMap[$row['tanggal_kegiatan']] = true;
+            }
+        }
+        foreach ($existingTambahan as $row) {
+            if (!empty($row['tanggal_kegiatan'])) {
+                $validDatesMap[$row['tanggal_kegiatan']] = true;
+            }
+        }
+        $validDates = array_keys($validDatesMap);
+        sort($validDates);
+
+        if (empty($validDates)) {
+            return $this->response->setJSON([
+                'success'   => false,
+                'message'   => 'Tidak ada laporan pada tanggal yang dipilih.',
+                'csrf_hash' => csrf_hash(),
+            ]);
+        }
+
+        $db = \Config\Database::connect();
+        $db->transStart();
+
+        try {
+            $logModel->where('user_id', $targetUserId)
+                     ->whereIn('tanggal_kegiatan', $validDates)
+                     ->set(['status' => 'draft'])
+                     ->update();
+
+            $logTambahanModel->where('user_id', $targetUserId)
+                             ->whereIn('tanggal_kegiatan', $validDates)
+                             ->set([
+                                 'status'           => 'draft',
+                                 'status_approval'  => 'menunggu_persetujuan',
+                                 'nilai_capaian'    => null,
+                                 'status_penilaian' => null,
+                             ])
+                             ->update();
+
+            $db->transComplete();
+
+            if ($db->transStatus() === false) {
+                return $this->response->setJSON([
+                    'success'   => false,
+                    'message'   => 'Gagal memberikan izin revisi. Silakan coba lagi.',
+                    'csrf_hash' => csrf_hash(),
+                ]);
+            }
+
+            $stafNama = $targetUser['nama'] ?? $targetUser['nama_lengkap'] ?? 'Staf';
+            $jumlahTanggal = count($validDates);
+
+            if (function_exists('log_audit')) {
+                $oldValues = [
+                    'tanggal_list'    => $validDates,
+                    'jumlah_tanggal'  => $jumlahTanggal,
+                    'jumlah_pokok'    => count($existingData),
+                    'jumlah_tambahan' => count($existingTambahan),
+                ];
+                $newValues = [
+                    'tanggal_list'   => $validDates,
+                    'jumlah_tanggal' => $jumlahTanggal,
+                    'staf'           => $stafNama,
+                    'status_baru'    => 'draft',
+                    'dibuka_oleh'    => session()->get('nama') ?? session()->get('nama_lengkap'),
+                ];
+                log_audit('UNLOCK_LAPORAN', 'log_kegiatan_harian', $targetUserId, $oldValues, $newValues);
+            }
+
+            if (function_exists('send_notification')) {
+                try {
+                    $formattedDates = array_map(static fn($d) => date('d M Y', strtotime($d)), array_slice($validDates, 0, 5));
+                    $ringkasTanggal = implode(', ', $formattedDates);
+                    if ($jumlahTanggal > 5) {
+                        $ringkasTanggal .= ' (+' . ($jumlahTanggal - 5) . ' tanggal lainnya)';
+                    }
+                    send_notification(
+                        $targetUserId,
+                        'Laporan Dibuka untuk Revisi',
+                        "Laporan harian Anda untuk {$jumlahTanggal} tanggal ({$ringkasTanggal}) telah dibuka kembali untuk direvisi. Silakan perbarui dan kirim ulang laporan Anda.",
+                        site_url('log-kegiatan')
+                    );
+                } catch (\Throwable $e) {
+                    log_message('error', '[LogKegiatanController::bukaKunciMassal:notification] ' . $e->getMessage() . ' | TargetUser: ' . $targetUserId);
+                }
+            }
+
+            return $this->response->setJSON([
+                'success'   => true,
+                'message'   => "Izin revisi {$jumlahTanggal} tanggal laporan {$stafNama} berhasil dibuka.",
+                'csrf_hash' => csrf_hash(),
+            ]);
+        } catch (\Throwable $e) {
+            try { @$db->transRollback(); } catch (\Throwable $t) {}
+            log_message('error', '[LogKegiatanController::bukaKunciMassal] ' . $e->getMessage() . ' | TargetUser: ' . $targetUserId);
+            return $this->response->setJSON([
+                'success'   => false,
+                'message'   => 'Gagal memberikan izin revisi. Silakan coba lagi.',
+                'csrf_hash' => csrf_hash(),
+            ]);
+        }
+    }
+
+    /**
      * Helper untuk mengecek apakah tanggal kegiatan terkunci oleh kebijakan batas waktu sistem
      * @return array ['is_locked' => bool, 'reason' => string]
      */

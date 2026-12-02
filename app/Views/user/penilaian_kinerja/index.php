@@ -424,6 +424,24 @@
     .heatmap-day-cell.is-draft.is-tanggal-merah .day-num {
         color: #dc2626 !important;
     }
+    .is-bulk-revisi-mode .heatmap-day-cell.is-bulk-disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+        pointer-events: none;
+    }
+    .is-bulk-revisi-mode .heatmap-day-cell.is-bulk-eligible {
+        box-shadow: inset 0 0 0 2px rgba(217, 119, 6, 0.45);
+    }
+    .is-bulk-revisi-mode .heatmap-day-cell.is-bulk-selected {
+        background-color: #fef3c7 !important;
+        border-color: #d97706 !important;
+        box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.25) !important;
+        color: #78350f !important;
+    }
+    .is-bulk-revisi-mode .heatmap-day-cell.is-bulk-selected .day-num,
+    .is-bulk-revisi-mode .heatmap-day-cell.is-bulk-selected .badge-count {
+        color: #92400e !important;
+    }
 
     .heatmap-day-cell .day-header {
         display: flex;
@@ -1793,6 +1811,21 @@ $remunStaf = is_array($remun_staf ?? null) ? $remun_staf : ['approved_items' => 
                                 </form>
 
                                 <?php if (!empty($is_heatmap_hidden)): ?>
+                                    <?php
+                                        $canManageTableRevisi = (hasAnyRole(['admin', 'direktur']) || !empty($is_atasan) || !empty($is_penilai));
+                                        $bulkTableDates = [];
+                                        if ($canManageTableRevisi && !empty($staf_id_terpilih) && !empty($log_harian_staf)) {
+                                            foreach ($log_harian_staf as $lItem) {
+                                                $lStatus = $lItem['status'] ?? 'terkirim';
+                                                $lTgl = $lItem['tanggal_kegiatan'] ?? '';
+                                                if ($lTgl !== '' && ($lStatus === 'terkirim' || $lStatus === 'disetujui')) {
+                                                    $lTs = strtotime($lTgl);
+                                                    $bulkTableDates[$lTgl] = $lTs ? date('d/m/Y', $lTs) : $lTgl;
+                                                }
+                                            }
+                                            ksort($bulkTableDates);
+                                        }
+                                    ?>
                                     <!-- TABEL LAPORAN KEGIATAN HARIAN STAF -->
                                     <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4 bento-stagger bento-stagger-3">
                                         <div class="card-header bg-white py-3 px-3 px-md-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -1804,9 +1837,19 @@ $remunStaf = is_array($remun_staf ?? null) ? $remun_staf : ['approved_items' => 
                                                     Periode: <?= esc($bulan_indo[$bulan_terpilih - 1] ?? '') ?> <?= esc($tahun_terpilih) ?>
                                                 </span>
                                             </div>
-                                            <span class="badge bg-light text-dark border rounded-pill px-3 py-1 num-tabular">
-                                                Total: <strong><?= count($log_harian_staf) ?></strong> Kegiatan
-                                            </span>
+                                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                                <?php if (!empty($bulkTableDates)): ?>
+                                                    <button type="button"
+                                                        class="btn btn-sm btn-outline-warning text-dark fw-semibold rounded-pill px-3 py-1 btn-tactile"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#modalBulkRevisiTanggal">
+                                                        Pilih Banyak Tanggal
+                                                    </button>
+                                                <?php endif; ?>
+                                                <span class="badge bg-light text-dark border rounded-pill px-3 py-1 num-tabular">
+                                                    Total: <strong><?= count($log_harian_staf) ?></strong> Kegiatan
+                                                </span>
+                                            </div>
                                         </div>
                                         <div class="card-body p-0">
                                             <?php if (empty($log_harian_staf)): ?>
@@ -1920,6 +1963,7 @@ $remunStaf = is_array($remun_staf ?? null) ? $remun_staf : ['approved_items' => 
                                         'bulanNama'            => $bulan_indo[$bulan_terpilih - 1] ?? '',
                                         'tahunTerpilih'        => $tahun_terpilih,
                                         'formatDisplayDecimal' => $formatDisplayDecimal,
+                                        'canManageRevisi'      => (hasAnyRole(['admin', 'direktur']) || !empty($is_atasan) || !empty($is_penilai)),
                                     ]) ?>
                                 <?php endif; ?>
                             <?php endif; ?>
@@ -2017,6 +2061,46 @@ $remunStaf = is_array($remun_staf ?? null) ? $remun_staf : ['approved_items' => 
         </div>
     </div>
 </div>
+
+<?php if (!empty($is_heatmap_hidden) && !empty($bulkTableDates)): ?>
+<!-- MODAL PILIH BANYAK TANGGAL REVISI (MODE TABEL) -->
+<div class="modal fade" id="modalBulkRevisiTanggal" tabindex="-1" aria-labelledby="modalBulkRevisiTanggalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-light border-bottom px-3 px-md-4 py-3">
+                <div>
+                    <h2 class="h5 modal-title fw-bold text-dark mb-0" id="modalBulkRevisiTanggalLabel">Izinkan Revisi Banyak Tanggal</h2>
+                    <small class="ecc-text-muted-aa d-block mt-1">Pilih tanggal laporan yang akan dikembalikan ke draf.</small>
+                </div>
+                <button type="button" class="btn-close btn-tactile" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body p-3 p-md-4">
+                <div class="d-flex justify-content-between align-items-center mb-3 gap-2">
+                    <span class="small fw-semibold text-dark" id="modalBulkRevisiCountText">0 tanggal dipilih</span>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-sm btn-light border rounded-pill px-3 py-1 fw-semibold" id="btnModalBulkSelectAll">Pilih Semua</button>
+                        <button type="button" class="btn btn-sm btn-light border rounded-pill px-3 py-1 fw-semibold" id="btnModalBulkClear">Bersihkan</button>
+                    </div>
+                </div>
+                <div class="list-group rounded-4">
+                    <?php foreach ($bulkTableDates as $rawDate => $dispDate): ?>
+                        <label class="list-group-item d-flex align-items-center gap-3 py-2 px-3" style="cursor: pointer;">
+                            <input class="form-check-input flex-shrink-0 bulk-revisi-table-checkbox m-0" type="checkbox" value="<?= esc($rawDate) ?>">
+                            <span class="fw-semibold text-dark num-tabular"><?= esc($dispDate) ?></span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+            <div class="modal-footer bg-light border-top d-flex justify-content-between align-items-center px-3 px-md-4 py-2">
+                <button type="button" class="btn btn-secondary rounded-pill px-4 fw-semibold btn-tactile" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-warning text-dark rounded-pill px-4 fw-bold btn-tactile" id="btnModalBulkRevisiSubmit" data-staf-id="<?= esc($staf_id_terpilih) ?>" disabled>
+                    Izinkan Revisi
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
 
 <?= $this->endSection() ?>
 
@@ -2861,7 +2945,199 @@ $remunStaf = is_array($remun_staf ?? null) ? $remun_staf : ['approved_items' => 
 
         $(document).on('click', '.heatmap-day-cell', function(e) {
             e.preventDefault();
-            populateModalFromCell($(this));
+            const cell = $(this);
+            const stafCard = cell.closest('#heatmapStafCard');
+            if (stafCard.length && stafCard.hasClass('is-bulk-revisi-mode')) {
+                if (!cell.hasClass('is-bulk-eligible')) return;
+                cell.toggleClass('is-bulk-selected');
+                updateBulkHeatmapUI();
+                return;
+            }
+            populateModalFromCell(cell);
+        });
+
+        function updateBulkHeatmapUI() {
+            const stafCard = $('#heatmapStafCard');
+            if (!stafCard.length) return;
+            const selectedCount = stafCard.find('.heatmap-day-cell.is-bulk-selected').length;
+            $('#bulkRevisiCountText').text(`Klik tanggal pada kalender untuk memilih (${selectedCount} dipilih).`);
+            const submitBtn = $('#btnBulkRevisiSubmit');
+            submitBtn.prop('disabled', selectedCount === 0);
+            submitBtn.text(selectedCount > 0 ? `Izinkan Revisi (${selectedCount})` : 'Izinkan Revisi');
+        }
+
+        function setBulkHeatmapMode(enabled) {
+            const stafCard = $('#heatmapStafCard');
+            if (!stafCard.length) return;
+            const toolbar = $('#bulkRevisiToolbar');
+            const toggleBtn = $('#btnToggleBulkRevisi');
+            const cells = stafCard.find('.heatmap-day-cell');
+
+            if (enabled) {
+                stafCard.addClass('is-bulk-revisi-mode');
+                toolbar.removeClass('d-none');
+                toggleBtn.addClass('d-none');
+                cells.each(function() {
+                    const c = $(this);
+                    const hasTerkirim = c.attr('data-has-terkirim') === '1';
+                    const isRevisi = c.attr('data-is-revisi') === '1';
+                    c.removeClass('is-bulk-selected is-bulk-eligible is-bulk-disabled');
+                    if (hasTerkirim && !isRevisi) {
+                        c.addClass('is-bulk-eligible');
+                    } else {
+                        c.addClass('is-bulk-disabled');
+                    }
+                });
+                updateBulkHeatmapUI();
+            } else {
+                stafCard.removeClass('is-bulk-revisi-mode');
+                toolbar.addClass('d-none');
+                toggleBtn.removeClass('d-none');
+                cells.removeClass('is-bulk-selected is-bulk-eligible is-bulk-disabled');
+            }
+        }
+
+        $(document).on('click', '#btnToggleBulkRevisi', function(e) {
+            e.preventDefault();
+            setBulkHeatmapMode(true);
+        });
+
+        $(document).on('click', '#btnBulkRevisiCancel', function(e) {
+            e.preventDefault();
+            setBulkHeatmapMode(false);
+        });
+
+        $(document).on('click', '#btnBulkRevisiSelectAll', function(e) {
+            e.preventDefault();
+            $('#heatmapStafCard .heatmap-day-cell.is-bulk-eligible').addClass('is-bulk-selected');
+            updateBulkHeatmapUI();
+        });
+
+        $(document).on('click', '#btnBulkRevisiClear', function(e) {
+            e.preventDefault();
+            $('#heatmapStafCard .heatmap-day-cell.is-bulk-selected').removeClass('is-bulk-selected');
+            updateBulkHeatmapUI();
+        });
+
+        function executeBukaKunciMassal(stafId, tanggalList) {
+            if (!stafId || !tanggalList || !tanggalList.length) {
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire('Pilih Tanggal', 'Pilih minimal 1 tanggal laporan.', 'warning');
+                } else {
+                    alert('Pilih minimal 1 tanggal laporan.');
+                }
+                return;
+            }
+
+            const csrfName = '<?= csrf_token() ?>';
+            const csrfToken = $('input[name="' + csrfName + '"]').first().val() || $('input[name="csrf_test_name"]').val();
+            const count = tanggalList.length;
+
+            function submitRequest() {
+                $.ajax({
+                    url: '<?= site_url('log-kegiatan/buka-kunci-massal') ?>',
+                    type: 'POST',
+                    data: {
+                        target_user_id: stafId,
+                        tanggal_list: tanggalList,
+                        [csrfName]: csrfToken
+                    },
+                    dataType: 'json',
+                    success: function(response) {
+                        if (response.csrf_hash) {
+                            $('input[name="' + csrfName + '"]').val(response.csrf_hash);
+                            $('input[name="csrf_test_name"]').val(response.csrf_hash);
+                        }
+                        if (response.success) {
+                            if (typeof Swal !== 'undefined') {
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: 'Berhasil',
+                                    text: response.message,
+                                    timer: 2000,
+                                    showConfirmButton: false
+                                }).then(() => { location.reload(); });
+                            } else {
+                                alert(response.message);
+                                location.reload();
+                            }
+                        } else if (typeof Swal !== 'undefined') {
+                            Swal.fire('Gagal', response.message || 'Gagal memproses permintaan.', 'error');
+                        } else {
+                            alert(response.message || 'Gagal memproses permintaan.');
+                        }
+                    },
+                    error: function() {
+                        if (typeof Swal !== 'undefined') {
+                            Swal.fire('Gagal', 'Terjadi kendala. Silakan coba lagi.', 'error');
+                        } else {
+                            alert('Terjadi kendala. Silakan coba lagi.');
+                        }
+                    }
+                });
+            }
+
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    title: 'Izinkan Revisi Laporan?',
+                    html: `Sebanyak <strong>${count} tanggal</strong> laporan akan dikembalikan ke draf untuk direvisi staf.`,
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d97706',
+                    cancelButtonColor: '#475569',
+                    confirmButtonText: 'Ya, Izinkan',
+                    cancelButtonText: 'Batal',
+                    reverseButtons: true
+                }).then((result) => {
+                    if (result.isConfirmed) submitRequest();
+                });
+            } else if (confirm(`Sebanyak ${count} tanggal laporan akan dikembalikan ke draf untuk direvisi staf. Lanjutkan?`)) {
+                submitRequest();
+            }
+        }
+
+        $(document).on('click', '#btnBulkRevisiSubmit', function(e) {
+            e.preventDefault();
+            const stafId = $('#btnToggleBulkRevisi').data('staf-id') || $('#btnToggleBulkRevisi').attr('data-staf-id');
+            const selectedDates = [];
+            $('#heatmapStafCard .heatmap-day-cell.is-bulk-selected').each(function() {
+                const tgl = $(this).attr('data-tanggal');
+                if (tgl) selectedDates.push(tgl);
+            });
+            executeBukaKunciMassal(stafId, selectedDates);
+        });
+
+        function updateModalBulkTableUI() {
+            const count = $('.bulk-revisi-table-checkbox:checked').length;
+            $('#modalBulkRevisiCountText').text(`${count} tanggal dipilih`);
+            const submitBtn = $('#btnModalBulkRevisiSubmit');
+            submitBtn.prop('disabled', count === 0);
+            submitBtn.text(count > 0 ? `Izinkan Revisi (${count})` : 'Izinkan Revisi');
+        }
+
+        $(document).on('change', '.bulk-revisi-table-checkbox', updateModalBulkTableUI);
+
+        $(document).on('click', '#btnModalBulkSelectAll', function(e) {
+            e.preventDefault();
+            $('.bulk-revisi-table-checkbox').prop('checked', true);
+            updateModalBulkTableUI();
+        });
+
+        $(document).on('click', '#btnModalBulkClear', function(e) {
+            e.preventDefault();
+            $('.bulk-revisi-table-checkbox').prop('checked', false);
+            updateModalBulkTableUI();
+        });
+
+        $(document).on('click', '#btnModalBulkRevisiSubmit', function(e) {
+            e.preventDefault();
+            const stafId = $(this).data('staf-id') || $(this).attr('data-staf-id');
+            const selectedDates = [];
+            $('.bulk-revisi-table-checkbox:checked').each(function() {
+                const val = $(this).val();
+                if (val) selectedDates.push(val);
+            });
+            executeBukaKunciMassal(stafId, selectedDates);
         });
 
         $('#modalDetailLogTanggal').on('hidden.bs.modal', function() {

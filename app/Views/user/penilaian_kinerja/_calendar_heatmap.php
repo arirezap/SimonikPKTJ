@@ -14,15 +14,24 @@
 if (empty($heatmap)) {
     return;
 }
-$isStaf     = !empty($isStaf);
-$stafIdAttr = $isStaf ? (string) ($stafId ?? '') : '';
+$isStaf          = !empty($isStaf);
+$stafIdAttr      = $isStaf ? (string) ($stafId ?? '') : '';
+$canManageRevisi = $isStaf && !empty($canManageRevisi) && !empty($stafIdAttr);
+$eligibleRevisiCount = 0;
+if ($canManageRevisi && !empty($heatmap['days'])) {
+    foreach ($heatmap['days'] as $dItem) {
+        if (!empty($dItem['has_terkirim']) && empty($dItem['is_revisi_aktif'])) {
+            $eligibleRevisiCount++;
+        }
+    }
+}
 $badgeCls   = $isStaf
     ? 'bg-success-subtle text-success-emphasis border border-success-subtle'
     : 'bg-primary-subtle text-primary-emphasis border border-primary-subtle';
 $badgeText  = $isStaf ? 'Kalender Aktivitas Staf' : 'Kalender Aktivitas Saya';
 $headingTxt = $isStaf ? 'Distribusi & Konsistensi Kerja Harian Staf' : 'Distribusi & Konsistensi Kerja Harian';
 ?>
-<div class="calendar-heatmap-card mb-4 bento-stagger bento-stagger-3">
+<div class="calendar-heatmap-card mb-4 bento-stagger bento-stagger-3" id="<?= $isStaf ? 'heatmapStafCard' : 'heatmapSendiriCard' ?>">
     <div class="d-flex justify-content-between align-items-stretch align-items-lg-center flex-column flex-lg-row gap-3 mb-3">
         <div>
             <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -32,6 +41,14 @@ $headingTxt = $isStaf ? 'Distribusi & Konsistensi Kerja Harian Staf' : 'Distribu
                 <span class="ecc-text-muted-aa small fw-semibold">
                     Periode: <?= esc($bulanNama) ?> <?= esc($tahunTerpilih) ?>
                 </span>
+                <?php if ($canManageRevisi && $eligibleRevisiCount > 0): ?>
+                    <button type="button"
+                        class="btn btn-sm btn-outline-warning text-dark fw-semibold rounded-pill px-3 py-1 btn-tactile"
+                        id="btnToggleBulkRevisi"
+                        data-staf-id="<?= esc($stafIdAttr) ?>">
+                        Pilih Banyak Tanggal
+                    </button>
+                <?php endif; ?>
             </div>
             <h3 class="h6 fw-bold text-dark mb-0 mt-2">
                 <?= esc($headingTxt) ?>
@@ -52,6 +69,31 @@ $headingTxt = $isStaf ? 'Distribusi & Konsistensi Kerja Harian Staf' : 'Distribu
             </div>
         </div>
     </div>
+
+    <?php if ($canManageRevisi && $eligibleRevisiCount > 0): ?>
+        <div id="bulkRevisiToolbar" class="bg-warning-subtle border border-warning-subtle rounded-4 p-3 mb-3 d-none" aria-live="polite">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
+                <div>
+                    <div class="fw-bold text-dark small">Mode Pilih Banyak Tanggal</div>
+                    <div class="ecc-text-muted-aa small" id="bulkRevisiCountText">Klik tanggal pada kalender untuk memilih (0 dipilih).</div>
+                </div>
+                <div class="d-flex align-items-center flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm btn-light border rounded-pill px-3 py-1 fw-semibold btn-tactile" id="btnBulkRevisiSelectAll">
+                        Pilih Semua
+                    </button>
+                    <button type="button" class="btn btn-sm btn-light border rounded-pill px-3 py-1 fw-semibold btn-tactile" id="btnBulkRevisiClear">
+                        Bersihkan
+                    </button>
+                    <button type="button" class="btn btn-sm btn-warning text-dark rounded-pill px-3 py-1 fw-bold btn-tactile" id="btnBulkRevisiSubmit" disabled>
+                        Izinkan Revisi
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 fw-semibold btn-tactile" id="btnBulkRevisiCancel">
+                        Batal
+                    </button>
+                </div>
+            </div>
+        </div>
+    <?php endif; ?>
 
     <div class="calendar-heatmap-grid mb-3">
         <div class="calendar-header-cell">Sen</div>
