@@ -152,10 +152,10 @@ $statusCurrentMeta = static function (string $status): array {
 };
 
 $kategoriLabels = [
-    'REGULER'             => 'Tugas Reguler',
-    'PIKET_PEMBINA'       => 'Piket Pembina',
-    'PIKET_PERWIRA_DINAS' => 'Piket Perwira Dinas',
-    'PIKET_PERWIRA_JAGA'  => 'Piket Perwira Jaga',
+    'REGULER'             => 'Tugas Tambahan',
+    'PIKET_PEMBINA'       => 'Tugas Tambahan',
+    'PIKET_PERWIRA_DINAS' => 'Tugas Tambahan',
+    'PIKET_PERWIRA_JAGA'  => 'Tugas Tambahan',
 ];
 
 $formatBobot = static fn ($val): string => number_format((float) $val, 2, ',', '.') . '%';
@@ -378,11 +378,22 @@ $renderQueueRows = static function (array $rows, string $stageKey) use ($kategor
                 <i class="bi bi-book" aria-hidden="true"></i>
                 <span>Panduan Penilai</span>
             </button>
-            <a href="<?= site_url('tugas-tambahan-remunerasi') ?>" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-2 fw-semibold btn-tactile">
-                Pengajuan Saya
-            </a>
         </div>
     </div>
+
+    <nav class="mb-3" aria-label="Navigasi Tugas Tambahan Remunerasi">
+        <div class="nav d-inline-flex flex-wrap gap-1 p-1 rounded-pill" style="background-color: #f1f5f9;">
+            <a class="nav-link rounded-pill px-3 py-2 fw-semibold small text-secondary text-decoration-none" href="<?= site_url('tugas-tambahan-remunerasi') ?>">
+                Pengajuan Saya
+            </a>
+            <a class="nav-link rounded-pill px-3 py-2 fw-semibold small bg-white text-primary shadow-sm text-decoration-none d-inline-flex align-items-center gap-2" href="<?= site_url('tugas-tambahan-remunerasi/persetujuan') ?>" aria-current="page">
+                <span>Persetujuan Tugas Tambahan</span>
+                <?php if (($count1 + $count2) > 0): ?>
+                    <span class="badge bg-primary text-white rounded-pill num-tabular"><?= $count1 + $count2 ?></span>
+                <?php endif; ?>
+            </a>
+        </div>
+    </nav>
 
     <!-- TOOLBAR FILTER & PENCARIAN (8-Point Grid) -->
     <div class="ttr-card p-3 mb-3">
@@ -406,19 +417,11 @@ $renderQueueRows = static function (array $rows, string $stageKey) use ($kategor
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="col-12 col-md-3">
-                <label for="filterKategoriPersetujuan" class="form-label small fw-semibold text-secondary mb-1">Kategori Tugas</label>
-                <select name="kategori" id="filterKategoriPersetujuan" class="form-select form-select-sm rounded-3" onchange="this.form.submit()">
-                    <option value="ALL" <?= $filterKatAktif === 'ALL' ? 'selected' : '' ?>>Semua Kategori</option>
-                    <option value="PIKET" <?= $filterKatAktif === 'PIKET' ? 'selected' : '' ?>>Piket Ketarunaan</option>
-                    <option value="REGULER" <?= $filterKatAktif === 'REGULER' ? 'selected' : '' ?>>Tugas Reguler</option>
-                </select>
-            </div>
-            <div class="col-12 col-md-3">
+            <div class="col-12 col-md-5">
                 <label for="filterSearchPersetujuan" class="form-label small fw-semibold text-secondary mb-1">Cari Staf / Kegiatan</label>
                 <input type="search" name="q" id="filterSearchPersetujuan" class="form-control form-control-sm rounded-3" value="<?= esc($filterSearchVal) ?>" placeholder="Nama staf, judul, atau no. surat...">
             </div>
-            <div class="col-12 col-md-2 d-flex gap-2">
+            <div class="col-12 col-md-3 d-flex gap-2">
                 <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold flex-grow-1 btn-tactile">Cari</button>
                 <?php if ($hasActiveFilter): ?>
                     <a href="<?= site_url('tugas-tambahan-remunerasi/persetujuan?tab=' . urlencode($activeTab)) ?>" class="btn btn-light border btn-sm rounded-pill px-3 fw-semibold">Reset</a>
@@ -465,21 +468,9 @@ $renderQueueRows = static function (array $rows, string $stageKey) use ($kategor
 
     <div class="tab-content mb-4">
         <div class="tab-pane fade <?= $activeTab === 'stage1' ? 'show active' : '' ?>" id="pane-stage1" role="tabpanel" aria-labelledby="tab-stage1">
-            <?php if ($count1 > 0): ?>
-                <div class="d-flex flex-wrap align-items-center gap-2 mb-3 small num-tabular">
-                    <span class="ttr-pill bg-white border text-dark">Piket Ketarunaan: <strong class="ms-1 text-primary"><?= (int) ($qCounts['stage_1_piket'] ?? 0) ?></strong></span>
-                    <span class="ttr-pill bg-white border text-dark">Tugas Reguler: <strong class="ms-1 text-primary"><?= (int) ($qCounts['stage_1_reguler'] ?? 0) ?></strong></span>
-                </div>
-            <?php endif; ?>
             <?php $renderQueueRows($stage1List, 'stage1'); ?>
         </div>
         <div class="tab-pane fade <?= $activeTab === 'stage2' ? 'show active' : '' ?>" id="pane-stage2" role="tabpanel" aria-labelledby="tab-stage2">
-            <?php if ($count2 > 0): ?>
-                <div class="d-flex flex-wrap align-items-center gap-2 mb-3 small num-tabular">
-                    <span class="ttr-pill bg-white border text-dark">Piket Ketarunaan: <strong class="ms-1 text-primary"><?= (int) ($qCounts['stage_2_piket'] ?? 0) ?></strong></span>
-                    <span class="ttr-pill bg-white border text-dark">Tugas Reguler: <strong class="ms-1 text-primary"><?= (int) ($qCounts['stage_2_reguler'] ?? 0) ?></strong></span>
-                </div>
-            <?php endif; ?>
             <?php $renderQueueRows($stage2List, 'stage2'); ?>
         </div>
         <div class="tab-pane fade <?= $activeTab === 'history' ? 'show active' : '' ?>" id="pane-history" role="tabpanel" aria-labelledby="tab-history">
@@ -763,7 +754,7 @@ $renderQueueRows = static function (array $rows, string $stageKey) use ($kategor
             <div class="modal-header border-bottom px-4 py-3">
                 <div>
                     <h2 class="modal-title h5 fw-bold text-dark mb-1" id="modalPanduanPersetujuanTtrLabel">Panduan Pejabat Penilai — Tugas Tambahan Remunerasi</h2>
-                    <p class="small text-secondary mb-0">Acuan resmi pemeriksaan, pembobotan, dan pengembalian berkas sesuai SK Direktur PKTJ Tahun 2026.</p>
+                    <p class="small text-secondary mb-0">Acuan resmi pemeriksaan, pembobotan, dan pengembalian berkas sesuai Keputusan Direktur PKTJ Nomor KP-PKTJ 467 Tahun 2026 (28 Oktober 2026).</p>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
@@ -773,13 +764,13 @@ $renderQueueRows = static function (array $rows, string $stageKey) use ($kategor
                         <h3 class="h6 fw-bold text-dark mb-2" id="panduanAppTahapTitle">1. Mekanisme Verifikasi Tahap 1 vs Tahap Akhir</h3>
                         <ul class="small text-secondary mb-0 ps-3 d-flex flex-column gap-2">
                             <li>
-                                <strong class="text-dark">Verifikasi Unit Tujuan (Tahap 1 &mdash; Kepala Unit Tujuan / Kepala Pusbangkar):</strong> Berlaku untuk penugasan lintas unit dan seluruh jadwal Piket Ketarunaan. Pemeriksa Tahap 1 memvalidasi kebenaran pelaksanaan tugas di unitnya serta kelengkapan Dokumen Dasar dan Bukti Output (mis. laporan piket atau buku mutasi bertanda tangan).
+                                <strong class="text-dark">Verifikasi Unit Tujuan (Tahap 1 &mdash; Kepala Unit Kerja Tujuan):</strong> Berlaku untuk penugasan pada unit kerja lain (lintas unit). Kepala Unit Tujuan memvalidasi kebenaran pelaksanaan tugas dan capaian output di unitnya berdasarkan Dokumen Dasar dan Bukti Output.
                             </li>
                             <li>
                                 <strong class="text-dark">Persetujuan Staf Saya (Tahap Akhir &mdash; Atasan Langsung):</strong> Mengonfirmasi capaian kinerja staf, memastikan penugasan benar di luar tupoksi utama (bukan Jenis 1 atau Jenis 2 berhonor/perjadin), serta menerbitkan bobot final ke rekap bulanan.
                             </li>
                             <li>
-                                <strong class="text-dark">Persetujuan 1 Tahap:</strong> Penugasan reguler di dalam unit kerja sendiri (atau apabila Kepala Unit Tujuan sama dengan Atasan Langsung) langsung masuk antrean <strong class="text-dark">Persetujuan Staf Saya</strong>.
+                                <strong class="text-dark">Persetujuan 1 Tahap:</strong> Penugasan di dalam unit kerja sendiri (atau apabila Kepala Unit Tujuan sama dengan Atasan Langsung) langsung masuk antrean <strong class="text-dark">Persetujuan Staf Saya</strong>.
                             </li>
                         </ul>
                     </section>
@@ -787,7 +778,7 @@ $renderQueueRows = static function (array $rows, string $stageKey) use ($kategor
                     <section class="ttr-preview-box" aria-labelledby="panduanAppBobotTitle">
                         <h3 class="h6 fw-bold text-dark mb-2" id="panduanAppBobotTitle">2. Skala Bobot Pasal 4 &amp; Penyesuaian % Capaian (Pasal 5)</h3>
                         <p class="small text-secondary mb-2">
-                            Rumus resmi: <strong class="text-dark">Bobot Final = MIN(<?= $formatBobot($maxBobotItem) ?>, Bobot Maksimal Level &times; % Capaian)</strong>. Pejabat penilai berwenang menurunkan/menyesuaikan Level Peran non-piket maupun mengisi <strong class="text-dark">% Capaian Progress</strong> secara penuh (100%) atau parsial (mis. 50% / 75%) sesuai tingkat penyelesaian output. Khusus <strong class="text-dark">Piket Pembina, Perwira Dinas, dan Perwira Jaga</strong> terkunci pada <strong class="text-dark">Level 4 (1,00%)</strong>.
+                            Rumus resmi: <strong class="text-dark">Bobot Final = MIN(<?= $formatBobot($maxBobotItem) ?>, Bobot Maksimal Level &times; % Capaian)</strong>. Pejabat penilai berwenang menyesuaikan Level Peran maupun mengisi <strong class="text-dark">% Capaian Progress</strong> secara penuh (100%) atau parsial (mis. 50% / 75%) sesuai tingkat penyelesaian output.
                         </p>
                         <div class="table-responsive bg-white border rounded-3">
                             <table class="table table-sm mb-0 small">
@@ -894,9 +885,8 @@ document.addEventListener('DOMContentLoaded', function() {
     // Buka Modal Setujui
     document.querySelectorAll('.btn-open-approve').forEach(function(btn) {
         btn.addEventListener('click', function() {
-            const id      = this.dataset.id;
-            const stage   = this.dataset.stage;
-            const isPiket = this.dataset.isPiket === '1';
+            const id    = this.dataset.id;
+            const stage = this.dataset.stage;
 
             document.getElementById('formSetujuiTtr').action = '<?= site_url('tugas-tambahan-remunerasi/persetujuan/setujui') ?>/' + id;
             document.getElementById('appPegawaiText').textContent = this.dataset.pegawai || '-';
@@ -909,16 +899,9 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             elPersen.value = this.dataset.persen || '100';
 
-            if (isPiket) {
-                elLevel.disabled = true;
-                elLevelHidden.setAttribute('name', 'kode_level_bobot');
-                elLevelHidden.value = elLevel.value;
-                elLevelHint.textContent = 'Piket Ketarunaan terkunci pada Level 4 (1,00%) sesuai SK Direktur.';
-            } else {
-                elLevel.disabled = false;
-                elLevelHidden.removeAttribute('name');
-                elLevelHint.textContent = 'Anda dapat menyesuaikan level peran bila diperlukan.';
-            }
+            elLevel.disabled = false;
+            if (elLevelHidden) elLevelHidden.removeAttribute('name');
+            elLevelHint.textContent = 'Anda dapat menyesuaikan level peran bila diperlukan.';
 
             updateBobotPreview();
             modalApprove.show();

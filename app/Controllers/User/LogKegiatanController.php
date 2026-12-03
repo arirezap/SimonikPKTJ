@@ -308,16 +308,13 @@ class LogKegiatanController extends BaseController
             try {
                 $dbConn = \Config\Database::connect();
                 if ($dbConn->tableExists('tugas_tambahan_remunerasi')) {
-                    $awalBulan  = sprintf('%04d-%02d-01', (int) $tahunTerpilih, (int) $bulanTerpilih);
-                    $akhirBulan = date('Y-m-t', strtotime($awalBulan));
-
                     $remunModel = new \App\Models\TugasTambahanRemunerasiModel();
                     $daftarPenugasanRemunerasi = $remunModel
                         ->select('id, kode_pengajuan, judul_kegiatan, nomor_surat_tugas, tanggal_mulai, tanggal_selesai, status_approval')
                         ->where('user_id', $userId)
-                        ->whereNotIn('status_approval', ['DRAFT', 'REJECTED'])
-                        ->where('tanggal_mulai <=', $akhirBulan)
-                        ->where('tanggal_selesai >=', $awalBulan)
+                        ->where('status_approval', 'APPROVED')
+                        ->where('tanggal_mulai <=', $tanggalTerpilih)
+                        ->where('tanggal_selesai >=', $tanggalTerpilih)
                         ->orderBy('tanggal_mulai', 'DESC')
                         ->orderBy('id', 'DESC')
                         ->findAll();
@@ -822,7 +819,9 @@ class LogKegiatanController extends BaseController
             $remunCheckRows = (new \App\Models\TugasTambahanRemunerasiModel())
                 ->select('id, user_id, status_approval')
                 ->whereIn('id', $cleanRemunLinkIds)
-                ->whereNotIn('status_approval', ['DRAFT', 'REJECTED'])
+                ->where('status_approval', 'APPROVED')
+                ->where('tanggal_mulai <=', $tanggal)
+                ->where('tanggal_selesai >=', $tanggal)
                 ->findAll();
             foreach ($remunCheckRows as $rmRow) {
                 if ((int) $rmRow['user_id'] === (int) $userId) {

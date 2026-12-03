@@ -209,7 +209,7 @@ class RekapRemunerasiTambahanController extends BaseController
         $sheet1->setCellValue('A1', "REKAPITULASI TAMBAHAN REMUNERASI TUGAS TAMBAHAN BLU — {$namaBulan} {$tahun}");
         $sheet1->getStyle('A1')->getFont()->setBold(true)->setSize(13);
         $sheet1->mergeCells('A2:H2');
-        $sheet1->setCellValue('A2', 'Politeknik Keselamatan Transportasi Jalan (PKTJ) — Evidence Command Center (ECC)');
+        $sheet1->setCellValue('A2', 'Politeknik Keselamatan Transportasi Jalan (PKTJ) — Evidence Command Center (ECC) — SK Direktur Nomor KP-PKTJ 467 Tahun 2026');
         $sheet1->getStyle('A2')->getFont()->setItalic(true)->setSize(10);
 
         $headers1 = ['No', 'NIP', 'Nama Pegawai', 'Jabatan', 'Unit Kerja', 'Jumlah Dokumen', 'Bobot Bruto (%)', 'Bobot Dibayar (%)'];

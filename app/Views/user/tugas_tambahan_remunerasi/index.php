@@ -18,7 +18,7 @@
         background: #ffffff;
         border: 1px solid #e2e8f0;
         border-radius: 16px;
-        padding: 16px 20px;
+        padding: 16px 24px;
         height: 100%;
         box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
     }
@@ -38,8 +38,78 @@
     }
     .ttr-kpi-meta {
         font-size: 0.75rem;
-        color: #64748b;
+        color: #475569;
         margin-top: 4px;
+    }
+    .ttr-filter-select {
+        width: auto;
+        min-width: 120px;
+    }
+    .ttr-quick-toolbar {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 12px 16px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+    .ttr-quick-pill {
+        min-height: 32px;
+        padding: 4px 12px;
+        border-radius: 50rem;
+        border: 1px solid #cbd5e1;
+        background-color: #ffffff;
+        color: #334155;
+        font-size: 0.75rem;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .ttr-quick-pill:hover {
+        background-color: #f8fafc;
+        border-color: #94a3b8;
+    }
+    .ttr-quick-pill.active {
+        background-color: #0d6efd;
+        border-color: #0d6efd;
+        color: #ffffff;
+    }
+    .ttr-quick-pill:focus-visible,
+    .ttr-sort-btn:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.15);
+    }
+    .ttr-sort-btn {
+        background: transparent;
+        border: 0;
+        padding: 2px 4px;
+        margin: -2px -4px;
+        border-radius: 6px;
+        font: inherit;
+        color: inherit;
+        text-transform: inherit;
+        letter-spacing: inherit;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        cursor: pointer;
+        transition: color 0.15s ease, background-color 0.15s ease;
+    }
+    .ttr-sort-btn:hover {
+        color: #0d6efd;
+        background-color: #eff6ff;
+    }
+    .ttr-sort-btn.is-sorted {
+        color: #0d6efd;
+    }
+    .ttr-sort-icon {
+        font-size: 0.75rem;
+        opacity: 0.55;
+    }
+    .ttr-sort-btn.is-sorted .ttr-sort-icon {
+        opacity: 1;
     }
     .ttr-table {
         width: 100%;
@@ -101,6 +171,34 @@
         padding: 16px;
         box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     }
+    .ttr-main-tabs {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        background-color: #f1f5f9;
+        padding: 4px;
+        border-radius: 50rem;
+    }
+    .ttr-main-tabs .nav-link {
+        border-radius: 50rem;
+        padding: 8px 16px;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: #475569;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        text-decoration: none;
+        transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .ttr-main-tabs .nav-link:hover {
+        color: #0f172a;
+    }
+    .ttr-main-tabs .nav-link.active {
+        background-color: #ffffff;
+        color: #0d6efd;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
     .btn-tactile {
         transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
     }
@@ -108,9 +206,18 @@
         transform: scale(0.97);
     }
     @media (max-width: 767.98px) {
+        .ttr-kpi-card {
+            padding: 16px;
+        }
+        .ttr-filter-select {
+            width: 100%;
+        }
+        .ttr-quick-pill {
+            min-height: 36px;
+        }
         .ttr-btn-icon {
-            min-width: 40px;
-            min-height: 40px;
+            min-width: 44px;
+            min-height: 44px;
         }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -148,17 +255,17 @@ $statusFilterLabels = [
 $formatBobot = static fn ($val): string => number_format((float) $val, 2, ',', '.') . '%';
 
 $kategoriLabels = [
-    'REGULER'             => 'Tugas Umum / Panitia',
-    'PIKET_PEMBINA'       => 'Piket Pembina',
-    'PIKET_PERWIRA_DINAS' => 'Piket Perwira Dinas',
-    'PIKET_PERWIRA_JAGA'  => 'Piket Perwira Jaga',
+    'REGULER'             => 'Tugas Tambahan',
+    'PIKET_PEMBINA'       => 'Tugas Tambahan',
+    'PIKET_PERWIRA_DINAS' => 'Tugas Tambahan',
+    'PIKET_PERWIRA_JAGA'  => 'Tugas Tambahan',
 ];
 
 $simpleRoleLabels = [
     'LVL_1' => 'Peserta rapat / kegiatan',
     'LVL_2' => 'Notulis / moderator / dokumentasi',
     'LVL_3' => 'Anggota panitia / tim kerja',
-    'LVL_4' => 'PIC / Koordinator kecil / Piket',
+    'LVL_4' => 'PIC / Koordinator kecil',
     'LVL_5' => 'Sekretaris / Koordinator utama',
     'LVL_6' => 'Ketua tim / Penanggung jawab',
 ];
@@ -211,31 +318,23 @@ if ((int) date('Y') === $tahunAktif && (int) date('n') === $bulanAktif) {
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
             <form method="GET" action="<?= site_url('tugas-tambahan-remunerasi') ?>" class="d-flex align-items-center gap-2 flex-wrap">
-                <select name="bulan" class="form-select form-select-sm rounded-3" aria-label="Pilih Bulan" onchange="this.form.submit()">
+                <select name="bulan" class="form-select form-select-sm rounded-3 ttr-filter-select" aria-label="Pilih Bulan" onchange="this.form.submit()">
                     <option value="all" <?= $isAllMonthsView ? 'selected' : '' ?>>Semua Bulan (Setahun)</option>
                     <?php foreach ($namaBulanList as $mNum => $mLabel): ?>
                         <option value="<?= $mNum ?>" <?= (!$isAllMonthsView && $mNum === $bulanAktif) ? 'selected' : '' ?>><?= esc($mLabel) ?></option>
                     <?php endforeach; ?>
                 </select>
-                <select name="tahun" class="form-select form-select-sm rounded-3 num-tabular" aria-label="Pilih Tahun" onchange="this.form.submit()">
+                <select name="tahun" class="form-select form-select-sm rounded-3 num-tabular ttr-filter-select" aria-label="Pilih Tahun" onchange="this.form.submit()">
                     <?php foreach ($tahunRange as $yOpt): ?>
                         <option value="<?= $yOpt ?>" <?= $yOpt === $tahunAktif ? 'selected' : '' ?>><?= $yOpt ?></option>
                     <?php endforeach; ?>
                 </select>
-                <select name="status" class="form-select form-select-sm rounded-3" aria-label="Filter Status" onchange="this.form.submit()">
+                <select name="status" class="form-select form-select-sm rounded-3 ttr-filter-select" aria-label="Filter Status" onchange="this.form.submit()">
                     <?php foreach ($statusFilterLabels as $stKey => $stLabel): ?>
                         <option value="<?= esc($stKey) ?>" <?= $statusFilterAktif === $stKey ? 'selected' : '' ?>><?= esc($stLabel) ?></option>
                     <?php endforeach; ?>
                 </select>
             </form>
-            <?php if (!empty($canOpenApprovalPage)): ?>
-                <a href="<?= site_url('tugas-tambahan-remunerasi/persetujuan') ?>" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-2 fw-semibold btn-tactile d-inline-flex align-items-center gap-2">
-                    <span>Antrean Persetujuan</span>
-                    <?php if (!empty($pendingApprovalCount)): ?>
-                        <span class="badge bg-danger rounded-pill num-tabular"><?= (int) $pendingApprovalCount ?></span>
-                    <?php endif; ?>
-                </a>
-            <?php endif; ?>
             <button type="button" class="btn btn-light border btn-sm rounded-pill px-3 py-2 fw-semibold btn-tactile d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#modalPanduanTtr">
                 <i class="bi bi-book" aria-hidden="true"></i>
                 <span>Panduan &amp; Aturan</span>
@@ -247,6 +346,22 @@ if ((int) date('Y') === $tahunAktif && (int) date('n') === $bulanAktif) {
             <?php endif; ?>
         </div>
     </div>
+
+    <?php if (!empty($canOpenApprovalPage)): ?>
+        <nav class="mb-3" aria-label="Navigasi Tugas Tambahan Remunerasi">
+            <div class="nav ttr-main-tabs">
+                <a class="nav-link active" href="<?= site_url('tugas-tambahan-remunerasi') ?>" aria-current="page">
+                    <span>Pengajuan Saya</span>
+                </a>
+                <a class="nav-link" href="<?= site_url('tugas-tambahan-remunerasi/persetujuan') ?>">
+                    <span>Persetujuan Tugas Tambahan</span>
+                    <?php if (!empty($pendingApprovalCount)): ?>
+                        <span class="badge bg-primary text-white rounded-pill num-tabular"><?= (int) $pendingApprovalCount ?></span>
+                    <?php endif; ?>
+                </a>
+            </div>
+        </nav>
+    <?php endif; ?>
 
     <?php if (session()->getFlashdata('success')): ?>
         <div class="alert alert-success alert-dismissible fade show shadow-sm py-2 px-3 small mb-3 rounded-3" role="alert">
@@ -320,35 +435,144 @@ if ((int) date('Y') === $tahunAktif && (int) date('n') === $bulanAktif) {
         </div>
     </div>
 
+    <?php if (!empty($items)): ?>
+        <?php
+        $quickCounts = [
+            'ALL'        => count($items),
+            'APPROVED'   => 0,
+            'DIPROSES'   => 0,
+            'RETURNED'   => 0,
+            'DRAFT'      => 0,
+            'LOG_HARIAN' => 0,
+            'REJECTED'   => 0,
+        ];
+        foreach ($items as $qItem) {
+            $qSt = (string) ($qItem['status_approval'] ?? '');
+            if (in_array($qSt, ['PENDING_UNIT_TUJUAN', 'PENDING_ATASAN'], true)) {
+                $quickCounts['DIPROSES']++;
+            } elseif (isset($quickCounts[$qSt])) {
+                $quickCounts[$qSt]++;
+            }
+        }
+        $quickPillDefs = [
+            'ALL'        => 'Semua',
+            'APPROVED'   => 'Disetujui',
+            'DIPROSES'   => 'Diproses',
+            'RETURNED'   => 'Perlu Perbaikan',
+            'DRAFT'      => 'Draf',
+            'LOG_HARIAN' => 'Catatan Harian',
+            'REJECTED'   => 'Ditolak',
+        ];
+        ?>
+        <!-- TOOLBAR FILTER CEPAT & SORTING -->
+        <div class="ttr-quick-toolbar mb-3">
+            <div class="d-flex flex-column flex-lg-row justify-content-between align-items-stretch align-items-lg-center gap-2 mb-2">
+                <div class="d-flex align-items-center flex-wrap gap-2" role="group" aria-label="Filter cepat status pengajuan">
+                    <?php foreach ($quickPillDefs as $pKey => $pLabel): ?>
+                        <?php if ($pKey !== 'ALL' && ($quickCounts[$pKey] ?? 0) === 0) continue; ?>
+                        <button type="button" class="ttr-quick-pill <?= $pKey === 'ALL' ? 'active' : '' ?>" data-quick-status="<?= esc($pKey) ?>">
+                            <span><?= esc($pLabel) ?></span>
+                            <span class="num-tabular opacity-75">(<?= (int) ($quickCounts[$pKey] ?? 0) ?>)</span>
+                        </button>
+                    <?php endforeach; ?>
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <div class="input-group input-group-sm" style="min-width: 240px; flex: 1 1 240px;">
+                        <span class="input-group-text bg-white border-end-0 text-secondary"><i class="bi bi-search" aria-hidden="true"></i></span>
+                        <input type="search" id="ttrQuickSearch" class="form-control border-start-0 ps-0" placeholder="Cari kegiatan, no. surat, kode, unit..." aria-label="Cari pengajuan tugas tambahan">
+                    </div>
+                    <select id="ttrMobileSort" class="form-select form-select-sm d-md-none rounded-3" aria-label="Urutkan daftar">
+                        <option value="tanggal:desc">Urutkan: Terbaru</option>
+                        <option value="tanggal:asc">Urutkan: Terlama</option>
+                        <option value="judul:asc">Urutkan: Nama Kegiatan (A–Z)</option>
+                        <option value="bobot:desc">Urutkan: Bobot Tertinggi</option>
+                        <option value="status:asc">Urutkan: Status</option>
+                    </select>
+                </div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center small text-secondary">
+                <span id="ttrVisibleCountText" class="num-tabular">Menampilkan <?= count($items) ?> dari <?= count($items) ?> pengajuan</span>
+                <button type="button" id="ttrResetQuickFilter" class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold d-none">Reset Filter Cepat</button>
+            </div>
+        </div>
+    <?php endif; ?>
+
     <!-- TABEL DESKTOP -->
     <div class="ttr-card overflow-hidden mb-4 d-none d-md-block">
         <div class="table-responsive">
-            <table class="ttr-table">
+            <table class="ttr-table" id="ttrDesktopTable">
                 <thead>
                     <tr>
-                        <th scope="col" style="width: 30%;">Kegiatan &amp; Nomor Surat</th>
-                        <th scope="col" style="width: 17%;">Keterangan &amp; Peran</th>
-                        <th scope="col" style="width: 19%;">Unit Tempat Tugas</th>
-                        <th scope="col" style="width: 14%;">Status</th>
-                        <th scope="col" style="width: 10%;" class="text-end">Tambahan</th>
+                        <th scope="col" style="width: 30%;" aria-sort="none">
+                            <button type="button" class="ttr-sort-btn" data-sort-key="judul">
+                                <span>Kegiatan &amp; Nomor Surat</span>
+                                <i class="bi bi-arrow-down-up ttr-sort-icon" aria-hidden="true"></i>
+                            </button>
+                        </th>
+                        <th scope="col" style="width: 17%;" aria-sort="none">
+                            <button type="button" class="ttr-sort-btn" data-sort-key="peran">
+                                <span>Keterangan &amp; Peran</span>
+                                <i class="bi bi-arrow-down-up ttr-sort-icon" aria-hidden="true"></i>
+                            </button>
+                        </th>
+                        <th scope="col" style="width: 19%;" aria-sort="none">
+                            <button type="button" class="ttr-sort-btn" data-sort-key="unit">
+                                <span>Unit Tempat Tugas</span>
+                                <i class="bi bi-arrow-down-up ttr-sort-icon" aria-hidden="true"></i>
+                            </button>
+                        </th>
+                        <th scope="col" style="width: 14%;" aria-sort="none">
+                            <button type="button" class="ttr-sort-btn" data-sort-key="status">
+                                <span>Status</span>
+                                <i class="bi bi-arrow-down-up ttr-sort-icon" aria-hidden="true"></i>
+                            </button>
+                        </th>
+                        <th scope="col" style="width: 10%;" class="text-end" aria-sort="none">
+                            <button type="button" class="ttr-sort-btn" data-sort-key="bobot">
+                                <span>Tambahan</span>
+                                <i class="bi bi-arrow-down-up ttr-sort-icon" aria-hidden="true"></i>
+                            </button>
+                        </th>
                         <th scope="col" style="width: 10%;" class="text-center">Aksi</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="ttrTableBody">
                     <?php if (!empty($items)): ?>
                         <?php foreach ($items as $row): ?>
                             <?php
                             $rid       = (int) $row['id'];
-                            $stInfo    = $statusMeta((string) ($row['status_approval'] ?? ''));
+                            $stRaw     = (string) ($row['status_approval'] ?? '');
+                            $stGroup   = in_array($stRaw, ['PENDING_UNIT_TUJUAN', 'PENDING_ATASAN'], true) ? 'DIPROSES' : $stRaw;
+                            $stInfo    = $statusMeta($stRaw);
                             $klInfo    = $klasifikasiMeta((string) ($row['klasifikasi'] ?? ''));
-                            $katLabel  = $kategoriLabels[$row['kategori_penugasan'] ?? 'REGULER'] ?? 'Tugas Reguler';
+                            $katLabel  = $kategoriLabels[$row['kategori_penugasan'] ?? 'REGULER'] ?? 'Tugas Tambahan';
                             $tglMulai  = !empty($row['tanggal_mulai']) ? date('d/m/Y', strtotime($row['tanggal_mulai'])) : '-';
                             $tglSelesai = !empty($row['tanggal_selesai']) ? date('d/m/Y', strtotime($row['tanggal_selesai'])) : $tglMulai;
                             $rentangTgl = ($tglMulai === $tglSelesai) ? $tglMulai : "{$tglMulai} – {$tglSelesai}";
-                            $isDraftRow = (($row['status_approval'] ?? '') === 'DRAFT' && empty($row['is_locked']));
-                            $isReturnedRow = (($row['status_approval'] ?? '') === 'RETURNED' && empty($row['is_locked']));
+                            $isDraftRow = ($stRaw === 'DRAFT' && empty($row['is_locked']));
+                            $isReturnedRow = ($stRaw === 'RETURNED' && empty($row['is_locked']));
+                            $kodeLvlRow = (string) ($row['kode_level_bobot'] ?? '');
+                            $simpleRole = $simpleRoleLabels[$kodeLvlRow] ?? ($row['kategori_peran'] ?? '');
+                            $searchBlob = strtolower(
+                                ($row['judul_kegiatan'] ?? '') . ' ' .
+                                ($row['kode_pengajuan'] ?? '') . ' ' .
+                                ($row['nomor_surat_tugas'] ?? '') . ' ' .
+                                ($row['nama_unit_tujuan'] ?? '') . ' ' .
+                                $simpleRole . ' ' .
+                                $klInfo['label'] . ' ' .
+                                $stInfo['label']
+                            );
                             ?>
-                            <tr>
+                            <tr
+                                data-status-group="<?= esc($stGroup) ?>"
+                                data-search="<?= esc($searchBlob) ?>"
+                                data-sort-judul="<?= esc(strtolower((string) ($row['judul_kegiatan'] ?? ''))) ?>"
+                                data-sort-tanggal="<?= esc((string) ($row['tanggal_mulai'] ?? '')) ?>"
+                                data-sort-peran="<?= esc(strtolower($klInfo['label'] . ' ' . $kodeLvlRow)) ?>"
+                                data-sort-unit="<?= esc(strtolower((string) ($row['nama_unit_tujuan'] ?? ''))) ?>"
+                                data-sort-status="<?= esc(strtolower($stInfo['label'])) ?>"
+                                data-sort-bobot="<?= esc((float) ($row['bobot_final'] ?? 0)) ?>"
+                            >
                                 <td>
                                     <div class="fw-semibold text-dark"><?= esc($row['judul_kegiatan']) ?></div>
                                     <div class="small text-secondary mt-1 num-tabular">
@@ -369,10 +593,6 @@ if ((int) date('Y') === $tahunAktif && (int) date('n') === $bulanAktif) {
                                 </td>
                                 <td>
                                     <span class="ttr-pill <?= $klInfo['cls'] ?>"><?= esc($klInfo['label']) ?></span>
-                                    <?php
-                                    $kodeLvlRow = (string) ($row['kode_level_bobot'] ?? '');
-                                    $simpleRole = $simpleRoleLabels[$kodeLvlRow] ?? ($row['kategori_peran'] ?? '');
-                                    ?>
                                     <?php if ($simpleRole !== ''): ?>
                                         <div class="small text-secondary mt-1"><?= esc($simpleRole) ?></div>
                                     <?php endif; ?>
@@ -428,6 +648,11 @@ if ((int) date('Y') === $tahunAktif && (int) date('n') === $bulanAktif) {
                                 </td>
                             </tr>
                         <?php endforeach; ?>
+                        <tr id="ttrEmptyFilterRow" class="d-none">
+                            <td colspan="6" class="text-center py-5 text-secondary">
+                                Tidak ada pengajuan yang cocok dengan filter atau kata kunci pencarian.
+                            </td>
+                        </tr>
                     <?php else: ?>
                         <tr>
                             <td colspan="6" class="text-center py-5 text-secondary">
@@ -441,20 +666,43 @@ if ((int) date('Y') === $tahunAktif && (int) date('n') === $bulanAktif) {
     </div>
 
     <!-- KARTU MOBILE -->
-    <div class="d-md-none d-flex flex-column gap-3 mb-4">
+    <div class="d-md-none d-flex flex-column gap-3 mb-4" id="ttrMobileList">
         <?php if (!empty($items)): ?>
             <?php foreach ($items as $row): ?>
                 <?php
                 $rid        = (int) $row['id'];
-                $stInfo     = $statusMeta((string) ($row['status_approval'] ?? ''));
+                $stRaw      = (string) ($row['status_approval'] ?? '');
+                $stGroup    = in_array($stRaw, ['PENDING_UNIT_TUJUAN', 'PENDING_ATASAN'], true) ? 'DIPROSES' : $stRaw;
+                $stInfo     = $statusMeta($stRaw);
                 $klInfo     = $klasifikasiMeta((string) ($row['klasifikasi'] ?? ''));
                 $tglMulai   = !empty($row['tanggal_mulai']) ? date('d/m/Y', strtotime($row['tanggal_mulai'])) : '-';
                 $tglSelesai = !empty($row['tanggal_selesai']) ? date('d/m/Y', strtotime($row['tanggal_selesai'])) : $tglMulai;
                 $rentangTgl = ($tglMulai === $tglSelesai) ? $tglMulai : "{$tglMulai} – {$tglSelesai}";
-                $isDraftRow = (($row['status_approval'] ?? '') === 'DRAFT' && empty($row['is_locked']));
-                $isReturnedRow = (($row['status_approval'] ?? '') === 'RETURNED' && empty($row['is_locked']));
+                $isDraftRow = ($stRaw === 'DRAFT' && empty($row['is_locked']));
+                $isReturnedRow = ($stRaw === 'RETURNED' && empty($row['is_locked']));
+                $kodeLvlMob = (string) ($row['kode_level_bobot'] ?? '');
+                $simpleRoleMob = $simpleRoleLabels[$kodeLvlMob] ?? ($row['kategori_peran'] ?? '');
+                $searchBlobMob = strtolower(
+                    ($row['judul_kegiatan'] ?? '') . ' ' .
+                    ($row['kode_pengajuan'] ?? '') . ' ' .
+                    ($row['nomor_surat_tugas'] ?? '') . ' ' .
+                    ($row['nama_unit_tujuan'] ?? '') . ' ' .
+                    $simpleRoleMob . ' ' .
+                    $klInfo['label'] . ' ' .
+                    $stInfo['label']
+                );
                 ?>
-                <article class="ttr-mobile-card">
+                <article
+                    class="ttr-mobile-card"
+                    data-status-group="<?= esc($stGroup) ?>"
+                    data-search="<?= esc($searchBlobMob) ?>"
+                    data-sort-judul="<?= esc(strtolower((string) ($row['judul_kegiatan'] ?? ''))) ?>"
+                    data-sort-tanggal="<?= esc((string) ($row['tanggal_mulai'] ?? '')) ?>"
+                    data-sort-peran="<?= esc(strtolower($klInfo['label'] . ' ' . $kodeLvlMob)) ?>"
+                    data-sort-unit="<?= esc(strtolower((string) ($row['nama_unit_tujuan'] ?? ''))) ?>"
+                    data-sort-status="<?= esc(strtolower($stInfo['label'])) ?>"
+                    data-sort-bobot="<?= esc((float) ($row['bobot_final'] ?? 0)) ?>"
+                >
                     <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                         <div>
                             <div class="fw-bold text-dark"><?= esc($row['judul_kegiatan']) ?></div>
@@ -495,6 +743,9 @@ if ((int) date('Y') === $tahunAktif && (int) date('n') === $bulanAktif) {
                     </div>
                 </article>
             <?php endforeach; ?>
+            <div id="ttrEmptyFilterMobile" class="ttr-mobile-card text-center py-4 text-secondary d-none">
+                Tidak ada pengajuan yang cocok dengan filter atau kata kunci pencarian.
+            </div>
         <?php else: ?>
             <div class="ttr-mobile-card text-center py-4 text-secondary">
                 Belum ada pengajuan tugas tambahan untuk periode ini.
@@ -519,17 +770,9 @@ if ((int) date('Y') === $tahunAktif && (int) date('n') === $bulanAktif) {
             </div>
 
             <div class="modal-body p-4">
+                    <input type="hidden" name="kategori_penugasan" id="ttrKategori" value="REGULER">
                     <div class="row g-3">
-                        <div class="col-12 col-md-6">
-                            <label for="ttrKategori" class="form-label fw-semibold small mb-1">Jenis Tugas <span class="text-danger">*</span></label>
-                            <select name="kategori_penugasan" id="ttrKategori" class="form-select">
-                                <option value="REGULER">Tugas Umum / Panitia</option>
-                                <option value="PIKET_PEMBINA">Piket Pembina</option>
-                                <option value="PIKET_PERWIRA_DINAS">Piket Perwira Dinas</option>
-                                <option value="PIKET_PERWIRA_JAGA">Piket Perwira Jaga</option>
-                            </select>
-                        </div>
-                        <div class="col-12 col-md-6">
+                        <div class="col-12">
                             <label for="ttrUnitTujuan" class="form-label fw-semibold small mb-1">Unit Tempat Tugas <span class="text-danger">*</span></label>
                             <select name="unit_tujuan_id" id="ttrUnitTujuan" class="form-select">
                                 <option value="">-- Pilih Unit --</option>
@@ -539,16 +782,15 @@ if ((int) date('Y') === $tahunAktif && (int) date('n') === $bulanAktif) {
                                     </option>
                                 <?php endforeach; ?>
                             </select>
-                            <input type="hidden" id="ttrUnitTujuanHidden" value="">
                         </div>
 
                         <div class="col-12">
                             <label for="ttrJudul" class="form-label fw-semibold small mb-1">Nama Kegiatan <span class="text-danger">*</span></label>
-                            <input type="text" name="judul_kegiatan" id="ttrJudul" class="form-control" maxlength="255" placeholder="Contoh: Panitia Wisuda atau Piket Perwira Jaga" value="<?= esc(old('judul_kegiatan')) ?>" required>
+                            <input type="text" name="judul_kegiatan" id="ttrJudul" class="form-control" maxlength="255" placeholder="Contoh: Panitia Wisuda atau Tim Penyusun Kurikulum" value="<?= esc(old('judul_kegiatan')) ?>" required>
                         </div>
 
                         <div class="col-12 col-md-7">
-                            <label for="ttrNomorSurat" class="form-label fw-semibold small mb-1">Nomor Surat Tugas / Piket <span class="text-danger">*</span></label>
+                            <label for="ttrNomorSurat" class="form-label fw-semibold small mb-1">Nomor Surat Tugas / Perintah <span class="text-danger">*</span></label>
                             <input type="text" name="nomor_surat_tugas" id="ttrNomorSurat" class="form-control" maxlength="120" placeholder="Contoh: ST-PKTJ 123 Tahun 2026" value="<?= esc(old('nomor_surat_tugas')) ?>">
                         </div>
                         <div class="col-12 col-md-5">
@@ -625,19 +867,18 @@ if ((int) date('Y') === $tahunAktif && (int) date('n') === $bulanAktif) {
                                     </option>
                                 <?php endforeach; ?>
                             </select>
-                            <input type="hidden" id="ttrKodeLevelHidden" value="">
                             <div class="small text-secondary mt-1" id="ttrLevelNote">Peran dan penilaian akhir akan diperiksa oleh pejabat penilai.</div>
                         </div>
 
                         <div class="col-12 col-md-6">
-                            <label for="ttrBuktiDasar" class="form-label fw-semibold small mb-1">Link Surat Tugas / Piket <span class="text-danger">*</span></label>
+                            <label for="ttrBuktiDasar" class="form-label fw-semibold small mb-1">Link Dokumen Dasar Penugasan <span class="text-danger">*</span></label>
                             <input type="url" name="bukti_dasar_url" id="ttrBuktiDasar" class="form-control" placeholder="https://drive.google.com/..." value="<?= esc(old('bukti_dasar_url')) ?>">
-                            <div class="small text-secondary mt-1">Link Google Drive surat tugas, undangan, atau jadwal piket.</div>
+                            <div class="small text-secondary mt-1">Link Google Drive surat tugas, surat perintah, undangan, atau disposisi.</div>
                         </div>
                         <div class="col-12 col-md-6">
                             <label for="ttrBuktiOutput" class="form-label fw-semibold small mb-1">Link Bukti Hasil Kerja <span class="text-danger">*</span></label>
                             <input type="url" name="bukti_output_url" id="ttrBuktiOutput" class="form-control" placeholder="https://drive.google.com/..." value="<?= esc(old('bukti_output_url')) ?>">
-                            <div class="small text-secondary mt-1">Link Google Drive laporan, foto, daftar hadir, atau buku piket.</div>
+                            <div class="small text-secondary mt-1">Link Google Drive daftar hadir, laporan tugas, paparan, atau hasil kerja.</div>
                         </div>
 
                         <div class="col-12">
@@ -705,7 +946,7 @@ if ((int) date('Y') === $tahunAktif && (int) date('n') === $bulanAktif) {
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow rounded-4">
             <div class="modal-header border-bottom px-4 py-3">
-                <h5 class="modal-title fw-bold text-dark mb-0" id="modalDetailTtrLabel">Rincian Tugas Tambahan</h5>
+                <h2 class="modal-title h5 fw-bold text-dark mb-0" id="modalDetailTtrLabel">Rincian Tugas Tambahan</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
             <div class="modal-body p-4" id="detailTtrBody">
@@ -725,7 +966,7 @@ if ((int) date('Y') === $tahunAktif && (int) date('n') === $bulanAktif) {
             <div class="modal-header border-bottom px-4 py-3">
                 <div>
                     <h2 class="modal-title h5 fw-bold text-dark mb-1" id="modalPanduanTtrLabel">Panduan &amp; Aturan Tugas Tambahan</h2>
-                    <p class="small text-secondary mb-0">Ringkasan cara pengajuan dan ketentuan penilaian tugas tambahan di Evidence Command Center (ECC).</p>
+                    <p class="small text-secondary mb-0">Acuan resmi sesuai Keputusan Direktur PKTJ Nomor KP-PKTJ 467 Tahun 2026 (28 Oktober 2026).</p>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
@@ -746,7 +987,7 @@ if ((int) date('Y') === $tahunAktif && (int) date('n') === $bulanAktif) {
                     <section class="ttr-filter-box" aria-labelledby="panduanTtrPeranTitle">
                         <h3 class="h6 fw-bold text-dark mb-2" id="panduanTtrPeranTitle">2. Peran Kegiatan &amp; Besar Tambahan</h3>
                         <p class="small text-secondary mb-2">
-                            Tambahan poin paling tinggi per surat tugas adalah <strong class="text-dark num-tabular"><?= $formatBobot($config['max_bobot_item'] ?? 1.50) ?></strong>. Untuk <strong class="text-dark">Piket Pembina, Perwira Dinas, dan Perwira Jaga</strong> otomatis dinilai <strong class="text-dark">1,00%</strong> dan dikirim ke Pusat Pengembangan Karakter terlebih dahulu.
+                            Tambahan poin paling tinggi per dokumen surat tugas adalah <strong class="text-dark num-tabular"><?= $formatBobot($config['max_bobot_item'] ?? 1.50) ?></strong>. Untuk penugasan di luar unit kerja Anda, pemeriksaan tahap pertama dilakukan oleh Kepala Unit Kerja tujuan lalu dilanjutkan ke Atasan Langsung.
                         </p>
                         <div class="table-responsive bg-white border rounded-3">
                             <table class="table table-sm mb-0 small">
@@ -808,13 +1049,11 @@ if ((int) date('Y') === $tahunAktif && (int) date('n') === $bulanAktif) {
 <?= $this->section('scripts') ?>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const unitAsalId       = <?= (int) $unitAsalId ?>;
-    const unitKetarunaanId = <?= (int) $unitKetarunaanId ?>;
-    const defaultPiketKode = <?= json_encode($defaultPiketKode) ?>;
-    const defaultDateStr   = <?= json_encode($defaultDateInPeriode) ?>;
-    const todayYmd         = <?= json_encode($todayYmd) ?>;
-    const csrfName         = <?= json_encode(csrf_token()) ?>;
-    let csrfHash           = <?= json_encode(csrf_hash()) ?>;
+    const unitAsalId     = <?= (int) $unitAsalId ?>;
+    const defaultDateStr = <?= json_encode($defaultDateInPeriode) ?>;
+    const todayYmd       = <?= json_encode($todayYmd) ?>;
+    const csrfName       = <?= json_encode(csrf_token()) ?>;
+    let csrfHash         = <?= json_encode(csrf_hash()) ?>;
 
     const modalPengajuanEl = document.getElementById('modalPengajuanTtr');
     const modalRevisiEl    = document.getElementById('modalRevisiTtr');
@@ -825,9 +1064,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const elKategori    = document.getElementById('ttrKategori');
     const elUnit        = document.getElementById('ttrUnitTujuan');
-    const elUnitHidden  = document.getElementById('ttrUnitTujuanHidden');
     const elLevel       = document.getElementById('ttrKodeLevel');
-    const elLevelHidden = document.getElementById('ttrKodeLevelHidden');
     const elLevelWrap   = document.getElementById('ttrLevelWrap');
     const elLevelNote   = document.getElementById('ttrLevelNote');
     const elLuarTupoksi = document.getElementById('ttrLuarTupoksi');
@@ -876,26 +1113,9 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function updateFormRules() {
-        const isPiket = elKategori.value !== 'REGULER';
-
-        // Auto-lock Unit Tujuan & Peran untuk Piket Ketarunaan
-        if (isPiket && unitKetarunaanId > 0) {
-            elUnit.value = String(unitKetarunaanId);
-            elUnit.disabled = true;
-            elUnitHidden.setAttribute('name', 'unit_tujuan_id');
-            elUnitHidden.value = String(unitKetarunaanId);
-
-            elLevel.value = defaultPiketKode;
-            elLevel.disabled = true;
-            elLevelHidden.setAttribute('name', 'kode_level_bobot');
-            elLevelHidden.value = defaultPiketKode;
-            elLevelNote.textContent = 'Peran dan unit tujuan untuk tugas piket ditentukan otomatis.';
-        } else {
-            elUnit.disabled = false;
-            elUnitHidden.removeAttribute('name');
-
-            elLevel.disabled = false;
-            elLevelHidden.removeAttribute('name');
+        elUnit.disabled = false;
+        elLevel.disabled = false;
+        if (elLevelNote) {
             elLevelNote.textContent = 'Peran dan penilaian akhir akan diperiksa oleh pejabat penilai.';
         }
 
@@ -914,7 +1134,7 @@ document.addEventListener('DOMContentLoaded', function() {
             elPreview.innerHTML = '<span class="fw-semibold text-secondary">Masuk catatan harian saja</span> — tidak menambah remunerasi karena ' + sebab + '.';
             elLevelWrap.classList.add('d-none');
         } else {
-            const routingText = (isPiket || isCrossUnit)
+            const routingText = isCrossUnit
                 ? 'Diperiksa Kepala Unit Tujuan lalu Atasan Langsung'
                 : 'Diperiksa Atasan Langsung';
             elPreview.innerHTML = '<span class="fw-semibold text-success">Dihitung sebagai tambahan remunerasi</span> &middot; ' + routingText + '.';
@@ -1004,7 +1224,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 const p = payload.pengajuan;
                 document.getElementById('modalPengajuanTtrLabel').textContent = 'Ubah Draf Tugas Tambahan';
                 document.getElementById('ttrPengajuanId').value = p.id;
-                elKategori.value = p.kategori_penugasan || 'REGULER';
+                if (elKategori) elKategori.value = 'REGULER';
                 elUnit.value = p.unit_tujuan_id ? String(p.unit_tujuan_id) : '';
                 document.getElementById('ttrJudul').value = p.judul_kegiatan || '';
                 document.getElementById('ttrNomorSurat').value = p.nomor_surat_tugas || '';
@@ -1191,6 +1411,136 @@ document.addEventListener('DOMContentLoaded', function() {
 
     updateDateRangeUI();
     updateFormRules();
+
+    // Filter Cepat & Sorting Tabel Pengajuan
+    const quickSearchInput = document.getElementById('ttrQuickSearch');
+    const quickPills = document.querySelectorAll('.ttr-quick-pill');
+    const resetQuickBtn = document.getElementById('ttrResetQuickFilter');
+    const visibleCountEl = document.getElementById('ttrVisibleCountText');
+    const tableBody = document.getElementById('ttrTableBody');
+    const mobileList = document.getElementById('ttrMobileList');
+    const emptyFilterRow = document.getElementById('ttrEmptyFilterRow');
+    const emptyFilterMobile = document.getElementById('ttrEmptyFilterMobile');
+    const sortButtons = document.querySelectorAll('.ttr-sort-btn');
+    const mobileSortSelect = document.getElementById('ttrMobileSort');
+
+    let activeQuickStatus = 'ALL';
+    let currentSortKey = '';
+    let currentSortDir = 'asc';
+
+    function applyQuickFilter() {
+        const keyword = (quickSearchInput ? quickSearchInput.value : '').trim().toLowerCase();
+        const rows = tableBody ? Array.from(tableBody.querySelectorAll('tr[data-status-group]')) : [];
+        const cards = mobileList ? Array.from(mobileList.querySelectorAll('article[data-status-group]')) : [];
+        const total = rows.length || cards.length;
+        let visible = 0;
+
+        rows.forEach(function(row) {
+            const matchStatus = activeQuickStatus === 'ALL' || row.dataset.statusGroup === activeQuickStatus;
+            const matchSearch = keyword === '' || (row.dataset.search || '').includes(keyword);
+            const show = matchStatus && matchSearch;
+            row.classList.toggle('d-none', !show);
+            if (show) visible++;
+        });
+
+        let mobileVisible = 0;
+        cards.forEach(function(card) {
+            const matchStatus = activeQuickStatus === 'ALL' || card.dataset.statusGroup === activeQuickStatus;
+            const matchSearch = keyword === '' || (card.dataset.search || '').includes(keyword);
+            const show = matchStatus && matchSearch;
+            card.classList.toggle('d-none', !show);
+            if (show) mobileVisible++;
+        });
+
+        const shownCount = rows.length ? visible : mobileVisible;
+        if (emptyFilterRow) emptyFilterRow.classList.toggle('d-none', shownCount > 0 || total === 0);
+        if (emptyFilterMobile) emptyFilterMobile.classList.toggle('d-none', shownCount > 0 || total === 0);
+        if (visibleCountEl) visibleCountEl.textContent = 'Menampilkan ' + shownCount + ' dari ' + total + ' pengajuan';
+        if (resetQuickBtn) resetQuickBtn.classList.toggle('d-none', activeQuickStatus === 'ALL' && keyword === '');
+    }
+
+    function compareItems(a, b, key, dir) {
+        const attrName = 'sort' + key.charAt(0).toUpperCase() + key.slice(1);
+        const valA = a.dataset[attrName] || '';
+        const valB = b.dataset[attrName] || '';
+        let cmp = 0;
+        if (key === 'bobot') {
+            cmp = (parseFloat(valA) || 0) - (parseFloat(valB) || 0);
+        } else {
+            cmp = valA.localeCompare(valB, 'id');
+        }
+        return dir === 'asc' ? cmp : -cmp;
+    }
+
+    function applySort(key, dir) {
+        currentSortKey = key;
+        currentSortDir = dir;
+
+        if (tableBody) {
+            const rows = Array.from(tableBody.querySelectorAll('tr[data-status-group]'));
+            rows.sort(function(a, b) { return compareItems(a, b, key, dir); });
+            rows.forEach(function(r) { tableBody.appendChild(r); });
+            if (emptyFilterRow) tableBody.appendChild(emptyFilterRow);
+        }
+
+        if (mobileList) {
+            const cards = Array.from(mobileList.querySelectorAll('article[data-status-group]'));
+            cards.sort(function(a, b) { return compareItems(a, b, key, dir); });
+            cards.forEach(function(c) { mobileList.appendChild(c); });
+            if (emptyFilterMobile) mobileList.appendChild(emptyFilterMobile);
+        }
+
+        sortButtons.forEach(function(btn) {
+            const th = btn.closest('th');
+            const icon = btn.querySelector('.ttr-sort-icon');
+            const isActive = btn.dataset.sortKey === key;
+            btn.classList.toggle('is-sorted', isActive);
+            if (th) th.setAttribute('aria-sort', isActive ? (dir === 'asc' ? 'ascending' : 'descending') : 'none');
+            if (icon) {
+                icon.className = 'bi ttr-sort-icon ' + (isActive ? (dir === 'asc' ? 'bi-arrow-up' : 'bi-arrow-down') : 'bi-arrow-down-up');
+            }
+        });
+    }
+
+    quickPills.forEach(function(pill) {
+        pill.addEventListener('click', function() {
+            quickPills.forEach(function(p) { p.classList.remove('active'); });
+            this.classList.add('active');
+            activeQuickStatus = this.dataset.quickStatus || 'ALL';
+            applyQuickFilter();
+        });
+    });
+
+    if (quickSearchInput) {
+        quickSearchInput.addEventListener('input', applyQuickFilter);
+    }
+
+    if (resetQuickBtn) {
+        resetQuickBtn.addEventListener('click', function() {
+            activeQuickStatus = 'ALL';
+            if (quickSearchInput) quickSearchInput.value = '';
+            quickPills.forEach(function(p) {
+                p.classList.toggle('active', p.dataset.quickStatus === 'ALL');
+            });
+            applyQuickFilter();
+        });
+    }
+
+    sortButtons.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const key = this.dataset.sortKey;
+            if (!key) return;
+            const nextDir = (currentSortKey === key && currentSortDir === 'asc') ? 'desc' : 'asc';
+            applySort(key, nextDir);
+        });
+    });
+
+    if (mobileSortSelect) {
+        mobileSortSelect.addEventListener('change', function() {
+            const parts = String(this.value || 'tanggal:desc').split(':');
+            applySort(parts[0] || 'tanggal', parts[1] || 'desc');
+        });
+    }
 });
 </script>
 <?= $this->endSection() ?>

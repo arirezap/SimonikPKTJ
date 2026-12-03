@@ -16,7 +16,7 @@
     --text-dark: #0f172a;           /* Slate 900 High Contrast Text */
     --text-gray: #64748b;           /* Slate 500 Secondary Text */
     
-    --sidebar-width: 256px; 
+    --sidebar-width: 264px; 
     --sidebar-mini-width: 72px;
 
     /* ECC Semantic Tokens */
@@ -115,7 +115,9 @@ h1, h2, h3, h4, .card-title {
     display: flex;
     flex-direction: column;
     height: 100vh;
+    height: 100dvh;
     max-height: 100vh;
+    max-height: 100dvh;
     position: sticky;
     top: 0;
     padding: 16px 8px 32px 8px;
@@ -124,6 +126,8 @@ h1, h2, h3, h4, .card-title {
     z-index: 100;
     overflow-y: auto !important;
     overflow-x: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
     scrollbar-width: thin;
     scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
 }
@@ -212,10 +216,16 @@ h1, h2, h3, h4, .card-title {
     margin-top: 4px;
 }
 
+.sidebar .nav-item {
+    min-width: 0;
+    max-width: 100%;
+}
 .sidebar .nav-link {
     color: #475569;
-    padding: 8px 12px; 
+    padding: 8px 8px; 
     min-height: 40px;
+    min-width: 0;
+    max-width: 100%;
     transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, color 0.2s ease, border-left-color 0.2s ease, box-shadow 0.2s ease;
     border-radius: 8px;
     margin-bottom: 4px;
@@ -229,16 +239,22 @@ h1, h2, h3, h4, .card-title {
     border-left: 3px solid transparent;
     position: relative;
 }
-.sidebar .nav-link span {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    line-height: 1.3;
+.sidebar .nav-link > span:not(.badge) {
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.25;
     transition: color 0.2s ease;
+}
+.sidebar .nav-link > .badge {
+    flex-shrink: 0;
+    overflow: visible;
+    margin-left: 8px;
 }
 .sidebar .nav-link i {
     font-size: 1.125rem;
-    margin-right: 12px;
+    margin-right: 8px;
     width: 24px; 
     min-width: 24px;
     height: 24px;
@@ -1350,9 +1366,16 @@ h1, h2, h3, h4, .card-title {
         position: fixed;
         left: calc(var(--sidebar-width) * -1);
         height: 100vh;
+        height: 100dvh;
+        max-height: 100vh;
+        max-height: 100dvh;
+        padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
         z-index: 1050;
         transition: left 0.3s ease-in-out;
         width: var(--sidebar-width) !important;
+    }
+    .sidebar .nav-link {
+        min-height: 44px;
     }
     .sidebar.mobile-show {
         left: 0;

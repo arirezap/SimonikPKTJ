@@ -26,32 +26,47 @@ if (!$isSelfServiceAccount) {
         $showRemunTugasTambahanMenu = false;
     }
 }
-$remunSidebarBadgeCount    = 0;
-$remunSidebarHasReturned   = false;
-$remunSidebarBadgeTooltip  = '';
-if ($showRemunTugasTambahanMenu && !$isSelfServiceAccount) {
-    try {
-        $sidebarUserId = (int) (session()->get('id') ?? session()->get('user_id') ?? 0);
-        if ($sidebarUserId > 0) {
-            $remunBadgeData = \Config\Services::tugasTambahanRemunerasi()->getUserActionSummary([
-                'id'   => $sidebarUserId,
-                'role' => (string) ($role ?? ''),
-            ]);
-            $retCnt  = (int) ($remunBadgeData['returned_count'] ?? 0);
-            $apprCnt = (int) ($remunBadgeData['pending_approvals'] ?? 0);
-            $remunSidebarBadgeCount  = $retCnt + $apprCnt;
-            $remunSidebarHasReturned = ($retCnt > 0);
-            $tipParts = [];
-            if ($retCnt > 0) {
-                $tipParts[] = "{$retCnt} perlu perbaikan";
+$remunReturnedCount        = 0;
+$remunPendingApprovalCount = 0;
+$targetPendingStafCount    = 0;
+if (!$isSelfServiceAccount) {
+    $sidebarUserId = (int) (session()->get('id') ?? session()->get('user_id') ?? 0);
+    if ($sidebarUserId > 0) {
+        if ($showRemunTugasTambahanMenu) {
+            try {
+                $remunBadgeData = \Config\Services::tugasTambahanRemunerasi()->getUserActionSummary([
+                    'id'   => $sidebarUserId,
+                    'role' => (string) ($role ?? ''),
+                ]);
+                $remunReturnedCount        = (int) ($remunBadgeData['returned_count'] ?? 0);
+                $remunPendingApprovalCount = (int) ($remunBadgeData['pending_approvals'] ?? 0);
+            } catch (\Throwable $e) {
+                $remunReturnedCount        = 0;
+                $remunPendingApprovalCount = 0;
             }
-            if ($apprCnt > 0) {
-                $tipParts[] = "{$apprCnt} menunggu persetujuan";
-            }
-            $remunSidebarBadgeTooltip = implode(', ', $tipParts);
         }
-    } catch (\Throwable $e) {
-        $remunSidebarBadgeCount = 0;
+
+        // Hitung jumlah staf langsung yang sudah mengajukan target bulan berjalan namun belum disetujui
+        try {
+            $sidebarUserModel = new \App\Models\User();
+            $stafRows = $sidebarUserModel->getStaf($sidebarUserId, date('Y-m-d'));
+            $stafIds  = array_values(array_filter(array_map(static fn (array $s): int => (int) ($s['id'] ?? 0), $stafRows)));
+            if (!empty($stafIds)) {
+                $rowPendingTarget = \Config\Database::connect()
+                    ->table('target_kinerja_bulanan')
+                    ->select('COUNT(DISTINCT user_id) AS jml')
+                    ->whereIn('user_id', $stafIds)
+                    ->where('bulan', (int) date('n'))
+                    ->where('tahun', (int) date('Y'))
+                    ->where('status', 'terkirim')
+                    ->where('status_approval !=', 'disetujui')
+                    ->get()
+                    ->getRowArray();
+                $targetPendingStafCount = (int) ($rowPendingTarget['jml'] ?? 0);
+            }
+        } catch (\Throwable $e) {
+            $targetPendingStafCount = 0;
+        }
     }
 }
 ?>
@@ -114,8 +129,13 @@ if ($showRemunTugasTambahanMenu && !$isSelfServiceAccount) {
             </li>
 
             <li class="nav-item">
-                <a class="nav-link <?= str_starts_with($current_uri, 'laporan-harian') ? 'active' : '' ?>" href="<?= site_url('laporan-harian') ?>">
+                <a class="nav-link <?= str_starts_with($current_uri, 'laporan-harian') ? 'active' : '' ?>" href="<?= site_url('laporan-harian') ?>" <?= $targetPendingStafCount > 0 ? 'title="' . esc($targetPendingStafCount . ' staf menunggu persetujuan target bulan ini') . '"' : '' ?>>
                     <i class="bi bi-bullseye"></i><span>Target Kinerja Bulanan</span>
+                    <?php if ($targetPendingStafCount > 0): ?>
+                        <span class="badge rounded-pill ms-auto num-tabular bg-primary text-white" style="font-size: 0.7rem; padding: 4px 8px;" aria-label="<?= esc($targetPendingStafCount . ' staf menunggu persetujuan target bulan ini') ?>">
+                            <?= $targetPendingStafCount > 99 ? '99+' : $targetPendingStafCount ?>
+                        </span>
+                    <?php endif; ?>
                 </a>
             </li>
 
@@ -126,12 +146,24 @@ if ($showRemunTugasTambahanMenu && !$isSelfServiceAccount) {
             </li>
 
             <?php if ($showRemunTugasTambahanMenu): ?>
+                <?php
+                    $remunTotalBadge   = $remunReturnedCount + $remunPendingApprovalCount;
+                    $remunBadgeHasRet  = ($remunReturnedCount > 0);
+                    $remunTipParts     = [];
+                    if ($remunReturnedCount > 0) {
+                        $remunTipParts[] = "{$remunReturnedCount} perlu perbaikan";
+                    }
+                    if ($remunPendingApprovalCount > 0) {
+                        $remunTipParts[] = "{$remunPendingApprovalCount} menunggu persetujuan";
+                    }
+                    $remunTipText = implode(', ', $remunTipParts);
+                ?>
                 <li class="nav-item">
-                    <a class="nav-link d-flex align-items-center <?= str_starts_with($current_uri, 'tugas-tambahan-remunerasi') ? 'active' : '' ?>" href="<?= site_url('tugas-tambahan-remunerasi') ?>" <?= $remunSidebarBadgeTooltip !== '' ? 'title="' . esc($remunSidebarBadgeTooltip) . '"' : '' ?>>
+                    <a class="nav-link d-flex align-items-center <?= str_starts_with($current_uri, 'tugas-tambahan-remunerasi') ? 'active' : '' ?>" href="<?= site_url('tugas-tambahan-remunerasi') ?>" <?= $remunTipText !== '' ? 'title="' . esc($remunTipText) . '"' : '' ?>>
                         <i class="bi bi-award-fill"></i><span>Tugas Tambahan Remunerasi</span>
-                        <?php if ($remunSidebarBadgeCount > 0): ?>
-                            <span class="badge rounded-pill ms-auto num-tabular <?= $remunSidebarHasReturned ? 'bg-danger text-white' : 'bg-primary text-white' ?>" style="font-size: 0.7rem; padding: 4px 8px;" aria-label="<?= esc($remunSidebarBadgeTooltip) ?>">
-                                <?= $remunSidebarBadgeCount > 99 ? '99+' : $remunSidebarBadgeCount ?>
+                        <?php if ($remunTotalBadge > 0): ?>
+                            <span class="badge rounded-pill ms-auto num-tabular <?= $remunBadgeHasRet ? 'bg-danger text-white' : 'bg-primary text-white' ?>" style="font-size: 0.7rem; padding: 4px 8px;" aria-label="<?= esc($remunTipText) ?>">
+                                <?= $remunTotalBadge > 99 ? '99+' : $remunTotalBadge ?>
                             </span>
                         <?php endif; ?>
                     </a>

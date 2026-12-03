@@ -16,11 +16,10 @@ use App\Models\User;
  * TugasTambahanRemunerasiService
  *
  * Mesin aturan bisnis terpusat untuk modul Penilaian Tugas Tambahan Remunerasi BLU
- * sesuai Keputusan Direktur PKTJ Tahun 2026:
+ * sesuai Keputusan Direktur PKTJ Nomor KP-PKTJ 467 Tahun 2026 (28 Oktober 2026):
  * - Filter kelayakan 6 tahap (Jenis 1 / Jenis 2 / Jenis 3)
- * - Auto-lock Piket Ketarunaan (Unit Pusbangkar & Level 4 = 1,00%)
- * - Routing persetujuan 1 tahap (internal unit) & 2 tahap (lintas unit / piket)
- * - Anti-duplikat nomor surat (Reguler) / per tanggal piket (Piket) & blokir pengajuan ulang yang ditolak
+ * - Routing persetujuan 1 tahap (internal unit) & 2 tahap (lintas unit)
+ * - Anti-duplikat nomor surat & blokir pengajuan ulang yang ditolak
  * - Penyesuaian Level Bobot & % Capaian oleh Approver
  * - SLA revisi 1 hari kerja (melewati akhir pekan & holidays) + lazy/cron auto-reject
  * - Akumulasi rekap remunerasi bulanan & tutup buku (cut-off)
@@ -164,7 +163,6 @@ class TugasTambahanRemunerasiService
     ): array {
         $userId = (int) ($pegawai['id'] ?? 0);
         $isDirektur = strtolower((string) ($pegawai['role'] ?? '')) === 'direktur';
-        $isPiket = TugasTambahanRemunerasiModel::isPiketCategory($kategoriPenugasan);
 
         // 1. Resolusi unit asal & atasan langsung efektif sesuai periode (riwayat_atasan -> fallback users)
         $penugasan = $this->userModel->getPenugasanPeriode($userId, $bulan, $tahun);
@@ -179,24 +177,15 @@ class TugasTambahanRemunerasiService
             $approver2Id = null;
         }
 
-        // 2. Resolusi Unit Tujuan & Level Bobot (Auto-lock untuk Piket Ketarunaan)
-        $unitTujuan = null;
-        if ($isPiket) {
-            $unitTujuan = $this->unitKerjaModel->getUnitKetarunaan();
-            if (!$unitTujuan) {
-                return ['ok' => false, 'message' => 'Unit pengelola ketarunaan belum diatur pada Master Unit Kerja.'];
-            }
-            $levelRow = $this->bobotModel->getDefaultPiketLevel();
-        } else {
-            if ($requestedUnitTujuanId <= 0 && $unitAsalId !== null) {
-                $requestedUnitTujuanId = $unitAsalId;
-            }
-            $unitTujuan = $requestedUnitTujuanId > 0 ? $this->unitKerjaModel->find($requestedUnitTujuanId) : null;
-            if (!$unitTujuan) {
-                return ['ok' => false, 'message' => 'Unit kerja tujuan belum dipilih atau tidak ditemukan.'];
-            }
-            $levelRow = !empty($requestedKodeLevel) ? $this->bobotModel->findByKode($requestedKodeLevel) : null;
+        // 2. Resolusi Unit Tujuan & Level Bobot (berlaku seragam sesuai SK KP-PKTJ 467 Tahun 2026)
+        if ($requestedUnitTujuanId <= 0 && $unitAsalId !== null) {
+            $requestedUnitTujuanId = $unitAsalId;
         }
+        $unitTujuan = $requestedUnitTujuanId > 0 ? $this->unitKerjaModel->find($requestedUnitTujuanId) : null;
+        if (!$unitTujuan) {
+            return ['ok' => false, 'message' => 'Unit kerja tujuan belum dipilih atau tidak ditemukan.'];
+        }
+        $levelRow = !empty($requestedKodeLevel) ? $this->bobotModel->findByKode($requestedKodeLevel) : null;
 
         $unitTujuanId = (int) $unitTujuan['id'];
 
@@ -211,9 +200,9 @@ class TugasTambahanRemunerasiService
             $bobotMaks = 0.00;
         }
 
-        // 3. Tentukan apakah butuh 2 tahap (Lintas Unit atau Piket Ketarunaan)
+        // 3. Tentukan apakah butuh 2 tahap (Lintas Unit)
         $isCrossUnit = ($unitAsalId === null || $unitTujuanId !== $unitAsalId);
-        $needsStage1 = ($klasifikasi === 'JENIS_3') && ($isPiket || $isCrossUnit);
+        $needsStage1 = ($klasifikasi === 'JENIS_3') && $isCrossUnit;
 
         $approver1Id = null;
         if ($needsStage1) {
@@ -312,11 +301,7 @@ class TugasTambahanRemunerasiService
 
         $judulKegiatan   = trim((string) ($input['judul_kegiatan'] ?? ''));
         $uraianKegiatan  = trim((string) ($input['uraian_kegiatan'] ?? ''));
-        $kategori        = strtoupper(trim((string) ($input['kategori_penugasan'] ?? 'REGULER')));
-        $allowedKategori = ['REGULER', 'PIKET_PEMBINA', 'PIKET_PERWIRA_DINAS', 'PIKET_PERWIRA_JAGA'];
-        if (!in_array($kategori, $allowedKategori, true)) {
-            $kategori = 'REGULER';
-        }
+        $kategori        = 'REGULER';
 
         $nomorSurat = trim((string) ($input['nomor_surat_tugas'] ?? ''));
         $nomorNorm  = TugasTambahanRemunerasiModel::normalizeNomorSurat($nomorSurat);
@@ -395,10 +380,7 @@ class TugasTambahanRemunerasiService
 
         // Pada mode draf, tetap simpan pilihan level bobot jika dipilih pegawai
         if ($isDraft) {
-            $isPiket = TugasTambahanRemunerasiModel::isPiketCategory($kategori);
-            $draftLevelRow = $isPiket
-                ? $this->bobotModel->getDefaultPiketLevel()
-                : ($requestedKodeLevel !== '' ? $this->bobotModel->findByKode($requestedKodeLevel) : null);
+            $draftLevelRow = $requestedKodeLevel !== '' ? $this->bobotModel->findByKode($requestedKodeLevel) : null;
             $routing['kode_level_bobot'] = $draftLevelRow ? (string) $draftLevelRow['kode_level'] : null;
             $routing['bobot_maksimal']   = $draftLevelRow ? round((float) $draftLevelRow['bobot_maksimal'], 2) : 0.00;
         }
@@ -577,8 +559,8 @@ class TugasTambahanRemunerasiService
     }
 
     /**
-     * Persetujuan oleh Approver Tahap 1 (Unit Tujuan / Pusbangkar) atau Tahap 2 (Atasan Langsung).
-     * Approver diperbolehkan menyesuaikan Level Bobot (non-piket) dan % Capaian Progress (0-100%).
+     * Persetujuan oleh Approver Tahap 1 (Unit Tujuan) atau Tahap 2 (Atasan Langsung).
+     * Approver diperbolehkan menyesuaikan Level Bobot dan % Capaian Progress (0-100%).
      *
      * @return array{success: bool, message: string, data?: array}
      */
@@ -608,14 +590,13 @@ class TugasTambahanRemunerasiService
         $statusLama = (string) $pengajuan['status_approval'];
         $actorId    = (int) $actor['id'];
         $catatanClean = trim((string) ($catatan ?? ''));
-        $isPiket    = TugasTambahanRemunerasiModel::isPiketCategory((string) $pengajuan['kategori_penugasan']);
 
-        // Validasi penyesuaian Level Bobot (Piket Ketarunaan tetap terkunci Level 4 = 1,00%)
+        // Validasi penyesuaian Level Bobot
         $kodeLevelLama = (string) ($pengajuan['kode_level_bobot'] ?? '');
         $kodeLevelAktif = $kodeLevelLama;
         $bobotMaksAktif = round((float) ($pengajuan['bobot_maksimal_snapshot'] ?? 0), 2);
 
-        if (!$isPiket && $kodeLevelBaru !== null && trim($kodeLevelBaru) !== '' && trim($kodeLevelBaru) !== $kodeLevelLama) {
+        if ($kodeLevelBaru !== null && trim($kodeLevelBaru) !== '' && trim($kodeLevelBaru) !== $kodeLevelLama) {
             $levelBaruRow = $this->bobotModel->findByKode(trim($kodeLevelBaru));
             if (!$levelBaruRow || empty($levelBaruRow['is_aktif'])) {
                 return ['success' => false, 'message' => 'Level bobot yang dipilih tidak valid.'];
@@ -2041,8 +2022,7 @@ class TugasTambahanRemunerasiService
 
     /**
      * Validasi anti-duplikat & pemblokiran pengajuan ulang nomor surat yang pernah ditolak.
-     * - Reguler: 1 nomor surat = 1 klaim per pegawai (lintas bulan bila REJECTED).
-     * - Piket Ketarunaan: 1 klaim per tanggal piket & kategori piket per pegawai.
+     * 1 nomor surat = 1 klaim per pegawai (lintas bulan bila REJECTED).
      *
      * @return array{ok: bool, message: string}
      */
@@ -2053,54 +2033,40 @@ class TugasTambahanRemunerasiService
         string $tanggalMulai,
         ?int $excludeId = null
     ): array {
-        $isPiket = TugasTambahanRemunerasiModel::isPiketCategory($kategori);
-
         // 1. Cek blokir pengajuan ulang yang sudah berstatus REJECTED (lintas bulan)
         $rejBuilder = $this->pengajuanModel
             ->select('id, kode_pengajuan')
             ->where('user_id', $userId)
-            ->where('status_approval', 'REJECTED');
+            ->where('status_approval', 'REJECTED')
+            ->where('nomor_surat_norm', $nomorNorm);
 
         if ($excludeId !== null) {
             $rejBuilder->where('id !=', $excludeId);
         }
 
-        if ($isPiket) {
-            $rejBuilder->where('kategori_penugasan', $kategori)
-                ->where('tanggal_mulai', $tanggalMulai);
-        } else {
-            $rejBuilder->where('nomor_surat_norm', $nomorNorm);
-        }
-
         if ($rejBuilder->first()) {
-            $msg = $isPiket
-                ? 'Jadwal piket pada tanggal tersebut sudah ditolak sebelumnya dan tidak dapat diajukan kembali.'
-                : 'Dokumen dengan nomor surat ini sudah ditolak sebelumnya dan tidak dapat diajukan kembali.';
-            return ['ok' => false, 'message' => $msg];
+            return [
+                'ok'      => false,
+                'message' => 'Dokumen dengan nomor surat ini sudah ditolak sebelumnya dan tidak dapat diajukan kembali.',
+            ];
         }
 
-        // 2. Cek duplikat aktif (tidak boleh klaim ganda 1 surat / 1 jadwal piket)
+        // 2. Cek duplikat aktif (tidak boleh klaim ganda 1 nomor surat)
         $dupBuilder = $this->pengajuanModel
             ->select('id, kode_pengajuan')
             ->where('user_id', $userId)
-            ->whereIn('status_approval', ['PENDING_UNIT_TUJUAN', 'PENDING_ATASAN', 'RETURNED', 'APPROVED']);
+            ->whereIn('status_approval', ['PENDING_UNIT_TUJUAN', 'PENDING_ATASAN', 'RETURNED', 'APPROVED'])
+            ->where('nomor_surat_norm', $nomorNorm);
 
         if ($excludeId !== null) {
             $dupBuilder->where('id !=', $excludeId);
         }
 
-        if ($isPiket) {
-            $dupBuilder->where('kategori_penugasan', $kategori)
-                ->where('tanggal_mulai', $tanggalMulai);
-        } else {
-            $dupBuilder->where('nomor_surat_norm', $nomorNorm);
-        }
-
         if ($dupBuilder->first()) {
-            $msg = $isPiket
-                ? 'Jadwal piket pada tanggal tersebut sudah pernah diajukan.'
-                : 'Nomor surat tugas ini sudah pernah diajukan sebelumnya.';
-            return ['ok' => false, 'message' => $msg];
+            return [
+                'ok'      => false,
+                'message' => 'Nomor surat tugas ini sudah pernah diajukan sebelumnya.',
+            ];
         }
 
         return ['ok' => true, 'message' => ''];

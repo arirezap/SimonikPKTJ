@@ -509,7 +509,7 @@
                             <span class="setting-card-icon bg-primary-subtle text-primary-emphasis border border-primary-subtle num-tabular" aria-hidden="true">7</span>
                             <div>
                                 <h2 class="setting-card-title mb-0">Tugas Tambahan Remunerasi BLU</h2>
-                                <span class="setting-meta d-block">Batas cut-off bulanan, tenggat revisi, dan batas bobot sesuai SK Direktur PKTJ 2026</span>
+                                <span class="setting-meta d-block">Batas cut-off bulanan, tenggat revisi, dan batas bobot sesuai SK Direktur PKTJ Nomor KP-PKTJ 467 Tahun 2026</span>
                             </div>
                         </div>
                         <div class="form-check form-switch setting-switch-wrap m-0">

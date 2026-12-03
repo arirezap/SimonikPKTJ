@@ -89,7 +89,7 @@ $fmtPct  = static fn ($v): string => number_format((float) $v, 2, ',', '.') . '%
             </td>
             <td>
                 <div class="kop-title">Politeknik Keselamatan Transportasi Jalan (PKTJ) Tegal</div>
-                <div class="kop-sub">Evidence Command Center (ECC) &mdash; Rekapitulasi Penilaian Tugas Tambahan Remunerasi BLU</div>
+                <div class="kop-sub">Evidence Command Center (ECC) &mdash; Rekapitulasi Penilaian Tugas Tambahan Remunerasi BLU (SK Direktur Nomor KP-PKTJ 467 Tahun 2026)</div>
             </td>
         </tr>
     </table>

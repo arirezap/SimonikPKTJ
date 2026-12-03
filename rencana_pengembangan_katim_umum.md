@@ -5,8 +5,9 @@
 **Dokumen Rujukan:**
 1. Rancangan Keputusan Direktur PKTJ Nomor `KP-PKTJ [___] Tahun 2026` tentang *Mekanisme dan Tata Cara Penilaian Tugas Tambahan Remunerasi Badan Layanan Umum (BLU) PKTJ* (`SK_Direktur_PKTJ_Penilaian_Tugas_Tambahan_Remunerasi_2026.docx`).
 2. *Spesifikasi Kebutuhan Sistem (System Requirement Specification)* — *Implementasi Modul Penilaian Tugas Tambahan Remunerasi BLU pada Aplikasi ECC* (`Spesifikasi_Teknis_IT_Implementasi_ECC_PKTJ.docx`).
+3. Revisi Keputusan Direktur PKTJ Nomor `KP-PKTJ 467 Tahun 2026` tanggal `28 Oktober 2026` tentang *Mekanisme dan Tata Cara Penilaian Tugas Tambahan Remunerasi Badan Layanan Umum (BLU) PKTJ* (`SK_Direktur_PKTJ_Tugas_Tambahan_Remunerasi_2026_rev.docx`).
 
-**Status Dokumen:** **SELURUH FASE (Fase 1 s.d. Fase 6) SELESAI DIIMPLEMENTASIKAN** — Siap diuji langsung di lokal, di-*commit* melalui GitHub Desktop, dan diaktifkan lewat Pengaturan Sistem saat siap *go-live*.
+**Status Dokumen:** **SELURUH FASE (Fase 1 s.d. Fase 7 + Optimasi Prioritas 1–6) SELESAI DIIMPLEMENTASIKAN** — Selaras penuh dengan Keputusan Direktur PKTJ Nomor `KP-PKTJ 467 Tahun 2026` tanggal `28 Oktober 2026`, siap diuji di lokal dan di-*commit* melalui GitHub Desktop.
 
 ### Keputusan Desain Terkunci (Hasil Diskusi)
 - **Skema Pengajuan Multi-Hari (*Parent–Child*):** 1 dokumen Surat Tugas / rangkaian kegiatan multi-hari (`tanggal_mulai` s.d. `tanggal_selesai`) dicatat sebagai 1 baris Induk di `tugas_tambahan_remunerasi` (maks `1,50%`), sementara aktivitas harian per tanggal tetap dapat dicatat di `log_tugas_tambahan` (`/log-kegiatan`) yang tertaut via `tugas_tambahan_remunerasi_id`.
@@ -348,3 +349,48 @@ Daftar berikut disusun berdasarkan tingkat dampak operasional bagi pegawai, peja
 - [ ] Verifikasi pemetaan **Kepala Unit** (25 unit kerja) dan penanda **Unit Piket Ketarunaan** (*Pusat Pengembangan Karakter*) pada menu **Master Data → Unit Kerja**.
 - [ ] Atur **Tanggal Cut-Off Bulanan**, **Mulai Berlaku Periode** (`remun_tt_effective_ym`), dan aktifkan saklar **Tugas Tambahan Remunerasi BLU (ON)** pada menu **Pengaturan Sistem**.
 - [ ] Jadwalkan Cron Job di cPanel: `php spark remunerasi:expire-tugas-tambahan` setiap 15–30 menit.
+
+---
+
+## 11. Penyesuaian Revisi SK Direktur (`KP-PKTJ 467 Tahun 2026` — `SK_Direktur_PKTJ_Tugas_Tambahan_Remunerasi_2026_rev.docx`)
+
+### 11.1 Ringkasan Perubahan Isi SK (Draf Awal vs SK Revisi `KP-PKTJ 467 Tahun 2026`)
+
+| No | Bagian / Pasal | Isi SK Awal (`SK_Direktur_..._2026.docx`) | Isi SK Revisi (`..._2026_rev.docx`) | Dampak Kebijakan |
+| :-: | :--- | :--- | :--- | :--- |
+| **1** | **Nomor & Tanggal SK** *(Batang Tubuh & Lampiran)* | `NOMOR : KP-PKTJ [___] TAHUN 2026`, ditetapkan `[___] November 2026`. | `NOMOR : KP-PKTJ 467 TAHUN 2026`, ditetapkan di Tegal tanggal `28 Oktober 2026`. | Nomor dan tanggal penetapan SK resmi telah terkunci. |
+| **2** | **Pasal 2 angka 2 & angka 3** *(Klasifikasi Jenis 2 & Jenis 3)* | **Jenis 2** mencantumkan *"honorarium pembinaan/piket/jaga"*; **Jenis 3** mencantumkan *"—termasuk pelaksanaan tugas piket Pembina, Perwira Dinas, dan Perwira Jaga—"*. | Frasa khusus piket Pembina/Perwira Dinas/Perwira Jaga **dihapus** di Jenis 2 maupun Jenis 3; definisi Jenis 3 digeneralisasi untuk seluruh penugasan murni di luar tupoksi tanpa reward lain / perjadin. | Tidak ada lagi penyebutan perlakuan khusus piket ketarunaan pada klasifikasi tugas tambahan. |
+| **3** | **Pasal 3 ayat (2) huruf b** *(Mekanisme Persetujuan Lintas Unit)* | *"Bagi penugasan pada unit kerja lain—termasuk pelaksanaan piket Pembina, Perwira Dinas, dan Perwira Jaga—persetujuan pertama wajib diberikan oleh Kepala Pusat Pembangunan Karakter..."* | *"Bagi penugasan pada unit kerja lain persetujuan pertama wajib diberikan oleh Kepala Unit Kerja tujuan sebagai validasi capaian output, dan dilanjutkan dengan persetujuan akhir oleh pejabat penilai/atasan langsung..."* | Persetujuan lintas unit berlaku seragam ke **Kepala Unit Kerja tujuan** masing-masing (tanpa penguncian khusus ke Kepala Pusbangkar). *(Catatan: Pasal 3 ayat (1) huruf d Tahap 4 tetap menyebut contoh dasar penugasan: Surat Tugas/Surat Perintah Piket/Undangan/Disposisi).* |
+| **4** | **Pasal 4 ayat (1)** *(Tabel Skala Bobot — Level 4 / 1,00%)* | Contoh penugasan Level 4 (*Tanggung Jawab Menengah*): *"PIC (Person in Charge), koordinator kecil, atau piket Pembina, Perwira Dinas, dan Perwira Jaga"*. | Contoh penugasan Level 4 (*Tanggung Jawab Menengah*): *"PIC (Person in Charge), koordinator kecil."* | Tugas piket tidak lagi dikunci atau dicontohkan secara eksklusif pada Level 4 (`1,00%`). |
+| **5** | **Pasal 5 ayat (2)** *(Bukti Output Fisik Digital)* | Mencantumkan *"laporan pembinaan/laporan jaga/buku mutasi piket yang ditandatangani (untuk Pembina, Perwira Dinas, dan Perwira Jaga),"*. | Frasa khusus bukti piket tersebut **dihapus**; bukti output diseragamkan menjadi daftar hadir, laporan pelaksanaan tugas, bahan paparan, dokumentasi kegiatan, dokumen hasil kerja, atau output digital relevan lainnya. | Daftar contoh bukti output menjadi bersifat umum tanpa lampiran khusus buku mutasi/jaga piket. |
+
+### 11.2 Implikasi Teknis terhadap Modul ECC yang Sudah Dibangun
+
+1. **Penghapusan Special-Casing & Auto-Lock Piket Ketarunaan:**
+   - Pada implementasi Fase 1–6 sebelumnya, terdapat logika khusus untuk `PIKET_PEMBINA`, `PIKET_PERWIRA_DINAS`, dan `PIKET_PERWIRA_JAGA` (auto-lock unit tujuan ke *Pusat Pengembangan Karakter*, auto-lock skala bobot ke `LVL_4` = `1,00%`, serta validasi anti-duplikat khusus per tanggal piket).
+   - Mengikuti SK Revisi `KP-PKTJ 467 Tahun 2026`, seluruh pengajuan disederhanakan menjadi mekanisme umum berbasis **Unit Kerja Tujuan** (Dalam Unit Sendiri = 1 Tahap ke Atasan Langsung; Lintas Unit = 2 Tahap ke Kepala Unit Kerja Tujuan lalu Atasan Langsung) dan pemilihan **Level 1 s.d. Level 6** sesuai peran pada dokumen dasar penugasan (`Surat Tugas / Surat Perintah Piket / Undangan / Disposisi`).
+2. **Pembaruan Master Skala Bobot & Flag UI:**
+   - Teks `contoh_penugasan` pada `LVL_4` di `ref_bobot_tugas_tambahan` diperbarui menjadi `"PIC (Person in Charge), koordinator kecil."`, serta flag `is_default_piket` dan `is_unit_ketarunaan` dinonaktifkan dari alur form & Master Data Admin.
+3. **Referensi Resmi SK pada Panduan & Laporan:**
+   - Mencantumkan identitas resmi **Keputusan Direktur PKTJ Nomor KP-PKTJ 467 Tahun 2026 tanggal 28 Oktober 2026** pada pop-up Panduan & Aturan (`/tugas-tambahan-remunerasi`, `/tugas-tambahan-remunerasi/persetujuan`, `/log-kegiatan`) dan dokumen cetak PDF/Excel Rekap Remunerasi.
+
+### 11.3 Daftar Tugas Implementasi Fase 7 *(SELESAI)*
+
+- [x] **Tugas 7.1 — Pembaruan Data Master & Skrip SQL (`16_tugas_tambahan_remunerasi_blu.sql`, `19_revisi_sk_467_tugas_tambahan.sql`, & Migrasi `AlignSkRev467TugasTambahan`):**
+  - Perbarui `contoh_penugasan` pada `LVL_4` menjadi `'PIC (Person in Charge), koordinator kecil.'` dan set `is_default_piket = 0` (baik pada SQL cPanel maupun migrasi pembaruan lokal yang sudah dijalankan via `php spark migrate`).
+  - Pertahankan kompatibilitas kolom database eksisting agar skema yang sudah termigrasi tetap aman, namun standarkan pengajuan baru ke kategori `'REGULER'`.
+- [x] **Tugas 7.2 — Penyederhanaan Logika Service & Model (`TugasTambahanRemunerasiService.php`):**
+  - Nonaktifkan *auto-lock* kategori Piket Ketarunaan pada `resolveApprovalRouting()`, `saveOrSubmit()`, dan `approve()` sehingga seluruh pengajuan memilih Unit Kerja Tujuan dan Level Bobot (Level 1–6) secara normal.
+  - Standarkan validasi anti-duplikat berdasarkan `(user_id, nomor_surat_norm)` per dokumen penugasan.
+- [x] **Tugas 7.3 — Penyederhanaan Form Pengajuan & Halaman Persetujuan (`app/Views/user/tugas_tambahan_remunerasi/index.php` & `persetujuan.php`):**
+  - Hapus dropdown/pilihan khusus *Piket Pembina / Perwira Dinas / Perwira Jaga* serta skrip *auto-lock* Unit Pusbangkar & Level 4 pada formulir pengajuan pegawai.
+  - Hapus filter kategori *Piket Ketarunaan vs Tugas Reguler* dan badge khusus piket pada halaman `/tugas-tambahan-remunerasi` dan `/tugas-tambahan-remunerasi/persetujuan`.
+  - Perbarui teks modal **Panduan & Aturan** agar mengacu resmi pada **SK Direktur Nomor KP-PKTJ 467 Tahun 2026** tanpa klausul khusus piket ketarunaan.
+- [x] **Tugas 7.4 — Pembaruan UI Master Data Admin (`app/Views/admin/master/unit_kerja.php`, `bobot_tugas_tambahan.php`, `MasterDataController.php`):**
+  - Hapus/sembunyikan opsi toggle *"Unit Piket Ketarunaan"* pada Master Unit Kerja dan toggle *"Default Piket Ketarunaan"* pada Master Skala Bobot agar selaras dengan SK revisi.
+- [x] **Tugas 7.5 — Pembaruan Referensi Nomor SK pada Laporan PDF, Excel, Pengaturan & Log Kegiatan (`remunerasi_tambahan_pdf.php`, `RekapRemunerasiTambahanController.php`, `app/Views/admin/settings/index.php`, `app/Views/user/log_kegiatan/index.php`):**
+  - Cantumkan rujukan resmi **Keputusan Direktur PKTJ Nomor KP-PKTJ 467 Tahun 2026** pada kop/catatan laporan, pengaturan, dan panduan.
+
+### 11.4 Keputusan Review Pengguna
+
+- **Keputusan Terkunci (03 Desember 2026):** Ikuti isi SK Revisi `KP-PKTJ 467 Tahun 2026` sepenuhnya — penghapusan perlakuan khusus *Piket Pembina, Perwira Dinas, dan Perwira Jaga* diterapkan penuh di formulir, persetujuan, master data, dan layanan backend. Jika sudah mengimpor `16_tugas_tambahan_remunerasi_blu.sql` di cPanel, jalankan juga skrip idempoten [19_revisi_sk_467_tugas_tambahan.sql](file:///c:/laragon/www/SimonikPKTJ/sql_cpanel_parts/19_revisi_sk_467_tugas_tambahan.sql).

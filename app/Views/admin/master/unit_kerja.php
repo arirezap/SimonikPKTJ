@@ -405,9 +405,6 @@ $approverList = $approverCandidates ?? [];
                                     <div class="uk-sub-unit-wrap">
                                         <div class="fw-semibold text-dark uk-body">
                                             <i class="bi bi-arrow-return-right text-secondary me-1" aria-hidden="true"></i><?= esc($item['nama_unit']) ?>
-                                            <?php if ($isKetarunaan): ?>
-                                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill ms-1 fw-semibold">Unit Piket Ketarunaan</span>
-                                            <?php endif; ?>
                                         </div>
                                         <div class="uk-meta">
                                             Kelompok Kerja di bawah <?= esc($parentName) ?> &middot; Pelaporan kinerja ke Katim
@@ -416,9 +413,6 @@ $approverList = $approverCandidates ?? [];
                                 <?php else: ?>
                                     <div class="<?= ($isInduk || $parent === 'pimpinan' || $subUnitCount > 0) ? 'fw-bold' : 'fw-semibold' ?> text-dark uk-body">
                                         <?= esc($item['nama_unit']) ?>
-                                        <?php if ($isKetarunaan): ?>
-                                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill ms-1 fw-semibold">Unit Piket Ketarunaan</span>
-                                        <?php endif; ?>
                                     </div>
                                     <?php if ($parent === 'pimpinan'): ?>
                                         <div class="uk-meta">Direktur &amp; Wakil Direktur</div>
@@ -544,9 +538,6 @@ $approverList = $approverCandidates ?? [];
                                 <?php endif; ?>
                                 <?= esc($item['nama_unit']) ?>
                             </div>
-                            <?php if ($isKetarunaan): ?>
-                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill mt-1 fw-semibold">Unit Piket Ketarunaan</span>
-                            <?php endif; ?>
                             <?php if ($parent === 'pimpinan'): ?>
                                 <div class="uk-meta">Direktur &amp; Wakil Direktur</div>
                             <?php elseif ($isInduk): ?>
@@ -671,13 +662,7 @@ $approverList = $approverCandidates ?? [];
                                 </option>
                             <?php endforeach; ?>
                         </select>
-                        <div class="uk-meta mt-1">Pejabat pengganti bila Kepala Unit berhalangan atau Koordinator Piket.</div>
-                    </div>
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" name="is_unit_ketarunaan" value="1" id="is_unit_ketarunaan" <?= old('is_unit_ketarunaan') ? 'checked' : '' ?>>
-                        <label class="form-check-label uk-body text-dark fw-semibold" for="is_unit_ketarunaan">
-                            Unit Pengelola Ketarunaan (Tujuan Otomatis Piket)
-                        </label>
+                        <div class="uk-meta mt-1">Pejabat pengganti bila Kepala Unit berhalangan.</div>
                     </div>
                 </div>
                 <div class="modal-footer border-top px-4 py-3">
@@ -758,12 +743,6 @@ $approverList = $approverCandidates ?? [];
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
-                            </div>
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="is_unit_ketarunaan" value="1" id="is_unit_ketarunaan_<?= $itemId ?>" <?= !empty($item['is_unit_ketarunaan']) ? 'checked' : '' ?>>
-                                <label class="form-check-label uk-body text-dark fw-semibold" for="is_unit_ketarunaan_<?= $itemId ?>">
-                                    Unit Pengelola Ketarunaan (Tujuan Otomatis Piket)
-                                </label>
                             </div>
                         </div>
                         <div class="modal-footer border-top px-4 py-3">

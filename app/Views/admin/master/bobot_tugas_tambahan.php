@@ -261,31 +261,20 @@ $isSystemAdmin    = !empty($isSystemAdmin);
     </div>
 <?php endif; ?>
 
-<!-- 3 Kartu Ringkasan Skala Bobot -->
+<!-- 2 Kartu Ringkasan Skala Bobot -->
 <div class="row g-3 mb-3">
-    <div class="col-12 col-md-4">
+    <div class="col-12 col-md-6">
         <div class="sb-kpi-card">
             <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
                 <span class="fw-bold text-dark sb-title-sm">Level Aktif</span>
                 <span class="sb-pill bg-primary-subtle text-primary border border-primary-subtle tabular-nums"><?= (int) ($activeCount ?? 0) ?> / <?= (int) ($totalCount ?? 0) ?></span>
             </div>
             <div class="sb-kpi-value tabular-nums mb-1"><?= (int) ($activeCount ?? 0) ?> <span class="sb-body fw-medium text-secondary">Skala Peran</span></div>
-            <div class="sb-meta">Ditampilkan di formulir pengajuan pegawai.</div>
+            <div class="sb-meta">Ditampilkan di formulir pengajuan pegawai (SK Direktur Nomor KP-PKTJ 467 Tahun 2026).</div>
         </div>
     </div>
 
-    <div class="col-12 col-md-4">
-        <div class="sb-kpi-card">
-            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                <span class="fw-bold text-dark sb-title-sm">Bawaan Tugas Piket</span>
-                <span class="sb-pill bg-success-subtle text-success border border-success-subtle tabular-nums"><?= $defaultPiket ? esc(number_format((float) $defaultPiket['bobot_maksimal'], 2, ',', '.')) . '%' : '-' ?></span>
-            </div>
-            <div class="sb-kpi-value mb-1"><?= $defaultPiket ? esc($defaultPiket['nama_level']) : 'Belum Diatur' ?></div>
-            <div class="sb-meta"><?= $defaultPiket ? esc($defaultPiket['kategori_peran']) : 'Pilih 1 level untuk tugas piket otomatis.' ?></div>
-        </div>
-    </div>
-
-    <div class="col-12 col-md-4">
+    <div class="col-12 col-md-6">
         <div class="sb-kpi-card">
             <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
                 <span class="fw-bold text-dark sb-title-sm">Rentang Bobot Aktif</span>
@@ -408,9 +397,6 @@ $isSystemAdmin    = !empty($isSystemAdmin);
                                     <?php else: ?>
                                         <span class="sb-pill bg-secondary-subtle text-secondary border border-secondary-subtle">Nonaktif</span>
                                     <?php endif; ?>
-                                    <?php if ($isPiket): ?>
-                                        <span class="sb-pill bg-primary-subtle text-primary border border-primary-subtle">Default Piket</span>
-                                    <?php endif; ?>
                                 </div>
                             </td>
                             <td class="text-end">
@@ -492,9 +478,6 @@ $isSystemAdmin    = !empty($isSystemAdmin);
                                 <span class="sb-pill bg-success-subtle text-success border border-success-subtle">Aktif</span>
                             <?php else: ?>
                                 <span class="sb-pill bg-secondary-subtle text-secondary border border-secondary-subtle">Nonaktif</span>
-                            <?php endif; ?>
-                            <?php if ($isPiket): ?>
-                                <span class="sb-pill bg-primary-subtle text-primary border border-primary-subtle">Default Piket</span>
                             <?php endif; ?>
                         </div>
 
@@ -631,17 +614,6 @@ $isSystemAdmin    = !empty($isSystemAdmin);
                         ><?= esc($showModalName === 'addBobotModal' ? old('contoh_penugasan', '') : '') ?></textarea>
                     </div>
                     <div class="col-12">
-                        <div class="form-check form-switch mb-2">
-                            <input
-                                class="form-check-input"
-                                type="checkbox"
-                                id="addDefaultPiket"
-                                name="is_default_piket"
-                                value="1"
-                                <?= ($showModalName === 'addBobotModal' && old('is_default_piket')) ? 'checked' : '' ?>
-                            >
-                            <label class="form-check-label sb-body fw-semibold" for="addDefaultPiket">Jadikan peran bawaan untuk Tugas Piket</label>
-                        </div>
                         <div class="form-check form-switch">
                             <input
                                 class="form-check-input"
@@ -746,17 +718,6 @@ $isSystemAdmin    = !empty($isSystemAdmin);
                         ><?= esc($showModalName === 'editBobotModal' ? old('contoh_penugasan', '') : '') ?></textarea>
                     </div>
                     <div class="col-12">
-                        <div class="form-check form-switch mb-2">
-                            <input
-                                class="form-check-input"
-                                type="checkbox"
-                                id="editDefaultPiket"
-                                name="is_default_piket"
-                                value="1"
-                                <?= ($showModalName === 'editBobotModal' && old('is_default_piket')) ? 'checked' : '' ?>
-                            >
-                            <label class="form-check-label sb-body fw-semibold" for="editDefaultPiket">Jadikan peran bawaan untuk Tugas Piket</label>
-                        </div>
                         <div class="form-check form-switch">
                             <input
                                 class="form-check-input"
@@ -859,7 +820,6 @@ $isSystemAdmin    = !empty($isSystemAdmin);
             document.getElementById('editBobotMaksimal').value = this.dataset.bobot || '';
             document.getElementById('editKategoriPeran').value = this.dataset.peran || '';
             document.getElementById('editContohPenugasan').value = this.dataset.contoh || '';
-            document.getElementById('editDefaultPiket').checked = this.dataset.piket === '1';
             document.getElementById('editIsAktif').checked = this.dataset.aktif === '1';
 
             if (typeof bootstrap !== 'undefined') {

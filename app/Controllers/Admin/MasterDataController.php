@@ -1266,11 +1266,6 @@ class MasterDataController extends BaseController
         }
 
         if ((int) $data['is_aktif'] === 0) {
-            if ((int) ($existing['is_default_piket'] ?? 0) === 1 && (int) $data['is_default_piket'] === 0) {
-                return redirect()->to('master-data/bobot-tugas-tambahan')
-                    ->withInput()
-                    ->with('error', 'Pindahkan penanda default piket ke level lain sebelum menonaktifkan level ini.');
-            }
             $otherActiveCount = $bobotModel->where('is_aktif', 1)->where('id !=', (int) $id)->countAllResults();
             if ($otherActiveCount < 1) {
                 return redirect()->to('master-data/bobot-tugas-tambahan')
@@ -1321,11 +1316,6 @@ class MasterDataController extends BaseController
         $newStatus = ((int) ($existing['is_aktif'] ?? 0) === 1) ? 0 : 1;
 
         if ($newStatus === 0) {
-            if ((int) ($existing['is_default_piket'] ?? 0) === 1) {
-                return redirect()->to('master-data/bobot-tugas-tambahan')
-                    ->with('error', 'Level bawaan tugas piket tidak dapat dinonaktifkan. Pindahkan penanda default piket terlebih dahulu.');
-            }
-
             $otherActiveCount = $bobotModel->where('is_aktif', 1)->where('id !=', (int) $id)->countAllResults();
             if ($otherActiveCount < 1) {
                 return redirect()->to('master-data/bobot-tugas-tambahan')

@@ -91,16 +91,16 @@
         padding-right: 8px !important;
     }
     .col-target-log {
-        width: 24%;
+        width: 27%;
     }
     .col-deskripsi-log {
         width: auto;
     }
     .col-capaian-log {
-        width: 20%;
+        width: 18%;
     }
     .col-bukti-log {
-        width: 16%;
+        width: 15%;
     }
     .col-aksi-log {
         width: 72px;
@@ -109,16 +109,16 @@
         padding-right: 8px !important;
     }
     .tabel-log-bento.is-locked-table .col-target-log {
-        width: 25%;
+        width: 28%;
     }
     .tabel-log-bento.is-locked-table .col-deskripsi-log {
         width: auto;
     }
     .tabel-log-bento.is-locked-table .col-capaian-log {
-        width: 21%;
+        width: 19%;
     }
     .tabel-log-bento.is-locked-table .col-bukti-log {
-        width: 17%;
+        width: 16%;
     }
 
     /* Section Header Controls (8-Point Grid) */
@@ -270,17 +270,17 @@
         align-items: stretch;
         gap: 1px;
         width: 100%;
-        border: 1px solid #cbd5e1;
+        border: 1px solid var(--ecc-border-strong);
         border-radius: 8px;
-        background-color: #e2e8f0;
+        background-color: var(--ecc-border);
         transition: border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     }
     .capaian-input-group:focus-within {
-        border-color: var(--ecc-primary, #0d6efd);
-        box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.15);
+        border-color: var(--ecc-primary);
+        box-shadow: var(--ecc-focus-ring);
     }
     .capaian-input-group:has(.is-invalid) {
-        border-color: #ef4444;
+        border-color: var(--ecc-danger);
         box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
     }
     .capaian-input-group .input-capaian-num {
@@ -292,7 +292,7 @@
         border-radius: 8px 0 0 8px !important;
         padding: 4px 8px !important;
         font-size: 0.875rem;
-        background-color: #ffffff;
+        background-color: var(--ecc-surface);
         box-shadow: none !important;
         text-align: center;
     }
@@ -307,8 +307,8 @@
         padding: 4px 8px !important;
         font-size: 0.75rem !important;
         line-height: 1.4;
-        background-color: #f8fafc;
-        color: #475569;
+        background-color: var(--ecc-surface-muted);
+        color: var(--ecc-text-muted);
         text-align: center;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -322,16 +322,16 @@
         transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, color 0.2s ease;
     }
     .capaian-input-group .input-satuan-tambahan {
-        color: #0f172a;
+        color: var(--ecc-text-primary);
         font-weight: 500;
         transition: background-color 0.2s ease, color 0.2s ease;
     }
     .capaian-input-group .input-satuan-tambahan::placeholder {
-        color: #64748b;
+        color: var(--ecc-text-placeholder);
         font-weight: 400;
     }
     .capaian-input-group .input-satuan-tambahan:focus {
-        background-color: #ffffff;
+        background-color: var(--ecc-surface);
         text-overflow: clip;
     }
     .capaian-input-group .input-capaian-num:focus,
@@ -733,8 +733,8 @@
         }
     }
     .flatpickr-months {
-        background-color: #f8fafc;
-        border-bottom: 1px solid #e2e8f0;
+        background-color: var(--ecc-surface-muted);
+        border-bottom: 1px solid var(--ecc-border);
         padding: 4px 0;
     }
     .flatpickr-current-month {
@@ -744,7 +744,7 @@
     .flatpickr-weekday {
         font-weight: 700 !important;
         font-size: 0.75rem !important;
-        color: #64748b !important;
+        color: var(--ecc-text-muted) !important;
     }
     .flatpickr-day,
     span.flatpickr-day,
@@ -809,7 +809,7 @@
     }
     .flatpickr-day.is-holiday:not(.flatpickr-disabled):not(.prevMonthDay):not(.nextMonthDay),
     .flatpickr-day.is-weekend:not(.flatpickr-disabled):not(.prevMonthDay):not(.nextMonthDay) {
-        color: #ef4444 !important;
+        color: #dc2626 !important;
         font-weight: 700;
         opacity: 1;
     }
@@ -1485,7 +1485,7 @@ $isRemunTtEnabledView  = !empty($is_remun_tt_enabled);
                                         <div class="d-flex align-items-center gap-2 flex-wrap">
                                             <?php if ($isRemunTtEnabledView): ?>
                                                 <a href="<?= site_url('tugas-tambahan-remunerasi') ?>" class="btn-remun-shortcut" title="Buka halaman pengajuan tugas tambahan remunerasi">
-                                                    Ajukan Remunerasi <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+                                                    Ajukan Tugas Tambahan Remunerasi <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
                                                 </a>
                                             <?php endif; ?>
                                             <?php if (!$is_locked): ?>
@@ -1776,7 +1776,7 @@ $isRemunTtEnabledView  = !empty($is_remun_tt_enabled);
                                 <strong>Bagian B — Tugas Tambahan:</strong> Pekerjaan di luar target RHK bulanan, termasuk:
                                 <ul class="mt-2 mb-0 ps-3 d-flex flex-column gap-1">
                                     <li>Tugas penunjang harian atau kegiatan yang sudah menerima <strong>uang perjalanan dinas, lembur, honorarium, atau tunjangan lain</strong> tetap wajib dicatat di Bagian B sebagai bukti kinerja harian (tidak perlu diajukan untuk tambahan remunerasi).</li>
-                                    <li>Tugas tambahan murni di luar tupoksi tanpa imbalan lain (termasuk piket ketarunaan) dapat diajukan pada menu <strong>Tugas Tambahan Remunerasi</strong> agar dinilai bobot remunerasinya.</li>
+                                    <li>Tugas tambahan murni di luar tupoksi tanpa imbalan lain dapat diajukan pada menu <strong>Tugas Tambahan Remunerasi</strong> agar dinilai bobot remunerasinya.</li>
                                 </ul>
                             </li>
                         </ul>
@@ -1788,7 +1788,7 @@ $isRemunTtEnabledView  = !empty($is_remun_tt_enabled);
                         <h3 class="panduan-section-title" id="panduanRemunTitle">3. Kaitan dengan Tugas Tambahan Remunerasi</h3>
                         <ul class="panduan-list">
                             <li>
-                                <strong>Pengajuan Draf Belum Muncul di Tautan:</strong> Pilihan tautan penugasan di Bagian B hanya menampilkan penugasan yang sudah resmi diajukan (bukan yang masih berstatus Draf atau Ditolak). Anda tetap dapat mencatat tugas tambahan harian tanpa tautan.
+                                <strong>Tautan Penugasan Remunerasi:</strong> Pilihan tautan penugasan di Bagian B hanya menampilkan penugasan yang sudah <strong>Disetujui</strong> (pengajuan yang masih draf, menunggu persetujuan, atau ditolak tidak muncul). Anda tetap dapat mencatat tugas tambahan harian tanpa tautan.
                             </li>
                             <li>
                                 <strong>Kegiatan 1 Hari:</strong> Jika Anda mencentang opsi pencatatan otomatis saat mengajukan di menu <strong>Tugas Tambahan Remunerasi</strong>, catatan harian akan otomatis dibuat setelah pengajuan resmi dikirim.
@@ -2821,6 +2821,16 @@ $isRemunTtEnabledView  = !empty($is_remun_tt_enabled);
                 fpInstance.open();
             });
         }
+
+        function syncRemunSelectTitle(el) {
+            if (!el || !el.options || el.selectedIndex < 0) return;
+            const opt = el.options[el.selectedIndex];
+            el.title = opt ? (opt.textContent || '').trim() : '';
+        }
+        document.querySelectorAll('.select-remun-link').forEach(syncRemunSelectTitle);
+        $(document).on('change', '.select-remun-link', function() {
+            syncRemunSelectTitle(this);
+        });
     });
 </script>
 <?= $this->endSection() ?>
