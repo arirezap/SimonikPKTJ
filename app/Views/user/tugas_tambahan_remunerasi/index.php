@@ -1017,7 +1017,7 @@ if ((int) date('Y') === $tahunAktif && (int) date('n') === $bulanAktif) {
                                 <strong class="text-dark">Kegiatan Belum Dimulai:</strong> Jika tanggal mulai masih di hari mendatang, klik <strong class="text-dark">Simpan Draf</strong> dulu. Pengajuan baru bisa dikirim setelah hari kegiatan tiba dan bukti hasil kerja tersedia.
                             </li>
                             <li>
-                                <strong class="text-dark">Kegiatan Beberapa Hari / Lintas Bulan:</strong> Ajukan <strong class="text-dark">1 kali saja</strong> per surat tugas (periode otomatis mengikuti tanggal selesai), lalu catat aktivitas tiap harinya di menu <strong class="text-dark">Lapor Kegiatan Harian</strong> dengan memilih tautan penugasan tersebut.
+                                <strong class="text-dark">Kegiatan Beberapa Hari / Lintas Bulan:</strong> Ajukan <strong class="text-dark">1 kali saja</strong> per surat tugas (periode otomatis mengikuti tanggal selesai). Setelah pengajuan <strong class="text-dark">Disetujui</strong>, Anda dapat mencatat aktivitas harian pada rentang tanggal pelaksanaan di menu <strong class="text-dark">Lapor Kegiatan Harian</strong> dengan memilih tautan penugasan tersebut.
                             </li>
                             <li>
                                 <strong class="text-dark">Persiapan Sebelum Hari-H (contoh: panitia wisuda / gladi resik):</strong> Pekerjaan persiapan dicatat di <strong class="text-dark">Lapor Kegiatan Harian</strong>. Jika persiapan atau hari pelaksanaan dibayarkan lewat uang lembur atau perjalanan dinas, pilih <strong class="text-dark">Ya</strong> atau <strong class="text-dark">Ya, ada</strong> pada pertanyaan keterangan tugas.

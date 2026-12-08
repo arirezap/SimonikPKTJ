@@ -1788,7 +1788,7 @@ $isRemunTtEnabledView  = !empty($is_remun_tt_enabled);
                         <h3 class="panduan-section-title" id="panduanRemunTitle">3. Kaitan dengan Tugas Tambahan Remunerasi</h3>
                         <ul class="panduan-list">
                             <li>
-                                <strong>Tautan Penugasan Remunerasi:</strong> Pilihan tautan penugasan di Bagian B hanya menampilkan penugasan yang sudah <strong>Disetujui</strong> (pengajuan yang masih draf, menunggu persetujuan, atau ditolak tidak muncul). Anda tetap dapat mencatat tugas tambahan harian tanpa tautan.
+                                <strong>Tautan Penugasan Remunerasi:</strong> Pilihan tautan penugasan di Bagian B hanya menampilkan penugasan yang sudah <strong>Disetujui</strong> dan sesuai <strong>rentang tanggal pelaksanaan</strong> (pengajuan draf, menunggu persetujuan, ditolak, atau di luar tanggal penugasan tidak muncul). Anda tetap dapat mencatat tugas tambahan harian tanpa tautan.
                             </li>
                             <li>
                                 <strong>Kegiatan 1 Hari:</strong> Jika Anda mencentang opsi pencatatan otomatis saat mengajukan di menu <strong>Tugas Tambahan Remunerasi</strong>, catatan harian akan otomatis dibuat setelah pengajuan resmi dikirim.
