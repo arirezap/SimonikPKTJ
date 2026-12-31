@@ -21,6 +21,48 @@ function bulan_indo(int $nomorBulan, bool $singkat = false): string
     return $daftarBulan[$nomorBulan] ?? '';
 }
 
+if (!function_exists('hari_indo')) {
+    /**
+     * Mengambil nama hari dalam Bahasa Indonesia dari string tanggal.
+     */
+    function hari_indo(string $tanggal): string
+    {
+        $ts = strtotime($tanggal);
+        if ($ts === false) {
+            return '-';
+        }
+        $daftarHari = [
+            'Sunday'    => 'Minggu',
+            'Monday'    => 'Senin',
+            'Tuesday'   => 'Selasa',
+            'Wednesday' => 'Rabu',
+            'Thursday'  => 'Kamis',
+            'Friday'    => 'Jumat',
+            'Saturday'  => 'Sabtu',
+        ];
+
+        return $daftarHari[date('l', $ts)] ?? '-';
+    }
+}
+
+if (!function_exists('tanggal_indo')) {
+    /**
+     * Memformat tanggal (YYYY-MM-DD) menjadi format Bahasa Indonesia (contoh: 01 Januari 2027).
+     */
+    function tanggal_indo(string $tanggal, bool $singkat = false): string
+    {
+        $ts = strtotime($tanggal);
+        if ($ts === false) {
+            return $tanggal;
+        }
+        $hari  = date('d', $ts);
+        $bulan = bulan_indo((int) date('n', $ts), $singkat);
+        $tahun = date('Y', $ts);
+
+        return "{$hari} {$bulan} {$tahun}";
+    }
+}
+
 if (!function_exists('format_nama_gelar')) {
     /**
      * Format nama menjadi huruf kapital dan mempertahankan gelar di belakang koma.

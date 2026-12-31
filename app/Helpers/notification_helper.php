@@ -130,8 +130,9 @@ if (!function_exists('format_notif_time')) {
     {
         if (empty($datetime)) return '';
         $time = strtotime($datetime);
+        if ($time === false) return '';
         $diff = time() - $time;
-        
+
         if ($diff < 60) {
             return 'Baru saja';
         } elseif ($diff < 3600) {
@@ -139,9 +140,13 @@ if (!function_exists('format_notif_time')) {
         } elseif ($diff < 86400) {
             return floor($diff / 3600) . ' jam lalu';
         } elseif ($diff < 172800) {
-            return 'Kemarin ' . date('H:i', $time);
+            return 'Kemarin, ' . date('H:i', $time);
         } else {
-            return date('d M Y, H:i', $time);
+            helper('tanggal');
+            $bulanSingkat = function_exists('bulan_indo')
+                ? bulan_indo((int) date('n', $time), true)
+                : date('M', $time);
+            return date('d', $time) . ' ' . $bulanSingkat . ' ' . date('Y, H:i', $time);
         }
     }
 }

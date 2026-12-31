@@ -988,135 +988,381 @@ class MasterDataController extends BaseController
     // ==========================================================
     // FUNGSI-FUNGSI UNTUK HARI LIBUR (HOLIDAYS)
     // ==========================================================
-    
+
     public function holidays()
     {
+        helper('tanggal');
+
         $holidayModel = new \App\Models\HolidayModel();
-        $data = [
-            'page_title' => 'Master Hari Libur',
-            'items'      => $holidayModel->orderBy('holiday_date', 'ASC')->findAll(),
-            'validation' => \Config\Services::validation()
-        ];
-        return view('admin/master/holidays', $data);
+        $currentYear  = (int) date('Y');
+        $rawYear      = $this->request->getGet('tahun');
+        $selectedYear = (is_numeric($rawYear) && (int) $rawYear >= 2024 && (int) $rawYear <= 2035)
+            ? (int) $rawYear
+            : $currentYear;
+
+        $db           = \Config\Database::connect();
+        $existingRows = $db->table('holidays')
+            ->select('YEAR(holiday_date) AS thn')
+            ->groupBy('YEAR(holiday_date)')
+            ->orderBy('thn', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $yearOptions = range(min(2025, $currentYear), max(2028, $currentYear + 2));
+        foreach ($existingRows as $row) {
+            $y = (int) ($row['thn'] ?? 0);
+            if ($y >= 2024 && $y <= 2035 && !in_array($y, $yearOptions, true)) {
+                $yearOptions[] = $y;
+            }
+        }
+        if (!in_array($selectedYear, $yearOptions, true)) {
+            $yearOptions[] = $selectedYear;
+        }
+        sort($yearOptions);
+
+        $items = $holidayModel
+            ->where('holiday_date >=', sprintf('%04d-01-01', $selectedYear))
+            ->where('holiday_date <=', sprintf('%04d-12-31', $selectedYear))
+            ->orderBy('holiday_date', 'ASC')
+            ->findAll();
+
+        $nationalCount   = 0;
+        $jointLeaveCount = 0;
+        foreach ($items as $item) {
+            if (!empty($item['is_national'])) {
+                $nationalCount++;
+            } else {
+                $jointLeaveCount++;
+            }
+        }
+
+        $officialConfig = new \Config\IndonesianHolidays();
+
+        return view('admin/master/holidays', [
+            'page_title'         => 'Master Hari Libur Nasional',
+            'items'              => $items,
+            'selectedYear'       => $selectedYear,
+            'yearOptions'        => $yearOptions,
+            'totalCount'         => count($items),
+            'nationalCount'      => $nationalCount,
+            'jointLeaveCount'    => $jointLeaveCount,
+            'hasOfficialCatalog' => $officialConfig->hasYear($selectedYear),
+            'validation'         => \Config\Services::validation(),
+        ]);
     }
-    
+
     public function syncHolidays()
     {
-        $year = date('Y');
-        $holidayModel = new \App\Models\HolidayModel();
-        
+        $rawYear = $this->request->getPost('tahun');
+        $year    = (is_numeric($rawYear) && (int) $rawYear >= 2024 && (int) $rawYear <= 2035)
+            ? (int) $rawYear
+            : (int) date('Y');
+
+        $officialConfig = new \Config\IndonesianHolidays();
+        $holidays       = [];
+        $source         = 'official_skb';
+
+        $catalogItems = $officialConfig->getByYear($year);
+        if (is_array($catalogItems) && !empty($catalogItems)) {
+            $holidays = $catalogItems;
+        } else {
+            $source   = 'online_fallback';
+            $holidays = $this->fetchOnlineHolidays($year);
+        }
+
+        if (empty($holidays)) {
+            return redirect()->to('master-data/holidays?tahun=' . $year)
+                ->with('error', "Data kalender libur tahun {$year} belum tersedia. Silakan coba lagi nanti atau tambahkan secara manual.");
+        }
+
+        $holidayModel  = new \App\Models\HolidayModel();
+        $existingDates = array_column(
+            $holidayModel
+                ->select('holiday_date')
+                ->where('holiday_date >=', sprintf('%04d-01-01', $year))
+                ->where('holiday_date <=', sprintf('%04d-12-31', $year))
+                ->findAll(),
+            'holiday_date'
+        );
+        $existingMap = array_flip($existingDates);
+
+        $toInsert = [];
+        foreach ($holidays as $h) {
+            $date = $this->normalizeHolidayDate((string) ($h['date'] ?? ''));
+            $name = trim((string) ($h['name'] ?? ''));
+            if ($date === null || $name === '' || !str_starts_with($date, sprintf('%04d-', $year))) {
+                continue;
+            }
+            if (isset($existingMap[$date])) {
+                continue;
+            }
+            $existingMap[$date] = true;
+            $toInsert[]         = [
+                'holiday_date' => $date,
+                'holiday_name' => mb_substr($name, 0, 255),
+                'is_national'  => !empty($h['is_national']) ? 1 : 0,
+            ];
+        }
+
+        $countAdded = 0;
+        if (!empty($toInsert)) {
+            $db = \Config\Database::connect();
+            try {
+                $db->transStart();
+                $holidayModel->insertBatch($toInsert);
+                $db->transComplete();
+
+                if ($db->transStatus() === false) {
+                    return redirect()->to('master-data/holidays?tahun=' . $year)
+                        ->with('error', 'Gagal memperbarui kalender libur. Silakan coba lagi.');
+                }
+                $countAdded = count($toInsert);
+            } catch (\Throwable $e) {
+                return redirect()->to('master-data/holidays?tahun=' . $year)
+                    ->with('error', 'Gagal memperbarui kalender libur. Silakan coba lagi.');
+            }
+        }
+
+        log_audit('SYNC', 'master_holidays', null, null, [
+            'year'   => $year,
+            'source' => $source,
+            'added'  => $countAdded,
+        ]);
+
+        if ($countAdded > 0) {
+            return redirect()->to('master-data/holidays?tahun=' . $year)
+                ->with('success', "Kalender {$year} diperbarui: {$countAdded} hari libur baru ditambahkan.");
+        }
+
+        return redirect()->to('master-data/holidays?tahun=' . $year)
+            ->with('success', "Kalender {$year} sudah lengkap. Tidak ada tanggal baru yang ditambahkan.");
+    }
+
+    /**
+     * Mengambil data hari libur dari layanan daring aktif untuk tahun di luar katalog resmi bawaan.
+     *
+     * @return array<int, array{date: string, name: string, is_national: int}>
+     */
+    private function fetchOnlineHolidays(int $year): array
+    {
         $urls = [
             "https://api-hari-libur.vercel.app/api?year={$year}",
-            "https://libur.deno.dev/api?year={$year}"
+            "https://dayoffapi.vercel.app/api?year={$year}",
+            "https://date.nager.at/api/v3/PublicHolidays/{$year}/ID",
         ];
-        
-        $holidays = [];
+
         $client = \Config\Services::curlrequest();
-        
         foreach ($urls as $url) {
             try {
                 $response = $client->request('GET', $url, [
-                    'headers' => [
-                        'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)',
+                    'headers'     => [
+                        'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
                         'Accept'     => 'application/json',
                     ],
-                    'timeout' => 10,
-                    'http_errors' => false
+                    'timeout'     => 10,
+                    'http_errors' => false,
                 ]);
-                
-                if ($response->getStatusCode() === 200) {
-                    $body = $response->getBody();
-                    $parsed = json_decode($body, true);
-                    
-                    if (isset($parsed['data']) && is_array($parsed['data'])) {
-                        $holidays = $parsed['data'];
-                        break;
-                    } elseif (is_array($parsed) && !empty($parsed)) {
-                        $holidays = $parsed;
-                        break;
-                    }
+
+                if ($response->getStatusCode() !== 200) {
+                    continue;
                 }
-            } catch (\Exception $e) {
+
+                $parsed = json_decode((string) $response->getBody(), true);
+                if (!is_array($parsed)) {
+                    continue;
+                }
+
+                $rawList = (isset($parsed['data']) && is_array($parsed['data'])) ? $parsed['data'] : $parsed;
+                if (empty($rawList) || !is_array($rawList)) {
+                    continue;
+                }
+
+                $normalized = [];
+                foreach ($rawList as $h) {
+                    if (!is_array($h)) {
+                        continue;
+                    }
+                    $rawDate = (string) ($h['date'] ?? $h['holiday_date'] ?? $h['tanggal'] ?? '');
+                    $rawName = (string) ($h['description'] ?? $h['holiday_name'] ?? $h['keterangan'] ?? $h['localName'] ?? $h['name'] ?? '');
+                    $date    = $this->normalizeHolidayDate($rawDate);
+                    $name    = trim($rawName);
+
+                    if ($date === null || $name === '') {
+                        continue;
+                    }
+
+                    $isNational = 1;
+                    if (isset($h['is_national_holiday'])) {
+                        $isNational = $h['is_national_holiday'] ? 1 : 0;
+                    } elseif (isset($h['is_cuti'])) {
+                        $isNational = $h['is_cuti'] ? 0 : 1;
+                    } elseif (stripos($name, 'cuti bersama') !== false) {
+                        $isNational = 0;
+                    }
+
+                    $normalized[] = [
+                        'date'        => $date,
+                        'name'        => $name,
+                        'is_national' => $isNational,
+                    ];
+                }
+
+                if (!empty($normalized)) {
+                    return $normalized;
+                }
+            } catch (\Throwable $e) {
                 continue;
             }
         }
-        
-        if (!empty($holidays)) {
-            $countAdded = 0;
-            foreach ($holidays as $h) {
-                $date = $h['date'] ?? $h['holiday_date'] ?? null;
-                $name = $h['description'] ?? $h['holiday_name'] ?? $h['name'] ?? null;
-                
-                if (!$date || !$name) {
-                    continue;
-                }
-                
-                // Tentukan apakah libur nasional atau cuti bersama
-                $isNational = 1;
-                if (isset($h['is_national_holiday'])) {
-                    $isNational = $h['is_national_holiday'] ? 1 : 0;
-                } elseif (stripos($name, 'cuti bersama') !== false) {
-                    $isNational = 0;
-                }
-                
-                // Cek apakah tanggal sudah ada
-                if (!$holidayModel->where('holiday_date', $date)->first()) {
-                    $holidayModel->insert([
-                        'holiday_date' => $date,
-                        'holiday_name' => $name,
-                        'is_national'  => $isNational
-                    ]);
-                    $countAdded++;
-                }
-            }
-            
-            log_audit('SYNC', 'master_holidays', null, null, ['year' => $year, 'added' => $countAdded]);
-            return redirect()->to('master-data/holidays')->with('success', "Sinkronisasi berhasil! {$countAdded} hari libur & cuti bersama tahun {$year} berhasil ditambahkan/disinkronkan.");
-        }
-        
-        return redirect()->to('master-data/holidays')->with('error', 'Gagal menghubungi server API Hari Libur Nasional. Silakan periksa koneksi internet atau gunakan form Tambah Libur Manual.');
+
+        return [];
     }
-    
+
+    /**
+     * Memvalidasi dan menormalkan string tanggal ke format YYYY-MM-DD.
+     */
+    private function normalizeHolidayDate(string $rawDate): ?string
+    {
+        $rawDate = trim($rawDate);
+        if ($rawDate === '' || !preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})$/', $rawDate, $m)) {
+            return null;
+        }
+        $y = (int) $m[1];
+        $mo = (int) $m[2];
+        $d = (int) $m[3];
+
+        if (!checkdate($mo, $d, $y)) {
+            return null;
+        }
+
+        return sprintf('%04d-%02d-%02d', $y, $mo, $d);
+    }
+
     public function storeHoliday()
     {
         $holidayModel = new \App\Models\HolidayModel();
-        $date = trim($this->request->getPost('holiday_date') ?? '');
-        $name = trim($this->request->getPost('holiday_name') ?? '');
-        $isNational = $this->request->getPost('is_national') ? 1 : 0;
+        $rawDate      = (string) ($this->request->getPost('holiday_date') ?? '');
+        $date         = $this->normalizeHolidayDate($rawDate);
+        $name         = trim((string) ($this->request->getPost('holiday_name') ?? ''));
+        $isNational   = ((string) $this->request->getPost('is_national') === '1') ? 1 : 0;
+        $fallbackYear = (int) ($this->request->getPost('filter_tahun') ?: date('Y'));
+        $targetYear   = $date !== null ? (int) substr($date, 0, 4) : $fallbackYear;
 
-        if (empty($date) || empty($name)) {
-            return redirect()->to('master-data/holidays')->withInput()
-                ->with('error', 'Gagal menyimpan. Tanggal dan keterangan hari libur wajib diisi.');
+        if ($date === null || $name === '') {
+            return redirect()->to('master-data/holidays?tahun=' . $fallbackYear)->withInput()
+                ->with('error', 'Tanggal yang valid dan keterangan hari libur wajib diisi.')
+                ->with('show_modal', 'addHolidayModal');
         }
 
-        // Cek duplikasi tanggal
+        if (mb_strlen($name) > 255) {
+            return redirect()->to('master-data/holidays?tahun=' . $fallbackYear)->withInput()
+                ->with('error', 'Keterangan hari libur maksimal 255 karakter.')
+                ->with('show_modal', 'addHolidayModal');
+        }
+
         $existing = $holidayModel->where('holiday_date', $date)->first();
         if ($existing) {
-            return redirect()->to('master-data/holidays')->withInput()
-                ->with('error', 'Gagal menyimpan. Hari libur pada tanggal ' . $date . ' sudah terdaftar (' . $existing['holiday_name'] . ').');
+            helper('tanggal');
+            return redirect()->to('master-data/holidays?tahun=' . $targetYear)->withInput()
+                ->with('error', 'Tanggal ' . tanggal_indo($date) . ' sudah terdaftar (' . $existing['holiday_name'] . ').')
+                ->with('show_modal', 'addHolidayModal');
         }
 
         $data = [
             'holiday_date' => $date,
             'holiday_name' => $name,
-            'is_national'  => $isNational
+            'is_national'  => $isNational,
         ];
 
         if (!$holidayModel->save($data)) {
-            return redirect()->to('master-data/holidays')->withInput()->with('error', 'Gagal menyimpan data.');
+            return redirect()->to('master-data/holidays?tahun=' . $fallbackYear)->withInput()
+                ->with('error', 'Gagal menyimpan hari libur. Silakan coba lagi.')
+                ->with('show_modal', 'addHolidayModal');
         }
+
         log_audit('CREATE', 'master_holidays', $holidayModel->getInsertID(), null, $data);
-        return redirect()->to('master-data/holidays')->with('success', 'Hari libur baru berhasil ditambahkan.');
+        return redirect()->to('master-data/holidays?tahun=' . $targetYear)
+            ->with('success', 'Hari libur berhasil ditambahkan.');
     }
-    
+
+    public function updateHoliday($id)
+    {
+        $holidayModel = new \App\Models\HolidayModel();
+        $existingRow  = $holidayModel->find((int) $id);
+        $fallbackYear = (int) ($this->request->getPost('filter_tahun') ?: date('Y'));
+
+        if (!$existingRow) {
+            return redirect()->to('master-data/holidays?tahun=' . $fallbackYear)
+                ->with('error', 'Data hari libur tidak ditemukan.');
+        }
+
+        $rawDate    = (string) ($this->request->getPost('holiday_date') ?? '');
+        $date       = $this->normalizeHolidayDate($rawDate);
+        $name       = trim((string) ($this->request->getPost('holiday_name') ?? ''));
+        $isNational = ((string) $this->request->getPost('is_national') === '1') ? 1 : 0;
+        $targetYear = $date !== null ? (int) substr($date, 0, 4) : $fallbackYear;
+
+        if ($date === null || $name === '') {
+            return redirect()->to('master-data/holidays?tahun=' . $fallbackYear)->withInput()
+                ->with('error', 'Tanggal yang valid dan keterangan hari libur wajib diisi.')
+                ->with('show_modal', 'editHolidayModal')
+                ->with('edit_holiday_id', (int) $id);
+        }
+
+        if (mb_strlen($name) > 255) {
+            return redirect()->to('master-data/holidays?tahun=' . $fallbackYear)->withInput()
+                ->with('error', 'Keterangan hari libur maksimal 255 karakter.')
+                ->with('show_modal', 'editHolidayModal')
+                ->with('edit_holiday_id', (int) $id);
+        }
+
+        $duplicate = $holidayModel
+            ->where('holiday_date', $date)
+            ->where('id !=', (int) $id)
+            ->first();
+        if ($duplicate) {
+            helper('tanggal');
+            return redirect()->to('master-data/holidays?tahun=' . $fallbackYear)->withInput()
+                ->with('error', 'Tanggal ' . tanggal_indo($date) . ' sudah dipakai oleh "' . $duplicate['holiday_name'] . '".')
+                ->with('show_modal', 'editHolidayModal')
+                ->with('edit_holiday_id', (int) $id);
+        }
+
+        $data = [
+            'holiday_date' => $date,
+            'holiday_name' => $name,
+            'is_national'  => $isNational,
+        ];
+
+        if (!$holidayModel->update((int) $id, $data)) {
+            return redirect()->to('master-data/holidays?tahun=' . $fallbackYear)->withInput()
+                ->with('error', 'Gagal memperbarui hari libur. Silakan coba lagi.')
+                ->with('show_modal', 'editHolidayModal')
+                ->with('edit_holiday_id', (int) $id);
+        }
+
+        log_audit('UPDATE', 'master_holidays', (int) $id, $existingRow, $data);
+        return redirect()->to('master-data/holidays?tahun=' . $targetYear)
+            ->with('success', 'Hari libur berhasil diperbarui.');
+    }
+
     public function deleteHoliday($id)
     {
         $holidayModel = new \App\Models\HolidayModel();
-        if ($holidayModel->delete($id)) {
-            log_audit('DELETE', 'master_holidays', $id);
-            return redirect()->to('master-data/holidays')->with('success', 'Hari libur berhasil dihapus.');
+        $existing     = $holidayModel->find((int) $id);
+        $fallbackYear = (int) ($this->request->getPost('filter_tahun') ?: date('Y'));
+        $targetYear   = (!empty($existing['holiday_date']))
+            ? (int) substr((string) $existing['holiday_date'], 0, 4)
+            : $fallbackYear;
+
+        if ($existing && $holidayModel->delete((int) $id)) {
+            log_audit('DELETE', 'master_holidays', (int) $id, $existing);
+            return redirect()->to('master-data/holidays?tahun=' . $targetYear)
+                ->with('success', 'Hari libur berhasil dihapus.');
         }
-        return redirect()->to('master-data/holidays')->with('error', 'Gagal menghapus data.');
+
+        return redirect()->to('master-data/holidays?tahun=' . $targetYear)
+            ->with('error', 'Gagal menghapus hari libur.');
     }
 
     // ==========================================================

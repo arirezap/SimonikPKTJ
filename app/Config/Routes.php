@@ -135,6 +135,7 @@ $routes->post('notifications/read-all', 'NotificationController::markAllAsRead')
         $routes->get('holidays', 'Admin\MasterDataController::holidays');
         $routes->post('holidays/sync', 'Admin\MasterDataController::syncHolidays');
         $routes->post('holidays/store', 'Admin\MasterDataController::storeHoliday');
+        $routes->post('holidays/update/(:num)', 'Admin\MasterDataController::updateHoliday/$1');
         $routes->post('holidays/delete/(:num)', 'Admin\MasterDataController::deleteHoliday/$1');
 
         // Rute untuk Sasaran Program

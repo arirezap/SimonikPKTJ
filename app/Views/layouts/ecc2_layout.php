@@ -111,34 +111,39 @@
                         </div>
                     </div>
 
+                    <?php helper('tanggal'); ?>
                     <div class="ms-auto d-flex align-items-center gap-3">
-                        <div class="date-text text-muted fw-medium d-none d-md-block" style="font-size: 0.85rem;">
-                            <i class="bi bi-calendar3 me-1"></i> <?= date('d M Y') ?>
+                        <div class="date-text text-muted fw-medium d-none d-md-block" style="font-size: 0.85rem; font-variant-numeric: tabular-nums;">
+                            <i class="bi bi-calendar3 me-1" aria-hidden="true"></i> <?= esc(function_exists('tanggal_indo') ? tanggal_indo(date('Y-m-d'), true) : date('d M Y')) ?>
                         </div>
                         
                         <?php $isSelfAccount = \App\Libraries\Ketarunaan\KetarunaanPolicy::isSelfAccountOnly(); ?>
                         <?php if (!$isSelfAccount): ?>
                         <!-- NOTIFICATION BELL -->
                         <div class="dropdown" id="notifDropdownContainer">
-                            <a href="#" class="text-decoration-none position-relative d-inline-block btn-tactile topbar-touch-target" data-bs-toggle="dropdown" aria-expanded="false" id="notifDropdownToggle" aria-label="Lihat notifikasi">
-                                <div class="bg-light rounded-circle d-flex align-items-center justify-content-center shadow-subtle position-relative" style="width: 40px; height: 40px;">
-                                    <i class="bi bi-bell-fill text-muted fs-5"></i>
-                                    <span id="notifBadge" class="position-absolute badge rounded-pill bg-danger d-none shadow-sm" style="font-size: 0.55rem; padding: 0.2em 0.42em; top: -2px; right: -2px; border: 2px solid #ffffff; line-height: 1; z-index: 2;">
+                            <button type="button" class="btn p-0 border-0 bg-transparent position-relative d-inline-flex align-items-center justify-content-center btn-tactile topbar-touch-target notif-bell-btn" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-haspopup="true" aria-expanded="false" id="notifDropdownToggle" aria-label="Buka notifikasi">
+                                <span class="bg-light rounded-circle d-flex align-items-center justify-content-center shadow-subtle position-relative notif-bell-circle">
+                                    <i class="bi bi-bell-fill text-muted fs-5" aria-hidden="true"></i>
+                                    <span id="notifBadge" class="position-absolute badge rounded-pill bg-danger d-none notif-count-badge" aria-live="polite">
                                         0
                                     </span>
-                                </div>
-                            </a>
-                            <div class="dropdown-menu dropdown-menu-end shadow-lg border-0 mt-2 p-0 rounded-4 overflow-hidden notif-dropdown-menu">
+                                </span>
+                            </button>
+                            <div class="dropdown-menu dropdown-menu-end mt-2 p-0 rounded-4 overflow-hidden notif-dropdown-menu" aria-labelledby="notifDropdownToggle">
                                 <div class="notif-header">
                                     <div class="d-flex align-items-center gap-2">
-                                        <h6 class="m-0 fw-bold text-dark" style="font-size: 0.9375rem;">
+                                        <h6 class="m-0 fw-bold text-dark notif-header-title">
                                             Notifikasi
                                         </h6>
-                                        <span id="notifHeaderBadge" class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill fw-semibold d-none" style="font-size: 0.6875rem; padding: 4px 8px;">0 Baru</span>
+                                        <span id="notifHeaderBadge" class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill fw-semibold d-none notif-header-count">0 Baru</span>
                                     </div>
-                                    <button type="button" class="btn btn-mark-all-read btn-tactile" id="markAllReadBtn" onclick="markAllNotificationsRead(event)" aria-label="Tandai semua notifikasi sudah dibaca">
-                                        <i class="bi bi-check2-all fs-6"></i> <span>Tandai Semua Dibaca</span>
+                                    <button type="button" class="btn btn-mark-all-read btn-tactile d-none" id="markAllReadBtn" onclick="markAllNotificationsRead(event)" aria-label="Tandai semua notifikasi sudah dibaca">
+                                        <i class="bi bi-check2-all" aria-hidden="true"></i> <span>Tandai Dibaca</span>
                                     </button>
+                                </div>
+                                <div id="notifFilterBar" class="notif-filter-bar d-none" role="tablist" aria-label="Filter notifikasi">
+                                    <button type="button" class="notif-filter-tab active" data-notif-filter="all" role="tab" aria-selected="true">Semua</button>
+                                    <button type="button" class="notif-filter-tab" data-notif-filter="unread" role="tab" aria-selected="false">Belum Dibaca</button>
                                 </div>
                                 <div id="notifList" class="list-group list-group-flush">
                                     <div class="p-4 text-center text-muted small">

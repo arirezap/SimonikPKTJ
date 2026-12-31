@@ -2,12 +2,16 @@
     document.addEventListener('DOMContentLoaded', function () {
         const notifBadge = document.getElementById('notifBadge');
         const notifHeaderBadge = document.getElementById('notifHeaderBadge');
+        const markAllReadBtn = document.getElementById('markAllReadBtn');
+        const notifFilterBar = document.getElementById('notifFilterBar');
         const notifList = document.getElementById('notifList');
         if (!notifBadge || !notifList) return;
 
         let lastNotifFetchTime = 0;
         let notifPollingInterval = null;
         let isFetchingNotif = false;
+        let cachedNotifications = [];
+        let activeNotifFilter = 'all';
         const NOTIF_POLL_INTERVAL = 300000;
 
         function escapeNotifHtml(str) {
@@ -24,81 +28,181 @@
             const id = String(item.id || '');
             const titleLower = String(item.title || '').toLowerCase();
             const meta = {
-                bgClass: 'bg-secondary',
-                textClass: 'text-secondary',
+                toneClass: 'notif-tone-neutral',
                 icon: 'bi-bell',
-                badgeTag: ''
+                tagLabel: '',
+                tagClass: ''
             };
 
             if (id === 'virtual_target_awal_bulan' || id === 'virtual_target_draft_reminder') {
-                meta.bgClass = 'bg-primary';
-                meta.textClass = 'text-primary';
+                meta.toneClass = 'notif-tone-primary';
                 meta.icon = 'bi-bullseye';
-                meta.badgeTag = '<span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle rounded-pill fw-semibold" style="font-size: 0.75rem; padding: 4px 8px;">Target</span>';
+                meta.tagLabel = 'Target';
+                meta.tagClass = 'notif-tag-primary';
             } else if (id === 'virtual_target_approval_needed') {
-                meta.bgClass = 'bg-primary';
-                meta.textClass = 'text-primary';
-                meta.icon = 'bi-person-check-fill';
-                meta.badgeTag = '<span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle rounded-pill fw-semibold" style="font-size: 0.75rem; padding: 4px 8px;">Persetujuan</span>';
+                meta.toneClass = 'notif-tone-primary';
+                meta.icon = 'bi-person-check';
+                meta.tagLabel = 'Persetujuan';
+                meta.tagClass = 'notif-tag-primary';
+            } else if (id === 'virtual_remun_approval' || id === 'virtual_remun_returned' || titleLower.includes('tugas tambahan') || titleLower.includes('remunerasi')) {
+                const needsFix = id === 'virtual_remun_returned' || titleLower.includes('perbaikan') || titleLower.includes('dikembalikan');
+                meta.toneClass = needsFix ? 'notif-tone-warning' : 'notif-tone-primary';
+                meta.icon = needsFix ? 'bi-pencil-square' : 'bi-award';
+                meta.tagLabel = 'Tugas Tambahan';
+                meta.tagClass = needsFix ? 'notif-tag-warning' : 'notif-tag-primary';
             } else if (id === 'virtual_penilaian_bulan_lalu') {
-                meta.bgClass = 'bg-info';
-                meta.textClass = 'text-info';
-                meta.icon = 'bi-clipboard-check-fill';
-                meta.badgeTag = '<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill fw-semibold" style="font-size: 0.75rem; padding: 4px 8px;">Penilaian</span>';
+                meta.toneClass = 'notif-tone-info';
+                meta.icon = 'bi-clipboard-check';
+                meta.tagLabel = 'Penilaian';
+                meta.tagClass = 'notif-tag-info';
             } else if (id === 'virtual_reminder') {
-                meta.bgClass = 'bg-warning';
-                meta.textClass = 'text-warning-emphasis';
+                meta.toneClass = 'notif-tone-warning';
                 meta.icon = 'bi-journal-check';
-                meta.badgeTag = '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill fw-semibold" style="font-size: 0.75rem; padding: 4px 8px;">Laporan</span>';
+                meta.tagLabel = 'Laporan';
+                meta.tagClass = 'notif-tag-warning';
             } else if (id === 'virtual_target_deadline' || id === 'virtual_penilaian_deadline') {
-                meta.bgClass = 'bg-danger';
-                meta.textClass = 'text-danger';
-                meta.icon = 'bi-exclamation-triangle-fill';
-                meta.badgeTag = '<span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle rounded-pill fw-semibold" style="font-size: 0.75rem; padding: 4px 8px;">Mendesak</span>';
-            } else if (titleLower.includes('nilai') || titleLower.includes('diterbitkan')) {
-                meta.bgClass = 'bg-success';
-                meta.textClass = 'text-success';
-                meta.icon = 'bi-award-fill';
-            } else if (titleLower.includes('disetujui')) {
-                meta.bgClass = 'bg-success';
-                meta.textClass = 'text-success';
-                meta.icon = 'bi-check-circle-fill';
+                meta.toneClass = 'notif-tone-danger';
+                meta.icon = 'bi-exclamation-triangle';
+                meta.tagLabel = 'Mendesak';
+                meta.tagClass = 'notif-tag-danger';
+            } else if (titleLower.includes('nilai') || titleLower.includes('diterbitkan') || titleLower.includes('disetujui')) {
+                meta.toneClass = 'notif-tone-success';
+                meta.icon = 'bi-check-circle';
             } else if (titleLower.includes('revisi') || titleLower.includes('dibatalkan')) {
-                meta.bgClass = 'bg-warning';
-                meta.textClass = 'text-warning-emphasis';
+                meta.toneClass = 'notif-tone-warning';
                 meta.icon = 'bi-pencil-square';
-            } else if (item.is_virtual) {
-                meta.bgClass = 'bg-warning';
-                meta.textClass = 'text-warning-emphasis';
-                meta.icon = 'bi-exclamation-circle-fill';
             } else if ((parseInt(item.is_read, 10) || 0) === 0) {
-                meta.bgClass = 'bg-primary';
-                meta.textClass = 'text-primary';
-                meta.icon = 'bi-bell-fill';
+                meta.toneClass = 'notif-tone-primary';
+                meta.icon = 'bi-bell';
             }
 
             return meta;
         }
 
-        function renderEmptyNotifications() {
+        function countUnreadCached() {
+            return cachedNotifications.reduce((total, item) => {
+                return total + ((parseInt(item.is_read, 10) || 0) === 0 ? 1 : 0);
+            }, 0);
+        }
+
+        function updateUnreadChrome(unreadCount) {
+            if (unreadCount > 0) {
+                notifBadge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+                notifBadge.classList.remove('d-none');
+                if (notifHeaderBadge) {
+                    notifHeaderBadge.textContent = `${unreadCount} Baru`;
+                    notifHeaderBadge.classList.remove('d-none');
+                }
+                if (markAllReadBtn) {
+                    markAllReadBtn.classList.remove('d-none');
+                }
+            } else {
+                notifBadge.classList.add('d-none');
+                notifBadge.textContent = '0';
+                if (notifHeaderBadge) {
+                    notifHeaderBadge.classList.add('d-none');
+                    notifHeaderBadge.textContent = '0 Baru';
+                }
+                if (markAllReadBtn) {
+                    markAllReadBtn.classList.add('d-none');
+                }
+            }
+        }
+
+        function renderEmptyNotifications(isFilteredUnread) {
+            const title = isFilteredUnread ? 'Semua notifikasi sudah dibaca' : 'Belum ada notifikasi';
+            const desc = isFilteredUnread
+                ? 'Pilih tab Semua untuk melihat riwayat notifikasi sebelumnya.'
+                : 'Pembaruan tugas dan persetujuan Anda akan muncul di sini.';
+
             notifList.innerHTML = `
-                <div class="py-5 px-3 text-center text-muted">
-                    <div class="rounded-circle bg-light d-flex align-items-center justify-content-center mx-auto mb-3 shadow-subtle" style="width: 56px; height: 56px;">
-                        <i class="bi bi-bell-slash fs-3 text-secondary opacity-50 notif-empty-icon" aria-hidden="true"></i>
-                    </div>
-                    <div class="fw-semibold text-dark mb-1" style="font-size: 0.875rem;">Belum ada notifikasi baru</div>
-                    <div class="small text-secondary" style="font-size: 0.75rem;">Semua tugas dan pemantauan Anda sudah terbaca.</div>
+                <div class="notif-empty-state">
+                    <div class="notif-empty-title">${title}</div>
+                    <div class="notif-empty-desc">${desc}</div>
                 </div>
             `;
         }
 
         function renderErrorNotifications() {
+            if (notifFilterBar) {
+                notifFilterBar.classList.add('d-none');
+            }
             notifList.innerHTML = `
-                <div class="p-4 text-center text-muted">
-                    <i class="bi bi-exclamation-circle fs-3 text-danger d-inline-block mb-2" aria-hidden="true"></i>
-                    <div class="small text-secondary fw-medium">Gagal memuat notifikasi. Silakan coba lagi.</div>
+                <div class="notif-empty-state">
+                    <div class="notif-empty-title text-danger">Gagal memuat notifikasi</div>
+                    <div class="notif-empty-desc mb-3">Silakan coba lagi beberapa saat.</div>
+                    <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold" id="notifRetryBtn">
+                        Coba Lagi
+                    </button>
                 </div>
             `;
+            const retryBtn = document.getElementById('notifRetryBtn');
+            if (retryBtn) {
+                retryBtn.addEventListener('click', function () {
+                    fetchNotifications();
+                });
+            }
+        }
+
+        function renderNotificationList() {
+            const hasAny = cachedNotifications.length > 0;
+            if (notifFilterBar) {
+                notifFilterBar.classList.toggle('d-none', !hasAny);
+            }
+
+            if (!hasAny) {
+                renderEmptyNotifications(false);
+                return;
+            }
+
+            const itemsToRender = activeNotifFilter === 'unread'
+                ? cachedNotifications.filter(item => (parseInt(item.is_read, 10) || 0) === 0)
+                : cachedNotifications;
+
+            if (itemsToRender.length === 0) {
+                renderEmptyNotifications(activeNotifFilter === 'unread');
+                return;
+            }
+
+            let html = '';
+            itemsToRender.forEach(item => {
+                const isUnread = (parseInt(item.is_read, 10) || 0) === 0;
+                const tag = resolveNotifTagMeta(item);
+                const safeLink = escapeNotifHtml(resolveAppUrl(item.link));
+                const safeId = escapeNotifHtml(item.id);
+                const safeTitle = escapeNotifHtml(item.title);
+                const safeMessage = escapeNotifHtml(item.message);
+                const safeTime = escapeNotifHtml(item.time_ago || '');
+                const unreadDotHtml = isUnread
+                    ? '<span class="notif-unread-dot" aria-label="Belum dibaca"></span>'
+                    : '';
+                const tagPillHtml = tag.tagLabel
+                    ? `<span class="notif-tag-pill ${tag.tagClass}">${escapeNotifHtml(tag.tagLabel)}</span>`
+                    : '';
+                const itemClass = isUnread ? 'notif-item is-unread' : 'notif-item is-read';
+                const titleWeight = isUnread ? 'fw-semibold text-dark' : 'fw-medium text-secondary';
+
+                html += `
+                    <a href="${safeLink}" class="list-group-item list-group-item-action border-0 d-flex align-items-start ${itemClass}" data-notif-id="${safeId}" data-notif-link="${safeLink}">
+                        <div class="notif-icon-box ${tag.toneClass}" aria-hidden="true">
+                            <i class="bi ${tag.icon}"></i>
+                        </div>
+                        <div class="flex-grow-1 overflow-hidden">
+                            <div class="d-flex align-items-start justify-content-between gap-2">
+                                <h6 class="notif-title ${titleWeight}">${safeTitle}</h6>
+                                ${unreadDotHtml}
+                            </div>
+                            <p class="notif-desc">${safeMessage}</p>
+                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                <span class="notif-time">${safeTime}</span>
+                                ${tagPillHtml}
+                            </div>
+                        </div>
+                    </a>
+                `;
+            });
+
+            notifList.innerHTML = html;
         }
 
         function fetchNotifications() {
@@ -120,64 +224,10 @@
                     return;
                 }
 
-                const unreadCount = parseInt(data.unread_count ?? data.count ?? 0, 10) || 0;
-                if (unreadCount > 0) {
-                    notifBadge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
-                    notifBadge.classList.remove('d-none');
-                    if (notifHeaderBadge) {
-                        notifHeaderBadge.textContent = `${unreadCount} Baru`;
-                        notifHeaderBadge.classList.remove('d-none');
-                    }
-                } else {
-                    notifBadge.classList.add('d-none');
-                    notifBadge.textContent = '0';
-                    if (notifHeaderBadge) {
-                        notifHeaderBadge.classList.add('d-none');
-                    }
-                }
-
-                if (!Array.isArray(data.data) || data.data.length === 0) {
-                    renderEmptyNotifications();
-                    return;
-                }
-
-                let html = '';
-                data.data.forEach(item => {
-                    const isVirtual = Boolean(item.is_virtual);
-                    const isUnread = (parseInt(item.is_read, 10) === 0) || isVirtual;
-                    const tag = resolveNotifTagMeta(item);
-                    const safeLink = escapeNotifHtml(resolveAppUrl(item.link));
-                    const safeId = escapeNotifHtml(item.id);
-                    const safeTitle = escapeNotifHtml(item.title);
-                    const safeMessage = escapeNotifHtml(item.message);
-                    const safeTime = escapeNotifHtml(item.time_ago || '');
-                    const unreadDotHtml = isUnread ? '<span class="notif-unread-dot" title="Belum dibaca"></span>' : '';
-                    const itemClass = isUnread ? 'notif-item is-unread' : 'notif-item is-read';
-                    const titleWeight = isUnread ? 'fw-bold text-dark' : 'fw-semibold text-body-secondary';
-
-                    html += `
-                        <a href="${safeLink}" class="list-group-item list-group-item-action border-0 d-flex align-items-start ${itemClass} btn-tactile" data-notif-id="${safeId}" data-notif-link="${safeLink}">
-                            <div class="${tag.bgClass} bg-opacity-10 ${tag.textClass} notif-icon-box">
-                                <i class="bi ${tag.icon}" aria-hidden="true"></i>
-                            </div>
-                            <div class="flex-grow-1 pe-1 overflow-hidden">
-                                <h6 class="notif-title ${titleWeight}">${safeTitle}</h6>
-                                <p class="notif-desc">${safeMessage}</p>
-                                <div class="d-flex align-items-center justify-content-between mt-1">
-                                    <small class="notif-time d-flex align-items-center gap-1">
-                                        <i class="bi bi-clock" aria-hidden="true"></i> ${safeTime}
-                                    </small>
-                                    ${tag.badgeTag}
-                                </div>
-                            </div>
-                            <div class="align-self-center ps-1 flex-shrink-0 d-flex align-items-center justify-content-center" style="width: 16px; min-height: 16px;">
-                                ${unreadDotHtml}
-                            </div>
-                        </a>
-                    `;
-                });
-
-                notifList.innerHTML = html;
+                cachedNotifications = Array.isArray(data.data) ? data.data : [];
+                const unreadCount = parseInt(data.unread_count ?? data.count ?? countUnreadCached(), 10) || 0;
+                updateUnreadChrome(unreadCount);
+                renderNotificationList();
             })
             .catch(() => {
                 renderErrorNotifications();
@@ -188,6 +238,21 @@
             });
         }
 
+        if (notifFilterBar) {
+            notifFilterBar.addEventListener('click', function (event) {
+                const tabBtn = event.target.closest('button[data-notif-filter]');
+                if (!tabBtn) return;
+                event.preventDefault();
+                activeNotifFilter = tabBtn.getAttribute('data-notif-filter') || 'all';
+                notifFilterBar.querySelectorAll('button[data-notif-filter]').forEach(btn => {
+                    const isActive = btn === tabBtn;
+                    btn.classList.toggle('active', isActive);
+                    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                });
+                renderNotificationList();
+            });
+        }
+
         notifList.addEventListener('click', function (event) {
             const anchor = event.target.closest('a[data-notif-id]');
             if (!anchor) return;
@@ -195,6 +260,27 @@
             const link = anchor.getAttribute('data-notif-link') || '#';
             markNotifRead(id, event, anchor, link);
         });
+
+        window.__eccNotifState = {
+            markAllLocalRead: function () {
+                cachedNotifications = cachedNotifications.map(item => Object.assign({}, item, { is_read: 1 }));
+                updateUnreadChrome(0);
+                renderNotificationList();
+            },
+            markOneLocalRead: function (id) {
+                let changed = false;
+                cachedNotifications = cachedNotifications.map(item => {
+                    if (String(item.id) === String(id) && (parseInt(item.is_read, 10) || 0) === 0) {
+                        changed = true;
+                        return Object.assign({}, item, { is_read: 1 });
+                    }
+                    return item;
+                });
+                if (changed) {
+                    updateUnreadChrome(countUnreadCached());
+                }
+            }
+        };
 
         function startNotifPolling() {
             if (notifPollingInterval) {
@@ -284,28 +370,9 @@
     function markAllNotificationsRead(e) {
         if (e) e.preventDefault();
 
-        const notifBadge = document.getElementById('notifBadge');
-        if (notifBadge) {
-            notifBadge.classList.add('d-none');
-            notifBadge.textContent = '0';
+        if (window.__eccNotifState && typeof window.__eccNotifState.markAllLocalRead === 'function') {
+            window.__eccNotifState.markAllLocalRead();
         }
-        const notifHeaderBadge = document.getElementById('notifHeaderBadge');
-        if (notifHeaderBadge) {
-            notifHeaderBadge.classList.add('d-none');
-            notifHeaderBadge.textContent = '0 Baru';
-        }
-
-        document.querySelectorAll('#notifList a').forEach(el => {
-            el.classList.remove('is-unread');
-            el.classList.add('is-read');
-            const dot = el.querySelector('.notif-unread-dot');
-            if (dot) dot.remove();
-            const title = el.querySelector('h6');
-            if (title) {
-                title.classList.remove('fw-bold', 'text-dark');
-                title.classList.add('fw-semibold', 'text-body-secondary');
-            }
-        });
 
         const csrfTokenName = '<?= csrf_token() ?>';
         const csrfHash = document.querySelector('meta[name="X-CSRF-TOKEN"]')?.getAttribute('content') || '<?= csrf_hash() ?>';
@@ -335,6 +402,10 @@
         const targetLink = resolveAppUrl(link);
         const hasValidLink = targetLink && targetLink !== 'null' && targetLink !== '#';
 
+        if (window.__eccNotifState && typeof window.__eccNotifState.markOneLocalRead === 'function') {
+            window.__eccNotifState.markOneLocalRead(id);
+        }
+
         if (element) {
             element.classList.remove('is-unread');
             element.classList.add('is-read');
@@ -342,29 +413,12 @@
             if (dot) dot.remove();
             const title = element.querySelector('h6');
             if (title) {
-                title.classList.remove('fw-bold', 'text-dark');
-                title.classList.add('fw-semibold', 'text-body-secondary');
+                title.classList.remove('fw-semibold', 'text-dark');
+                title.classList.add('fw-medium', 'text-secondary');
             }
         }
 
-        const notifBadge = document.getElementById('notifBadge');
-        const notifHeaderBadge = document.getElementById('notifHeaderBadge');
-        if (notifBadge && !notifBadge.classList.contains('d-none')) {
-            let currentCount = parseInt(notifBadge.textContent, 10);
-            if (!isNaN(currentCount) && currentCount > 0) {
-                currentCount--;
-                if (currentCount <= 0) {
-                    notifBadge.classList.add('d-none');
-                    notifBadge.textContent = '0';
-                    if (notifHeaderBadge) notifHeaderBadge.classList.add('d-none');
-                } else {
-                    notifBadge.textContent = String(currentCount);
-                    if (notifHeaderBadge) notifHeaderBadge.textContent = `${currentCount} Baru`;
-                }
-            }
-        }
-
-        if (!String(id).startsWith('virtual_')) {
+        if (id) {
             const csrfTokenName = '<?= csrf_token() ?>';
             const csrfHash = document.querySelector('meta[name="X-CSRF-TOKEN"]')?.getAttribute('content') || '<?= csrf_hash() ?>';
 
