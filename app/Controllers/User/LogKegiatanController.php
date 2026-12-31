@@ -810,22 +810,36 @@ class LogKegiatanController extends BaseController
         }
 
         // Validasi IDOR & status tautan Induk Penugasan Remunerasi (hanya aktif saat remun_tt_enabled = 1)
+        // - Pilihan baru hanya boleh dari pengajuan APPROVED dalam rentang tanggal kegiatan
+        // - Baris eksisting yang sudah tertaut otomatis ke LOG_HARIAN tetap dipertahankan tautannya
         $isRemunTtEnabledStore = ((new SettingModel())->getValue('remun_tt_enabled', '0') === '1');
         $cleanRemunLinkIds = $isRemunTtEnabledStore
             ? array_values(array_unique(array_filter(array_map('intval', $remunLinkIdsArr), fn($v) => $v > 0)))
             : [];
+        $existingLinkedRemunIds = [];
+        foreach ($existingTambahanById as $exTmbRow) {
+            $exRemunId = (int) ($exTmbRow['tugas_tambahan_remunerasi_id'] ?? 0);
+            if ($exRemunId > 0) {
+                $existingLinkedRemunIds[$exRemunId] = true;
+            }
+        }
         $validRemunLinkMap = [];
+        $validPreservedLinkMap = [];
         if ($isRemunTtEnabledStore && !empty($cleanRemunLinkIds)) {
             $remunCheckRows = (new \App\Models\TugasTambahanRemunerasiModel())
-                ->select('id, user_id, status_approval')
+                ->select('id, user_id, status_approval, tanggal_mulai, tanggal_selesai')
+                ->where('user_id', (int) $userId)
                 ->whereIn('id', $cleanRemunLinkIds)
-                ->where('status_approval', 'APPROVED')
-                ->where('tanggal_mulai <=', $tanggal)
-                ->where('tanggal_selesai >=', $tanggal)
+                ->whereIn('status_approval', ['APPROVED', 'LOG_HARIAN'])
                 ->findAll();
             foreach ($remunCheckRows as $rmRow) {
-                if ((int) $rmRow['user_id'] === (int) $userId) {
-                    $validRemunLinkMap[(int) $rmRow['id']] = true;
+                $rmId = (int) $rmRow['id'];
+                $rmStatus = (string) ($rmRow['status_approval'] ?? '');
+                $inDateRange = ($rmRow['tanggal_mulai'] <= $tanggal && $rmRow['tanggal_selesai'] >= $tanggal);
+                if ($rmStatus === 'APPROVED' && $inDateRange) {
+                    $validRemunLinkMap[$rmId] = true;
+                } elseif ($rmStatus === 'LOG_HARIAN' && isset($existingLinkedRemunIds[$rmId])) {
+                    $validPreservedLinkMap[$rmId] = true;
                 }
             }
         }
@@ -839,9 +853,20 @@ class LogKegiatanController extends BaseController
             $candidateTmbId = !empty($rawTambahanIds[$index]) ? (int) $rawTambahanIds[$index] : 0;
             $isExistingTmb  = ($candidateTmbId > 0 && isset($validExistingTambahanIds[$candidateTmbId]));
             $rawRemunLinkId = !empty($remunLinkIdsArr[$index]) ? (int) $remunLinkIdsArr[$index] : 0;
-            $remunLinkId    = $isRemunTtEnabledStore
-                ? (($rawRemunLinkId > 0 && isset($validRemunLinkMap[$rawRemunLinkId])) ? $rawRemunLinkId : null)
-                : ($isExistingTmb ? ($existingTambahanById[$candidateTmbId]['tugas_tambahan_remunerasi_id'] ?? null) : null);
+            $existingRowRemunId = $isExistingTmb
+                ? (int) ($existingTambahanById[$candidateTmbId]['tugas_tambahan_remunerasi_id'] ?? 0)
+                : 0;
+            if ($isRemunTtEnabledStore) {
+                if ($rawRemunLinkId > 0 && isset($validRemunLinkMap[$rawRemunLinkId])) {
+                    $remunLinkId = $rawRemunLinkId;
+                } elseif ($isExistingTmb && $rawRemunLinkId > 0 && $rawRemunLinkId === $existingRowRemunId && isset($validPreservedLinkMap[$rawRemunLinkId])) {
+                    $remunLinkId = $rawRemunLinkId;
+                } else {
+                    $remunLinkId = null;
+                }
+            } else {
+                $remunLinkId = $isExistingTmb ? ($existingTambahanById[$candidateTmbId]['tugas_tambahan_remunerasi_id'] ?? null) : null;
+            }
 
             // Skip Tambahan yang sudah terkirim — tidak boleh diubah
             if ($candidateTmbId > 0 && in_array($candidateTmbId, $lockedTambahanIds, true)) {

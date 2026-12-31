@@ -1558,13 +1558,26 @@ $isRemunTtEnabledView  = !empty($is_remun_tt_enabled);
                                             <?php endif; ?>
                                         <?php else: ?>
                                             <!-- Editable Draft View -->
-                                            <td data-label="<?= !empty($penugasanRemunList) ? 'Tautan Penugasan' : 'Kategori' ?>">
-                                                <?php if (!empty($penugasanRemunList)): ?>
+                                            <?php
+                                            $rowLinkedPrId = (int) ($rowTmb['tugas_tambahan_remunerasi_id'] ?? 0);
+                                            $rowLinkedPr = ($rowLinkedPrId > 0 && isset($penugasanRemunMap[$rowLinkedPrId])) ? $penugasanRemunMap[$rowLinkedPrId] : null;
+                                            $isRowLinkedLogHarian = ($rowLinkedPr !== null && (string) ($rowLinkedPr['status_approval'] ?? '') === 'LOG_HARIAN');
+                                            ?>
+                                            <td data-label="<?= (!$isRowLinkedLogHarian && !empty($penugasanRemunList)) ? 'Tautan Penugasan' : 'Kategori' ?>">
+                                                <?php if ($isRowLinkedLogHarian): ?>
+                                                    <span class="badge bg-light text-secondary border px-3 py-1 rounded-pill fw-semibold">
+                                                        Catatan Harian
+                                                    </span>
+                                                    <div class="small text-secondary fw-semibold mt-2" title="<?= esc($formatRemunLabel($rowLinkedPr)) ?>">
+                                                        <?= esc($formatRemunLabel($rowLinkedPr)) ?>
+                                                    </div>
+                                                    <input type="hidden" name="tugas_tambahan_remunerasi_id[]" value="<?= $rowLinkedPrId ?>">
+                                                <?php elseif (!empty($penugasanRemunList)): ?>
                                                     <select name="tugas_tambahan_remunerasi_id[]" class="form-select select-remun-link" aria-label="Tautkan Penugasan baris <?= $currentTmbNum ?>">
                                                         <option value="">Tanpa tautan penugasan</option>
                                                         <?php foreach ($penugasanRemunList as $prOpt): ?>
                                                             <?php $prLabel = $formatRemunLabel($prOpt); ?>
-                                                            <option value="<?= (int) $prOpt['id'] ?>" <?= ((int) ($rowTmb['tugas_tambahan_remunerasi_id'] ?? 0) === (int) $prOpt['id']) ? 'selected' : '' ?>>
+                                                            <option value="<?= (int) $prOpt['id'] ?>" <?= ($rowLinkedPrId === (int) $prOpt['id']) ? 'selected' : '' ?>>
                                                                 <?= esc($prLabel) ?>
                                                             </option>
                                                         <?php endforeach; ?>

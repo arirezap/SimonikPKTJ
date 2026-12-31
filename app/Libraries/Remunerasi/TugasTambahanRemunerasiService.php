@@ -481,8 +481,15 @@ class TugasTambahanRemunerasiService
                 $isDraft ? 'Draf disimpan.' : $filter['alasan']
             );
 
-            // Opsional: catat otomatis 1 baris di log_tugas_tambahan hanya saat pengajuan resmi dikirim (bukan DRAFT)
-            if (!$isDraft && $syncLogHarian && $tanggalMulai === $tanggalSelesai) {
+            // Catat otomatis 1 baris di log_tugas_tambahan saat pengajuan resmi dikirim (bukan DRAFT):
+            // - Status LOG_HARIAN selalu dicatat otomatis agar sesuai label "Tercatat di Harian"
+            // - Pengajuan remuneratif 1 hari mengikuti pilihan centang sync_log_harian
+            $shouldSyncLogHarian = !$isDraft && (
+                $statusBaru === 'LOG_HARIAN'
+                || ($syncLogHarian && $tanggalMulai === $tanggalSelesai)
+            );
+            if ($shouldSyncLogHarian) {
+                $statusSyncHarian = $this->resolveDailyLogSyncStatus($userId, $tanggalMulai);
                 $this->syncSingleDayLogHarian(
                     $targetId,
                     $userId,
@@ -490,7 +497,7 @@ class TugasTambahanRemunerasiService
                     $judulKegiatan,
                     $nomorSurat,
                     $buktiOutputUrl ?? $buktiDasarUrl,
-                    'terkirim',
+                    $statusSyncHarian,
                     strtolower((string) ($actor['role'] ?? '')) === 'direktur'
                 );
             }
@@ -544,7 +551,7 @@ class TugasTambahanRemunerasiService
 
         $msg = match ($statusBaru) {
             'DRAFT'               => 'Draf pengajuan berhasil disimpan.',
-            'LOG_HARIAN'          => 'Kegiatan berhasil dicatat. ' . $filter['alasan'],
+            'LOG_HARIAN'          => 'Kegiatan dicatat di Lapor Kegiatan Harian (' . date('d/m/Y', strtotime($tanggalMulai)) . '). ' . $filter['alasan'],
             'APPROVED'            => 'Pengajuan tugas tambahan berhasil disetujui.',
             'PENDING_UNIT_TUJUAN' => 'Pengajuan dikirim ke Kepala Unit Tujuan untuk verifikasi tahap 1.',
             default               => 'Pengajuan dikirim ke Atasan Langsung untuk persetujuan.',
@@ -2088,6 +2095,33 @@ class TugasTambahanRemunerasiService
         } while ($exists);
 
         return $candidate;
+    }
+
+    /**
+     * Tentukan status baris sinkronisasi harian ('terkirim' jika tanggal itu sudah pernah dikirim,
+     * atau 'draft' jika belum ada laporan terkirim agar pegawai tetap dapat melengkapi Tugas Pokok RHK).
+     */
+    private function resolveDailyLogSyncStatus(int $userId, string $tanggal): string
+    {
+        $db = \Config\Database::connect();
+
+        $hasSentPokok = $db->table('log_kegiatan_harian')
+            ->where('user_id', $userId)
+            ->where('tanggal_kegiatan', $tanggal)
+            ->where('status', 'terkirim')
+            ->countAllResults() > 0;
+
+        if ($hasSentPokok) {
+            return 'terkirim';
+        }
+
+        $hasSentTambahan = $this->logTambahanModel
+            ->where('user_id', $userId)
+            ->where('tanggal_kegiatan', $tanggal)
+            ->where('status', 'terkirim')
+            ->countAllResults() > 0;
+
+        return $hasSentTambahan ? 'terkirim' : 'draft';
     }
 
     private function syncSingleDayLogHarian(

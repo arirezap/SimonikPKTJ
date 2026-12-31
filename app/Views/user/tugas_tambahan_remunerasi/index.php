@@ -820,6 +820,9 @@ if ((int) date('Y') === $tahunAktif && (int) date('n') === $bulanAktif) {
                                     Catat otomatis ke Lapor Kegiatan Harian tanggal ini.
                                 </label>
                             </div>
+                            <div class="small text-secondary mt-1 d-none" id="ttrAutoSyncHarianNote">
+                                Kegiatan ini akan otomatis dicatat di <strong>Lapor Kegiatan Harian</strong>.
+                            </div>
                         </div>
 
                         <!-- KETERANGAN TUGAS (3 PERTANYAAN SEDERHANA) -->
@@ -1077,8 +1080,11 @@ document.addEventListener('DOMContentLoaded', function() {
     const elMultiHint   = document.getElementById('ttrMultiDayHint');
     const elSyncWrap    = document.getElementById('ttrSyncHarianWrap');
     const elSyncCheck   = document.getElementById('ttrSyncHarian');
+    const elAutoSyncNote = document.getElementById('ttrAutoSyncHarianNote');
     const btnDraf       = document.getElementById('btnSimpanDrafTtr');
     const btnAjukan     = document.getElementById('btnAjukanTtr');
+    let prevTglMulai    = elTglMulai ? elTglMulai.value : defaultDateStr;
+    let userSyncPref    = true;
 
     function escHtml(str) {
         return String(str ?? '')
@@ -1094,6 +1100,12 @@ document.addEventListener('DOMContentLoaded', function() {
         return /^https?:\/\//i.test(clean) ? clean : '';
     }
 
+    function isLogHarianSelection() {
+        return (elLuarTupoksi && elLuarTupoksi.value !== '1')
+            || (elPerjadin && elPerjadin.value === '1')
+            || (elRewardLain && elRewardLain.value === '1');
+    }
+
     function updateDateRangeUI() {
         const m = elTglMulai.value;
         const s = elTglSelesai.value;
@@ -1102,10 +1114,14 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         const isMulti = Boolean(elTglMulai.value && elTglSelesai.value && elTglSelesai.value > elTglMulai.value);
         const isFuture = Boolean(elTglMulai.value && elTglMulai.value > todayYmd);
+        const isLogOnly = isLogHarianSelection();
         if (elFutureHint) elFutureHint.classList.toggle('d-none', !isFuture);
-        if (elMultiHint) elMultiHint.classList.toggle('d-none', !isMulti);
-        if (elSyncWrap) elSyncWrap.classList.toggle('d-none', isMulti || isFuture);
-        if ((isMulti || isFuture) && elSyncCheck) elSyncCheck.checked = false;
+        if (elMultiHint) elMultiHint.classList.toggle('d-none', !isMulti || isLogOnly);
+        if (elAutoSyncNote) elAutoSyncNote.classList.toggle('d-none', !isLogOnly || isFuture);
+        if (elSyncWrap) elSyncWrap.classList.toggle('d-none', isLogOnly || isMulti || isFuture);
+        if (elSyncCheck) {
+            elSyncCheck.checked = isLogOnly ? !isFuture : (!isMulti && !isFuture && userSyncPref);
+        }
         if (btnAjukan) {
             btnAjukan.disabled = isFuture;
             btnAjukan.title = isFuture ? 'Kegiatan belum dimulai. Simpan sebagai Draf dulu.' : '';
@@ -1140,6 +1156,7 @@ document.addEventListener('DOMContentLoaded', function() {
             elPreview.innerHTML = '<span class="fw-semibold text-success">Dihitung sebagai tambahan remunerasi</span> &middot; ' + routingText + '.';
             elLevelWrap.classList.remove('d-none');
         }
+        updateDateRangeUI();
     }
 
     function resetPengajuanModal() {
@@ -1152,6 +1169,7 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('ttrTanggalSurat').value = '';
         elTglMulai.value = defaultDateStr;
         elTglSelesai.value = defaultDateStr;
+        prevTglMulai = defaultDateStr;
         elLuarTupoksi.value = '1';
         elPerjadin.value = '0';
         elRewardLain.value = '0';
@@ -1159,15 +1177,28 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('ttrBuktiDasar').value = '';
         document.getElementById('ttrBuktiOutput').value = '';
         document.getElementById('ttrUraian').value = '';
-        if (elSyncCheck) elSyncCheck.checked = !(defaultDateStr > todayYmd);
-        updateDateRangeUI();
+        userSyncPref = true;
         updateFormRules();
     }
 
     [elKategori, elUnit, elLuarTupoksi, elPerjadin, elRewardLain].forEach(function(el) {
         if (el) el.addEventListener('change', updateFormRules);
     });
-    if (elTglMulai) elTglMulai.addEventListener('change', updateDateRangeUI);
+    if (elSyncCheck) {
+        elSyncCheck.addEventListener('change', function() {
+            userSyncPref = Boolean(elSyncCheck.checked);
+        });
+    }
+    if (elTglMulai) {
+        elTglMulai.addEventListener('change', function() {
+            const newMulai = elTglMulai.value;
+            if (newMulai && (!elTglSelesai.value || elTglSelesai.value === prevTglMulai || elTglSelesai.value < newMulai)) {
+                elTglSelesai.value = newMulai;
+            }
+            prevTglMulai = newMulai;
+            updateDateRangeUI();
+        });
+    }
     if (elTglSelesai) elTglSelesai.addEventListener('change', updateDateRangeUI);
 
     const btnTambah = document.getElementById('btnTambahPengajuan');
@@ -1231,6 +1262,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('ttrTanggalSurat').value = p.tanggal_surat_tugas || '';
                 elTglMulai.value = p.tanggal_mulai || defaultDateStr;
                 elTglSelesai.value = p.tanggal_selesai || p.tanggal_mulai || defaultDateStr;
+                prevTglMulai = elTglMulai.value;
                 elLuarTupoksi.value = String(p.is_luar_tupoksi ?? 1);
                 elPerjadin.value = String(p.is_perjadin ?? 0);
                 elRewardLain.value = String(p.is_reward_lain ?? 0);
@@ -1238,8 +1270,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('ttrBuktiDasar').value = p.bukti_dasar_url || '';
                 document.getElementById('ttrBuktiOutput').value = p.bukti_output_url || '';
                 document.getElementById('ttrUraian').value = p.uraian_kegiatan || '';
-                if (elSyncCheck) elSyncCheck.checked = false;
-                updateDateRangeUI();
+                userSyncPref = true;
                 updateFormRules();
                 modalPengajuan.show();
             } catch (err) {
