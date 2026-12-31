@@ -34,16 +34,23 @@ $sidebarHome       = $canKetarunaanCore ? ketarunaan_home_url() : site_url('keta
     </button>
 
     <div class="sidebar-header d-none d-lg-flex">
-        <a href="<?= esc($sidebarHome) ?>" title="Evidence Command Center (ECC 2.0) PKTJ" class="text-decoration-none d-flex flex-column align-items-center gap-1">
-            <img src="<?= base_url('assets/logo_pktj.png') ?>" alt="Logo PKTJ Tegal" class="sidebar-logo" width="48" height="48" style="width: 48px; height: 48px; object-fit: contain;" loading="eager" decoding="async">
-            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill fw-bold px-2" style="font-size: 0.65rem; letter-spacing: 0.04em;">ECC 2.0</span>
+        <a href="<?= esc($sidebarHome) ?>" title="Evidence Command Center (ECC 2.0) PKTJ" class="brand-lockup-sidebar">
+            <img src="<?= base_url('assets/logo_pktj.png') ?>" alt="Logo PKTJ Tegal" class="brand-lockup-pktj" width="36" height="36" loading="eager" decoding="async">
+            <span class="brand-lockup-divider" aria-hidden="true"></span>
+            <img src="<?= base_url('android-chrome-192x192.png?v=ecc4') ?>" alt="Ikon ECC" class="brand-lockup-ecc" width="36" height="36" loading="eager" decoding="async">
+            <span class="brand-lockup-text">
+                <span class="brand-lockup-title">ECC 2.0</span>
+                <span class="brand-lockup-sub">PKTJ Tegal</span>
+            </span>
         </a>
     </div>
     
     <!-- Header Sidebar Mobile (Offcanvas) -->
     <div class="offcanvas-header d-lg-none border-bottom px-3 py-2">
-        <div class="d-flex align-items-center gap-2">
-            <img src="<?= base_url('assets/logo_pktj.png') ?>" alt="Logo PKTJ Tegal" class="sidebar-logo" width="40" height="40" style="width: 40px; height: 40px; object-fit: contain;" loading="eager" decoding="async">
+        <div class="brand-lockup-mobile">
+            <img src="<?= base_url('assets/logo_pktj.png') ?>" alt="Logo PKTJ Tegal" class="brand-lockup-pktj" width="32" height="32" loading="eager" decoding="async">
+            <span class="brand-lockup-divider" aria-hidden="true"></span>
+            <img src="<?= base_url('android-chrome-192x192.png?v=ecc4') ?>" alt="Ikon ECC" class="brand-lockup-ecc" width="32" height="32" loading="eager" decoding="async">
             <span class="fw-bold text-dark fs-6" id="sidebarOffcanvasLabel">ECC 2.0 PKTJ</span>
         </div>
         <button type="button" class="btn-close text-reset btn-tactile" data-bs-dismiss="offcanvas" data-bs-target="#sidebarOffcanvas" aria-label="Tutup navigasi"></button>

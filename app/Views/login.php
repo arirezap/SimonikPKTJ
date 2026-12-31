@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Masuk ke Akun - Evidence Command Center (ECC)</title>
-    <link rel="icon" type="image/svg+xml" href="<?= base_url('favicon.svg?v=ecc2') ?>">
-    <link rel="icon" type="image/png" sizes="32x32" href="<?= base_url('favicon-32x32.png?v=ecc2') ?>">
-    <link rel="shortcut icon" href="<?= base_url('favicon.ico?v=ecc2') ?>">
-    <link rel="apple-touch-icon" sizes="180x180" href="<?= base_url('apple-touch-icon.png?v=ecc2') ?>">
+    <link rel="icon" type="image/svg+xml" href="<?= base_url('favicon.svg?v=ecc4') ?>">
+    <link rel="icon" type="image/png" sizes="32x32" href="<?= base_url('favicon-32x32.png?v=ecc4') ?>">
+    <link rel="shortcut icon" href="<?= base_url('favicon.ico?v=ecc4') ?>">
+    <link rel="apple-touch-icon" sizes="180x180" href="<?= base_url('apple-touch-icon.png?v=ecc4') ?>">
     <link href="<?= base_url('assets/vendor/bootstrap/bootstrap.min.css') ?>" rel="stylesheet">
     <link rel="stylesheet" href="<?= base_url('assets/vendor/bootstrap-icons/bootstrap-icons.min.css') ?>">
 
@@ -260,6 +260,27 @@
             font-feature-settings: "tnum";
         }
 
+        .fit-brand-lockup {
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .fit-brand-divider {
+            width: 1px;
+            height: 28px;
+            background-color: #cbd5e1;
+            flex-shrink: 0;
+        }
+        .fit-brand-ecc {
+            display: block;
+            width: 40px;
+            height: 40px;
+            aspect-ratio: 1 / 1;
+            border-radius: 8px;
+            object-fit: contain;
+        }
+
         @media (max-width: 767.98px) {
             body.login-page {
                 padding: 16px;
@@ -298,7 +319,11 @@
             <!-- Right Panel: Login Form -->
             <div class="fit-right-panel p-4 p-sm-5 d-flex flex-column justify-content-center" style="width: 100%; flex: 1;">
                 <div class="text-start mb-3">
-                    <img src="<?= base_url('assets/logo_pktj.png') ?>" alt="Logo PKTJ" class="mb-2" style="height: 44px; width: auto;" width="44" height="44" decoding="async">
+                    <div class="fit-brand-lockup">
+                        <img src="<?= base_url('assets/logo_pktj.png') ?>" alt="Logo PKTJ Tegal" style="display: block; height: 40px; width: 40px; aspect-ratio: 1 / 1; object-fit: contain;" width="40" height="40" decoding="async">
+                        <span class="fit-brand-divider" aria-hidden="true"></span>
+                        <img src="<?= base_url('android-chrome-192x192.png?v=ecc4') ?>" alt="Logo Evidence Command Center (ECC)" class="fit-brand-ecc" width="40" height="40" decoding="async">
+                    </div>
                     <h1 class="fw-bold mb-1 fit-heading">Masuk ke Akun</h1>
                     <p class="mb-0 fw-medium fit-subtitle">Evidence Command Center (ECC) &middot; PKTJ Tegal</p>
                 </div>
