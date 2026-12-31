@@ -130,13 +130,20 @@ $maxRevisi  = (int) ($config['max_revisi'] ?? 1);
 $slaHari    = (int) ($config['sla_hari_kerja'] ?? 1);
 $maxBobotItem = (float) ($config['max_bobot_item'] ?? 1.50);
 
-$aksiHistoryMeta = static function (string $aksi): array {
+$aksiHistoryMeta = static function (string $aksi, string $status = ''): array {
     return match ($aksi) {
-        'APPROVE_1' => ['label' => 'Disetujui Tahap 1', 'cls' => 'bg-info-subtle text-info-emphasis border border-info-subtle'],
-        'APPROVE_2' => ['label' => 'Disetujui Akhir', 'cls' => 'bg-success-subtle text-success-emphasis border border-success-subtle'],
-        'RETURN'    => ['label' => 'Dikembalikan', 'cls' => 'bg-warning-subtle text-warning-emphasis border border-warning-subtle'],
-        'REJECT'    => ['label' => 'Ditolak', 'cls' => 'bg-danger-subtle text-danger-emphasis border border-danger-subtle'],
-        default     => ['label' => $aksi ?: '-', 'cls' => 'bg-light text-secondary border'],
+        'APPROVE_STAGE_1', 'APPROVE_1' => ['label' => 'Disetujui Tahap 1', 'cls' => 'bg-info-subtle text-info-emphasis border border-info-subtle'],
+        'APPROVE_STAGE_2', 'APPROVE_FINAL', 'APPROVE_2' => ['label' => 'Disetujui Akhir', 'cls' => 'bg-success-subtle text-success-emphasis border border-success-subtle'],
+        'RETURN_FOR_REVISION', 'RETURN' => ['label' => 'Dikembalikan', 'cls' => 'bg-warning-subtle text-warning-emphasis border border-warning-subtle'],
+        'REJECT_PERMANENT', 'REJECT', 'AUTO_SLA_EXPIRED', 'AUTO_CUTOFF_EXPIRED' => ['label' => 'Ditolak', 'cls' => 'bg-danger-subtle text-danger-emphasis border border-danger-subtle'],
+        default => match ($status) {
+            'LOG_HARIAN'          => ['label' => 'Catatan Harian', 'cls' => 'bg-light text-secondary border'],
+            'APPROVED'            => ['label' => 'Disetujui Otomatis', 'cls' => 'bg-success-subtle text-success-emphasis border border-success-subtle'],
+            'PENDING_UNIT_TUJUAN', 'PENDING_ATASAN' => ['label' => 'Menunggu Pemeriksaan', 'cls' => 'bg-primary-subtle text-primary-emphasis border border-primary-subtle'],
+            'RETURNED'            => ['label' => 'Menunggu Perbaikan', 'cls' => 'bg-warning-subtle text-warning-emphasis border border-warning-subtle'],
+            'REJECTED'            => ['label' => 'Ditolak', 'cls' => 'bg-danger-subtle text-danger-emphasis border border-danger-subtle'],
+            default               => ['label' => 'Tercatat', 'cls' => 'bg-light text-secondary border'],
+        },
     };
 };
 
@@ -144,9 +151,10 @@ $statusCurrentMeta = static function (string $status): array {
     return match ($status) {
         'PENDING_UNIT_TUJUAN' => ['label' => 'Menunggu Unit Tujuan', 'cls' => 'bg-info-subtle text-info-emphasis border border-info-subtle'],
         'PENDING_ATASAN'      => ['label' => 'Menunggu Atasan', 'cls' => 'bg-primary-subtle text-primary-emphasis border border-primary-subtle'],
-        'RETURNED'            => ['label' => 'Perlu Revisi', 'cls' => 'bg-warning-subtle text-warning-emphasis border border-warning-subtle'],
+        'RETURNED'            => ['label' => 'Perlu Perbaikan', 'cls' => 'bg-warning-subtle text-warning-emphasis border border-warning-subtle'],
         'APPROVED'            => ['label' => 'Disetujui', 'cls' => 'bg-success-subtle text-success-emphasis border border-success-subtle'],
         'REJECTED'            => ['label' => 'Ditolak', 'cls' => 'bg-danger-subtle text-danger-emphasis border border-danger-subtle'],
+        'LOG_HARIAN'          => ['label' => 'Tercatat di Harian', 'cls' => 'bg-light text-secondary border'],
         default               => ['label' => $status, 'cls' => 'bg-light text-secondary border'],
     };
 };
@@ -208,7 +216,7 @@ $renderQueueRows = static function (array $rows, string $stageKey) use ($kategor
                                         <?= esc($row['kode_pengajuan']) ?> &middot; No. <?= esc($row['nomor_surat_tugas']) ?>
                                     </div>
                                     <div class="small text-secondary num-tabular">
-                                        <?= esc($rentangTgl) ?> &middot; <?= esc($katLabel) ?>
+                                        <?= esc($rentangTgl) ?> &middot; <?= esc($row['nama_unit_tujuan'] ?? $katLabel) ?>
                                         <?php if (!empty($row['log_harian_count'])): ?>
                                             &middot; <span class="text-primary fw-semibold"><?= (int) $row['log_harian_count'] ?> catatan harian</span>
                                         <?php endif; ?>
@@ -268,6 +276,19 @@ $renderQueueRows = static function (array $rows, string $stageKey) use ($kategor
                                         >
                                             Tolak
                                         </button>
+                                        <?php if (!empty($row['can_delete'])): ?>
+                                            <button type="button"
+                                                class="btn btn-light border text-danger btn-sm rounded-pill px-2 btn-tactile btn-open-delete"
+                                                data-id="<?= $rid ?>"
+                                                data-pegawai="<?= esc($row['nama_pegawai'] ?? '-') ?>"
+                                                data-judul="<?= esc($row['judul_kegiatan']) ?>"
+                                                data-logs="<?= (int) ($row['log_harian_count'] ?? 0) ?>"
+                                                title="Hapus pengajuan staf"
+                                                aria-label="Hapus <?= esc($row['judul_kegiatan']) ?>"
+                                            >
+                                                <i class="bi bi-trash3" aria-hidden="true"></i>
+                                            </button>
+                                        <?php endif; ?>
                                     </div>
                                 </td>
                             </tr>
@@ -313,6 +334,9 @@ $renderQueueRows = static function (array $rows, string $stageKey) use ($kategor
                     <div class="fw-semibold text-dark mb-1"><?= esc($row['judul_kegiatan']) ?></div>
                     <div class="small text-secondary num-tabular mb-2">
                         <?= esc($row['kode_pengajuan']) ?> &middot; <?= esc($rentangTgl) ?>
+                        <?php if (!empty($row['nama_unit_tujuan'])): ?>
+                            &middot; <?= esc($row['nama_unit_tujuan']) ?>
+                        <?php endif; ?>
                         <?php if (!empty($row['log_harian_count'])): ?>
                             &middot; <span class="text-primary fw-semibold"><?= (int) $row['log_harian_count'] ?> catatan harian</span>
                         <?php endif; ?>
@@ -351,6 +375,15 @@ $renderQueueRows = static function (array $rows, string $stageKey) use ($kategor
                             data-pegawai="<?= esc($row['nama_pegawai'] ?? '-') ?>"
                             data-judul="<?= esc($row['judul_kegiatan']) ?>"
                         >Tolak</button>
+                        <?php if (!empty($row['can_delete'])): ?>
+                            <button type="button"
+                                class="btn btn-light border text-danger btn-sm rounded-pill px-3 fw-semibold btn-open-delete"
+                                data-id="<?= $rid ?>"
+                                data-pegawai="<?= esc($row['nama_pegawai'] ?? '-') ?>"
+                                data-judul="<?= esc($row['judul_kegiatan']) ?>"
+                                data-logs="<?= (int) ($row['log_harian_count'] ?? 0) ?>"
+                            >Hapus</button>
+                        <?php endif; ?>
                     </div>
                 </article>
             <?php endforeach; ?>
@@ -460,7 +493,7 @@ $renderQueueRows = static function (array $rows, string $stageKey) use ($kategor
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link <?= $activeTab === 'history' ? 'active' : '' ?>" id="tab-history" data-tab-key="history" data-bs-toggle="tab" data-bs-target="#pane-history" type="button" role="tab">
-                Riwayat Persetujuan
+                Riwayat &amp; Daftar Staf
                 <span class="badge rounded-pill ms-1 <?= $activeTab === 'history' ? 'bg-white text-primary' : 'bg-secondary-subtle text-dark' ?> num-tabular"><?= $countHistory ?></span>
             </button>
         </li>
@@ -497,7 +530,7 @@ $renderQueueRows = static function (array $rows, string $stageKey) use ($kategor
                                     $tglMulaiH  = !empty($hRow['tanggal_mulai']) ? date('d/m/Y', strtotime($hRow['tanggal_mulai'])) : '-';
                                     $tglSelesaiH = !empty($hRow['tanggal_selesai']) ? date('d/m/Y', strtotime($hRow['tanggal_selesai'])) : $tglMulaiH;
                                     $rentangH   = ($tglMulaiH === $tglSelesaiH) ? $tglMulaiH : "{$tglMulaiH} – {$tglSelesaiH}";
-                                    $aksiMeta   = $aksiHistoryMeta((string) ($hRow['aksi_terakhir'] ?? ''));
+                                    $aksiMeta   = $aksiHistoryMeta((string) ($hRow['aksi_terakhir'] ?? ''), (string) ($hRow['status_approval'] ?? ''));
                                     $statusMetaH = $statusCurrentMeta((string) ($hRow['status_approval'] ?? ''));
                                     $periodeH   = ($namaBulanList[(int) ($hRow['periode_bulan'] ?? 0)] ?? '') . ' ' . (int) ($hRow['periode_tahun'] ?? 0);
                                     ?>
@@ -513,7 +546,7 @@ $renderQueueRows = static function (array $rows, string $stageKey) use ($kategor
                                                 <?= esc($hRow['kode_pengajuan']) ?> &middot; No. <?= esc($hRow['nomor_surat_tugas']) ?>
                                             </div>
                                             <div class="small text-secondary num-tabular">
-                                                <?= esc(trim($periodeH)) ?> &middot; <?= esc($rentangH) ?> &middot; <?= esc($katLabelH) ?>
+                                                <?= esc(trim($periodeH)) ?> &middot; <?= esc($rentangH) ?> &middot; <?= esc($hRow['nama_unit_tujuan'] ?? $katLabelH) ?>
                                             </div>
                                         </td>
                                         <td>
@@ -537,9 +570,24 @@ $renderQueueRows = static function (array $rows, string $stageKey) use ($kategor
                                             </div>
                                         </td>
                                         <td class="text-center">
-                                            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 btn-tactile btn-detail-app" data-id="<?= $hid ?>" title="Lihat Rincian &amp; Linimasa">
-                                                Rincian
-                                            </button>
+                                            <div class="d-inline-flex gap-1">
+                                                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2 btn-tactile btn-detail-app" data-id="<?= $hid ?>" title="Lihat Rincian">
+                                                    Rincian
+                                                </button>
+                                                <?php if (!empty($hRow['can_delete'])): ?>
+                                                    <button type="button"
+                                                        class="btn btn-outline-danger btn-sm rounded-pill px-2 btn-tactile btn-open-delete"
+                                                        data-id="<?= $hid ?>"
+                                                        data-pegawai="<?= esc($hRow['nama_pegawai'] ?? '-') ?>"
+                                                        data-judul="<?= esc($hRow['judul_kegiatan']) ?>"
+                                                        data-logs="<?= (int) ($hRow['log_harian_count'] ?? 0) ?>"
+                                                        title="Hapus pengajuan staf"
+                                                        aria-label="Hapus <?= esc($hRow['judul_kegiatan']) ?>"
+                                                    >
+                                                        <i class="bi bi-trash3" aria-hidden="true"></i>
+                                                    </button>
+                                                <?php endif; ?>
+                                            </div>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -563,7 +611,7 @@ $renderQueueRows = static function (array $rows, string $stageKey) use ($kategor
                         $hid         = (int) $hRow['id'];
                         $katCodeH    = (string) ($hRow['kategori_penugasan'] ?? 'REGULER');
                         $katLabelH   = $kategoriLabels[$katCodeH] ?? 'Tugas Reguler';
-                        $aksiMeta    = $aksiHistoryMeta((string) ($hRow['aksi_terakhir'] ?? ''));
+                        $aksiMeta    = $aksiHistoryMeta((string) ($hRow['aksi_terakhir'] ?? ''), (string) ($hRow['status_approval'] ?? ''));
                         $statusMetaH = $statusCurrentMeta((string) ($hRow['status_approval'] ?? ''));
                         ?>
                         <article class="ttr-mobile-card">
@@ -576,11 +624,22 @@ $renderQueueRows = static function (array $rows, string $stageKey) use ($kategor
                             </div>
                             <div class="fw-semibold text-dark mb-1"><?= esc($hRow['judul_kegiatan']) ?></div>
                             <div class="small text-secondary num-tabular mb-2">
-                                <?= esc($hRow['kode_pengajuan']) ?> &middot; <?= esc($katLabelH) ?> &middot; Bobot <strong><?= $formatBobot($hRow['bobot_final'] ?? 0) ?></strong>
+                                <?= esc($hRow['kode_pengajuan']) ?> &middot; <?= esc($hRow['nama_unit_tujuan'] ?? $katLabelH) ?> &middot; Bobot <strong><?= $formatBobot($hRow['bobot_final'] ?? 0) ?></strong>
                             </div>
                             <div class="d-flex justify-content-between align-items-center pt-2 border-top gap-2">
                                 <span class="ttr-pill <?= $aksiMeta['cls'] ?>"><?= esc($aksiMeta['label']) ?></span>
-                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 btn-detail-app" data-id="<?= $hid ?>">Rincian</button>
+                                <div class="d-flex gap-1">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 btn-detail-app" data-id="<?= $hid ?>">Rincian</button>
+                                    <?php if (!empty($hRow['can_delete'])): ?>
+                                        <button type="button"
+                                            class="btn btn-sm btn-outline-danger rounded-pill px-3 btn-open-delete"
+                                            data-id="<?= $hid ?>"
+                                            data-pegawai="<?= esc($hRow['nama_pegawai'] ?? '-') ?>"
+                                            data-judul="<?= esc($hRow['judul_kegiatan']) ?>"
+                                            data-logs="<?= (int) ($hRow['log_harian_count'] ?? 0) ?>"
+                                        >Hapus</button>
+                                    <?php endif; ?>
+                                </div>
                             </div>
                         </article>
                     <?php endforeach; ?>
@@ -601,8 +660,8 @@ $renderQueueRows = static function (array $rows, string $stageKey) use ($kategor
             <?= csrf_field() ?>
             <input type="hidden" name="filter_tahun" value="<?= esc($filterTahun ?? '') ?>">
             <input type="hidden" name="filter_bulan" value="<?= esc($filterBulan ?? '') ?>">
-            <input type="hidden" name="filter_kategori" value="<?= esc($filterKatAktif) ?>">
             <input type="hidden" name="filter_q" value="<?= esc($filterSearchVal) ?>">
+            <input type="hidden" name="filter_tab" class="input-filter-tab" value="<?= esc($activeTab) ?>">
             <div class="modal-header border-bottom px-4 py-3">
                 <h5 class="modal-title fw-bold text-dark mb-0" id="modalSetujuiTtrLabel">Setujui Tugas Tambahan</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
@@ -669,8 +728,8 @@ $renderQueueRows = static function (array $rows, string $stageKey) use ($kategor
                 <?= csrf_field() ?>
                 <input type="hidden" name="filter_tahun" value="<?= esc($filterTahun ?? '') ?>">
                 <input type="hidden" name="filter_bulan" value="<?= esc($filterBulan ?? '') ?>">
-                <input type="hidden" name="filter_kategori" value="<?= esc($filterKatAktif) ?>">
                 <input type="hidden" name="filter_q" value="<?= esc($filterSearchVal) ?>">
+                <input type="hidden" name="filter_tab" class="input-filter-tab" value="<?= esc($activeTab) ?>">
                 <div class="modal-body p-4">
                     <div class="ttr-preview-box mb-3 small">
                         <div class="fw-bold text-dark" id="retPegawaiText">-</div>
@@ -705,8 +764,8 @@ $renderQueueRows = static function (array $rows, string $stageKey) use ($kategor
                 <?= csrf_field() ?>
                 <input type="hidden" name="filter_tahun" value="<?= esc($filterTahun ?? '') ?>">
                 <input type="hidden" name="filter_bulan" value="<?= esc($filterBulan ?? '') ?>">
-                <input type="hidden" name="filter_kategori" value="<?= esc($filterKatAktif) ?>">
                 <input type="hidden" name="filter_q" value="<?= esc($filterSearchVal) ?>">
+                <input type="hidden" name="filter_tab" class="input-filter-tab" value="<?= esc($activeTab) ?>">
                 <div class="modal-body p-4">
                     <div class="ttr-preview-box mb-3 small">
                         <div class="fw-bold text-dark" id="rejPegawaiText">-</div>
@@ -723,6 +782,48 @@ $renderQueueRows = static function (array $rows, string $stageKey) use ($kategor
                 <div class="modal-footer border-top px-4 py-3">
                     <button type="button" class="btn btn-light border rounded-pill px-3" data-bs-dismiss="modal">Batal</button>
                     <button type="submit" class="btn btn-danger rounded-pill px-4 fw-semibold btn-tactile">Ya, Tolak</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL HAPUS TUGAS TAMBAHAN (ATASAN LANGSUNG / ADMIN) -->
+<div class="modal fade" id="modalHapusTtr" tabindex="-1" aria-labelledby="modalHapusTtrLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-bottom px-4 py-3">
+                <h5 class="modal-title fw-bold text-dark mb-0" id="modalHapusTtrLabel">Hapus Tugas Tambahan?</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <form action="" method="POST" id="formHapusTtr">
+                <?= csrf_field() ?>
+                <input type="hidden" name="filter_tahun" value="<?= esc($filterTahun ?? '') ?>">
+                <input type="hidden" name="filter_bulan" value="<?= esc($filterBulan ?? '') ?>">
+                <input type="hidden" name="filter_q" value="<?= esc($filterSearchVal) ?>">
+                <input type="hidden" name="filter_tab" class="input-filter-tab" value="<?= esc($activeTab) ?>">
+                <div class="modal-body p-4">
+                    <div class="ttr-preview-box mb-3 small">
+                        <div class="fw-bold text-dark" id="delPegawaiText">-</div>
+                        <div class="text-secondary" id="delJudulText">-</div>
+                    </div>
+                    <div class="alert alert-danger py-2 px-3 small rounded-3 mb-3">
+                        Pengajuan ini akan dihapus dan tidak lagi dihitung pada tambahan remunerasi.
+                    </div>
+                    <div class="form-check mb-3" id="delLinkedLogsWrap">
+                        <input class="form-check-input" type="checkbox" name="hapus_log_harian" value="1" id="delHapusLogHarian" checked>
+                        <label class="form-check-label small text-dark" for="delHapusLogHarian">
+                            Hapus juga catatan harian yang tertaut otomatis (<span id="delLogsCountText" class="fw-semibold num-tabular">0</span> catatan).
+                        </label>
+                    </div>
+                    <div class="mb-0">
+                        <label for="delAlasan" class="form-label fw-semibold small mb-1">Alasan Penghapusan (Opsional)</label>
+                        <input type="text" name="alasan_hapus" id="delAlasan" class="form-control" maxlength="255" placeholder="Contoh: Data uji coba / salah pengajuan">
+                    </div>
+                </div>
+                <div class="modal-footer border-top px-4 py-3">
+                    <button type="button" class="btn btn-light border rounded-pill px-3" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-danger rounded-pill px-4 fw-semibold btn-tactile">Ya, Hapus</button>
                 </div>
             </form>
         </div>
@@ -838,6 +939,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const modalApprove = new bootstrap.Modal(document.getElementById('modalSetujuiTtr'));
     const modalReturn  = new bootstrap.Modal(document.getElementById('modalKembalikanTtr'));
     const modalReject  = new bootstrap.Modal(document.getElementById('modalTolakTtr'));
+    const modalDelete  = new bootstrap.Modal(document.getElementById('modalHapusTtr'));
     const modalDetail  = new bootstrap.Modal(document.getElementById('modalDetailPersetujuanTtr'));
 
     const elLevel       = document.getElementById('appKodeLevel');
@@ -930,6 +1032,24 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
+    // Buka Modal Hapus (Atasan Langsung / Admin)
+    document.querySelectorAll('.btn-open-delete').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const logsCount = parseInt(this.dataset.logs || '0', 10) || 0;
+            document.getElementById('formHapusTtr').action = '<?= site_url('tugas-tambahan-remunerasi/persetujuan/hapus') ?>/' + this.dataset.id;
+            document.getElementById('delPegawaiText').textContent = this.dataset.pegawai || '-';
+            document.getElementById('delJudulText').textContent = this.dataset.judul || '-';
+            document.getElementById('delAlasan').value = '';
+            const wrapEl = document.getElementById('delLinkedLogsWrap');
+            const chkEl = document.getElementById('delHapusLogHarian');
+            const cntEl = document.getElementById('delLogsCountText');
+            if (cntEl) cntEl.textContent = String(logsCount);
+            if (wrapEl) wrapEl.classList.toggle('d-none', logsCount <= 0);
+            if (chkEl) chkEl.checked = logsCount > 0;
+            modalDelete.show();
+        });
+    });
+
     // Lihat Rincian & Catatan Harian Tertaut
     document.querySelectorAll('.btn-detail-app').forEach(function(btn) {
         btn.addEventListener('click', async function() {
@@ -967,12 +1087,29 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
 
                 const timeline = Array.isArray(payload.timeline) ? payload.timeline : [];
+                const aksiLabelsId = {
+                    SAVE_DRAFT: 'Simpan Draf',
+                    SUBMIT: 'Diajukan',
+                    SUBMIT_AUTO_APPROVED: 'Disetujui Otomatis',
+                    AUTO_FILTER_JENIS_1: 'Dicatat di Harian',
+                    AUTO_FILTER_JENIS_2: 'Dicatat di Harian',
+                    APPROVE_STAGE_1: 'Disetujui Unit Tujuan',
+                    APPROVE_STAGE_2: 'Disetujui Akhir',
+                    APPROVE_FINAL: 'Disetujui Akhir',
+                    RETURN_FOR_REVISION: 'Dikembalikan untuk Perbaikan',
+                    RESUBMIT_REVISION: 'Mengunggah Perbaikan',
+                    WITHDRAW_TO_DRAFT: 'Ditarik ke Draf',
+                    REJECT_PERMANENT: 'Ditolak',
+                    AUTO_SLA_EXPIRED: 'Ditolak Otomatis (Lewat Tenggat)',
+                    AUTO_CUTOFF_EXPIRED: 'Ditolak Otomatis (Tutup Buku)'
+                };
                 if (timeline.length > 0) {
                     html += '<div class="mb-3"><div class="fw-bold small text-dark mb-2">Riwayat Proses</div><ul class="list-group list-group-flush border rounded-3">';
                     timeline.forEach(function(tl) {
+                        const aksiLabel = aksiLabelsId[tl.aksi] || tl.aksi || '-';
                         html += '<li class="list-group-item py-2 px-3 small">' +
                             '<span class="fw-semibold text-dark">' + escHtml(tl.nama_aktor || 'Sistem') + '</span>' +
-                            ' <span class="text-secondary">&mdash; ' + escHtml(tl.aksi || '') + '</span>' +
+                            ' <span class="text-secondary">&mdash; ' + escHtml(aksiLabel) + '</span>' +
                             (tl.catatan ? '<div class="text-secondary mt-1">' + escHtml(tl.catatan) + '</div>' : '') +
                         '</li>';
                     });
@@ -1010,6 +1147,9 @@ document.addEventListener('DOMContentLoaded', function() {
             if (hiddenTab) {
                 hiddenTab.value = tabKey;
             }
+            document.querySelectorAll('.input-filter-tab').forEach(function(inp) {
+                inp.value = tabKey;
+            });
             document.querySelectorAll('#approvalTabs button[data-bs-toggle="tab"]').forEach(function(otherBtn) {
                 const badge = otherBtn.querySelector('.badge');
                 if (!badge) return;

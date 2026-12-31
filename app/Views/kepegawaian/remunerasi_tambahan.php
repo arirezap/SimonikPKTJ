@@ -150,6 +150,10 @@ $returnedTotal = (int) ($statusCounts['RETURNED'] ?? 0);
                 <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 py-2 fw-semibold btn-tactile" data-bs-toggle="modal" data-bs-target="#modalCutoffPeriode">
                     Tutup Buku (Cut-Off)
                 </button>
+            <?php elseif (!empty($canReopenCutoff) && $isDitutup): ?>
+                <button type="button" class="btn btn-outline-warning btn-sm rounded-pill px-3 py-2 fw-semibold btn-tactile" data-bs-toggle="modal" data-bs-target="#modalBukaPeriode">
+                    Buka Kembali Periode
+                </button>
             <?php endif; ?>
         </div>
     </div>
@@ -337,7 +341,7 @@ $returnedTotal = (int) ($statusCounts['RETURNED'] ?? 0);
                     <input type="hidden" name="bulan" value="<?= $bulanAktif ?>">
                     <div class="modal-body p-4">
                         <div class="alert alert-warning py-2 px-3 small rounded-3 mb-3">
-                            Tutup buku akan <strong>mengunci seluruh pengajuan</strong> periode <?= esc($namaBulan) ?> <?= $tahunAktif ?> dan mengubah berkas berstatus <strong>Perlu Revisi (<?= $returnedTotal ?>)</strong> menjadi <strong>Ditolak (0,00%)</strong> secara otomatis.
+                            Tutup buku akan <strong>mengunci seluruh pengajuan</strong> periode <?= esc($namaBulan) ?> <?= $tahunAktif ?> dan mengubah berkas yang belum selesai — <strong>Menunggu Pemeriksaan (<?= $pendingTotal ?>)</strong> dan <strong>Perlu Perbaikan (<?= $returnedTotal ?>)</strong> — menjadi <strong>Ditolak (0,00%)</strong> secara otomatis.
                         </div>
                         <div class="mb-0">
                             <label for="cutoffCatatan" class="form-label fw-semibold small mb-1">Catatan Tutup Buku (Opsional)</label>
@@ -347,6 +351,36 @@ $returnedTotal = (int) ($statusCounts['RETURNED'] ?? 0);
                     <div class="modal-footer border-top px-4 py-3">
                         <button type="button" class="btn btn-light border rounded-pill px-3" data-bs-dismiss="modal">Batal</button>
                         <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold btn-tactile">Konfirmasi Tutup Buku</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+<?php elseif (!empty($canReopenCutoff) && $isDitutup): ?>
+    <!-- MODAL BUKA KEMBALI PERIODE (KHUSUS ADMIN) -->
+    <div class="modal fade" id="modalBukaPeriode" tabindex="-1" aria-labelledby="modalBukaPeriodeLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow rounded-4">
+                <div class="modal-header border-bottom px-4 py-3">
+                    <h5 class="modal-title fw-bold text-dark mb-0" id="modalBukaPeriodeLabel">Buka Kembali Periode <?= esc($namaBulan) ?> <?= $tahunAktif ?></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <form action="<?= site_url('kepegawaian/remunerasi-tambahan/buka-periode') ?>" method="POST">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="tahun" value="<?= $tahunAktif ?>">
+                    <input type="hidden" name="bulan" value="<?= $bulanAktif ?>">
+                    <div class="modal-body p-4">
+                        <div class="alert alert-warning py-2 px-3 small rounded-3 mb-3">
+                            Periode <?= esc($namaBulan) ?> <?= $tahunAktif ?> akan dibuka kembali agar pengajuan dan persetujuan dapat diperbarui.
+                        </div>
+                        <div class="mb-0">
+                            <label for="reopenCatatan" class="form-label fw-semibold small mb-1">Alasan Pembukaan (Opsional)</label>
+                            <textarea name="catatan" id="reopenCatatan" rows="2" class="form-control" placeholder="Contoh: Koreksi data pengajuan sebelum rekap final"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top px-4 py-3">
+                        <button type="button" class="btn btn-light border rounded-pill px-3" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-warning rounded-pill px-4 fw-semibold btn-tactile">Buka Kembali</button>
                     </div>
                 </form>
             </div>

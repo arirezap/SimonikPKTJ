@@ -6,7 +6,9 @@
     <meta name="robots" content="noindex">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title><?= esc($title ?? 'Tracer Study Pengguna Lulusan - ECC 2.0') ?></title>
-    <link rel="shortcut icon" href="<?= base_url('favicon.ico') ?>">
+    <link rel="icon" type="image/svg+xml" href="<?= base_url('favicon.svg?v=ecc2') ?>">
+    <link rel="icon" type="image/png" sizes="32x32" href="<?= base_url('favicon-32x32.png?v=ecc2') ?>">
+    <link rel="shortcut icon" href="<?= base_url('favicon.ico?v=ecc2') ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">

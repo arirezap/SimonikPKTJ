@@ -357,6 +357,7 @@ class DashboardKepegawaian extends BaseController
         $laporanModel = new LaporanHarian();
         $logTambahanModel = new LogTugasTambahan();
         $userModel = $this->userModel ?? new User();
+        $db = \Config\Database::connect();
 
         // 1. Batch Query Target Kinerja + Total Realisasi
         $targetBuilder = $laporanModel->select('target_kinerja_bulanan.*, IFNULL(SUM(log_kegiatan_harian.jumlah_capaian), 0) as total_realisasi')

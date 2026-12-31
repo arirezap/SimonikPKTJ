@@ -254,11 +254,13 @@ $routes->group('', ['filter' => ['auth', 'employee_only']], function ($routes) {
     $routes->post('tugas-tambahan-remunerasi/simpan', 'User\TugasTambahanRemunerasiController::simpan');
     $routes->get('tugas-tambahan-remunerasi/detail/(:num)', 'User\TugasTambahanRemunerasiController::detail/$1');
     $routes->post('tugas-tambahan-remunerasi/revisi/(:num)', 'User\TugasTambahanRemunerasiController::revisi/$1');
+    $routes->post('tugas-tambahan-remunerasi/tarik/(:num)', 'User\TugasTambahanRemunerasiController::tarikKeDraf/$1');
     $routes->post('tugas-tambahan-remunerasi/hapus/(:num)', 'User\TugasTambahanRemunerasiController::hapus/$1');
     $routes->get('tugas-tambahan-remunerasi/persetujuan', 'User\TugasTambahanRemunerasiController::persetujuan');
     $routes->post('tugas-tambahan-remunerasi/persetujuan/setujui/(:num)', 'User\TugasTambahanRemunerasiController::setujui/$1');
     $routes->post('tugas-tambahan-remunerasi/persetujuan/kembalikan/(:num)', 'User\TugasTambahanRemunerasiController::kembalikan/$1');
     $routes->post('tugas-tambahan-remunerasi/persetujuan/tolak/(:num)', 'User\TugasTambahanRemunerasiController::tolak/$1');
+    $routes->post('tugas-tambahan-remunerasi/persetujuan/hapus/(:num)', 'User\TugasTambahanRemunerasiController::hapusOlehAtasan/$1');
 
     // --- Rekap & Penilaian Kinerja ---
     $routes->match(['GET', 'POST'], 'penilaian-kinerja', 'User\PenilaianKinerjaController::index');
@@ -524,6 +526,7 @@ $routes->group('kepegawaian', ['filter' => ['auth', 'employee_only']], function 
     // Submenu 4: Rekap & Cut-Off Remunerasi Tugas Tambahan BLU
     $routes->get('remunerasi-tambahan', 'Kepegawaian\RekapRemunerasiTambahanController::index');
     $routes->post('remunerasi-tambahan/cutoff', 'Kepegawaian\RekapRemunerasiTambahanController::cutoff');
+    $routes->post('remunerasi-tambahan/buka-periode', 'Kepegawaian\RekapRemunerasiTambahanController::bukaPeriode');
     $routes->get('remunerasi-tambahan/export-excel', 'Kepegawaian\RekapRemunerasiTambahanController::exportExcel');
     $routes->get('remunerasi-tambahan/export-pdf', 'Kepegawaian\RekapRemunerasiTambahanController::exportPdf');
 });

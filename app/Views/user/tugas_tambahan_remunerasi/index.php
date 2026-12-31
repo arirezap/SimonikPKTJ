@@ -551,6 +551,10 @@ if ((int) date('Y') === $tahunAktif && (int) date('n') === $bulanAktif) {
                             $rentangTgl = ($tglMulai === $tglSelesai) ? $tglMulai : "{$tglMulai} – {$tglSelesai}";
                             $isDraftRow = ($stRaw === 'DRAFT' && empty($row['is_locked']));
                             $isReturnedRow = ($stRaw === 'RETURNED' && empty($row['is_locked']));
+                            $canWithdrawRow = empty($row['is_locked']) && (
+                                ($stRaw === 'PENDING_UNIT_TUJUAN' && empty($row['approved_1_by']))
+                                || ($stRaw === 'PENDING_ATASAN' && empty($row['butuh_dua_tahap']) && empty($row['approved_1_by']))
+                            );
                             $kodeLvlRow = (string) ($row['kode_level_bobot'] ?? '');
                             $simpleRole = $simpleRoleLabels[$kodeLvlRow] ?? ($row['kategori_peran'] ?? '');
                             $searchBlob = strtolower(
@@ -643,6 +647,10 @@ if ((int) date('Y') === $tahunAktif && (int) date('n') === $bulanAktif) {
                                             <button type="button" class="btn btn-warning btn-sm rounded-pill px-2 fw-semibold btn-tactile btn-revisi-ttr" data-id="<?= $rid ?>" title="Unggah Perbaikan">
                                                 Revisi
                                             </button>
+                                        <?php elseif ($canWithdrawRow): ?>
+                                            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2 fw-semibold btn-tactile btn-tarik-ttr" data-id="<?= $rid ?>" data-judul="<?= esc($row['judul_kegiatan']) ?>" title="Tarik kembali ke draf">
+                                                Tarik
+                                            </button>
                                         <?php endif; ?>
                                     </div>
                                 </td>
@@ -680,6 +688,10 @@ if ((int) date('Y') === $tahunAktif && (int) date('n') === $bulanAktif) {
                 $rentangTgl = ($tglMulai === $tglSelesai) ? $tglMulai : "{$tglMulai} – {$tglSelesai}";
                 $isDraftRow = ($stRaw === 'DRAFT' && empty($row['is_locked']));
                 $isReturnedRow = ($stRaw === 'RETURNED' && empty($row['is_locked']));
+                $canWithdrawRow = empty($row['is_locked']) && (
+                    ($stRaw === 'PENDING_UNIT_TUJUAN' && empty($row['approved_1_by']))
+                    || ($stRaw === 'PENDING_ATASAN' && empty($row['butuh_dua_tahap']) && empty($row['approved_1_by']))
+                );
                 $kodeLvlMob = (string) ($row['kode_level_bobot'] ?? '');
                 $simpleRoleMob = $simpleRoleLabels[$kodeLvlMob] ?? ($row['kategori_peran'] ?? '');
                 $searchBlobMob = strtolower(
@@ -738,6 +750,8 @@ if ((int) date('Y') === $tahunAktif && (int) date('n') === $bulanAktif) {
                                 <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3 btn-hapus-ttr" data-id="<?= $rid ?>" data-judul="<?= esc($row['judul_kegiatan']) ?>">Hapus</button>
                             <?php elseif ($isReturnedRow): ?>
                                 <button type="button" class="btn btn-warning btn-sm rounded-pill px-3 fw-semibold btn-revisi-ttr" data-id="<?= $rid ?>">Revisi</button>
+                            <?php elseif ($canWithdrawRow): ?>
+                                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-semibold btn-tarik-ttr" data-id="<?= $rid ?>" data-judul="<?= esc($row['judul_kegiatan']) ?>">Tarik ke Draf</button>
                             <?php endif; ?>
                         </div>
                     </div>
@@ -1370,12 +1384,22 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
                 html += '</div>';
 
-                // Riwayat Proses (nama pejabat saja tanpa stempel jam persetujuan)
+                // Riwayat Proses (label bahasa Indonesia non-teknis, tanpa stempel jam persetujuan)
+                const statusLabelsId = {
+                    DRAFT: 'Draf',
+                    LOG_HARIAN: 'Tercatat di Harian',
+                    PENDING_UNIT_TUJUAN: 'Diperiksa Unit Tujuan',
+                    PENDING_ATASAN: 'Menunggu Atasan',
+                    RETURNED: 'Perlu Perbaikan',
+                    APPROVED: 'Disetujui',
+                    REJECTED: 'Ditolak'
+                };
                 if (tl.length > 0) {
                     html += '<div><div class="fw-bold small text-dark mb-2">Riwayat Proses</div><ul class="list-group list-group-flush border rounded-3 small">';
                     tl.forEach(function(step) {
+                        const stLabel = statusLabelsId[step.status_sesudah] || step.status_sesudah || '-';
                         html += '<li class="list-group-item py-2 px-3">' +
-                            '<span class="fw-semibold text-dark">' + escHtml(step.status_sesudah) + '</span> &middot; ' + escHtml(step.nama_aktor || 'Sistem') +
+                            '<span class="fw-semibold text-dark">' + escHtml(stLabel) + '</span> &middot; ' + escHtml(step.nama_aktor || 'Sistem') +
                             (step.catatan ? '<div class="text-secondary mt-1">' + escHtml(step.catatan) + '</div>' : '') +
                         '</li>';
                     });
@@ -1436,6 +1460,57 @@ document.addEventListener('DOMContentLoaded', function() {
                 });
             } else if (confirm('Draf "' + judul + '" akan dihapus.')) {
                 doDelete();
+            }
+        });
+    });
+
+    // Tarik Pengajuan Kembali ke Draf (sebelum diproses pemeriksa)
+    document.querySelectorAll('.btn-tarik-ttr').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const id = this.dataset.id;
+            const judul = this.dataset.judul || 'pengajuan ini';
+
+            const doWithdraw = async function() {
+                const body = new URLSearchParams();
+                body.append(csrfName, csrfHash);
+                try {
+                    const res = await fetch('<?= site_url('tugas-tambahan-remunerasi/tarik') ?>/' + id, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: body.toString()
+                    });
+                    const data = await res.json();
+                    if (data.csrf_hash) csrfHash = data.csrf_hash;
+                    if (data.success) {
+                        window.location.reload();
+                    } else if (typeof Swal !== 'undefined') {
+                        Swal.fire('Gagal', data.message || 'Gagal menarik pengajuan.', 'error');
+                    } else {
+                        alert(data.message || 'Gagal menarik pengajuan.');
+                    }
+                } catch (e) {
+                    alert('Gagal menarik pengajuan. Silakan coba lagi.');
+                }
+            };
+
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    title: 'Tarik ke Draf?',
+                    text: 'Pengajuan "' + judul + '" akan dikembalikan ke draf agar dapat diubah atau dihapus.',
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#0d6efd',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'Ya, Tarik',
+                    cancelButtonText: 'Batal'
+                }).then(function(res) {
+                    if (res.isConfirmed) doWithdraw();
+                });
+            } else if (confirm('Pengajuan "' + judul + '" akan dikembalikan ke draf.')) {
+                doWithdraw();
             }
         });
     });

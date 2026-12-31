@@ -82,6 +82,7 @@ class RekapRemunerasiTambahanController extends BaseController
             $bulan = (int) date('n');
         }
 
+        $this->service->maybeTriggerLazyH2Reminders();
         $recap = $this->service->calculateMonthlyRecap($tahun, $bulan, $unitId);
 
         // Ringkasan status seluruh pengajuan periode ini (untuk kewaspadaan sebelum Cut-Off)
@@ -95,13 +96,14 @@ class RekapRemunerasiTambahanController extends BaseController
         ];
 
         $stBuilder = (new TugasTambahanRemunerasiModel())
-            ->select('status_approval, COUNT(id) AS jml')
-            ->where('periode_tahun', $tahun)
-            ->where('periode_bulan', $bulan);
+            ->select('tugas_tambahan_remunerasi.status_approval, COUNT(tugas_tambahan_remunerasi.id) AS jml')
+            ->join('users AS u', 'u.id = tugas_tambahan_remunerasi.user_id', 'inner')
+            ->where('tugas_tambahan_remunerasi.periode_tahun', $tahun)
+            ->where('tugas_tambahan_remunerasi.periode_bulan', $bulan);
         if ($unitId !== null && $unitId > 0) {
-            $stBuilder->where('unit_asal_id', $unitId);
+            $stBuilder->where('COALESCE(tugas_tambahan_remunerasi.unit_asal_id, u.unit_id) =', $unitId, false);
         }
-        foreach ($stBuilder->groupBy('status_approval')->findAll() as $sr) {
+        foreach ($stBuilder->groupBy('tugas_tambahan_remunerasi.status_approval')->findAll() as $sr) {
             $key = (string) ($sr['status_approval'] ?? '');
             if (array_key_exists($key, $statusCounts)) {
                 $statusCounts[$key] = (int) $sr['jml'];
@@ -123,6 +125,7 @@ class RekapRemunerasiTambahanController extends BaseController
             'recap'           => $recap,
             'statusCounts'    => $statusCounts,
             'canManageCutoff' => TugasTambahanRemunerasiPolicy::canManageCutoff($currentUser),
+            'canReopenCutoff' => TugasTambahanRemunerasiPolicy::canReopenCutoff($currentUser),
             'namaBulan'       => self::BULAN_INDO[$bulan] ?? '',
         ];
 
@@ -148,6 +151,30 @@ class RekapRemunerasiTambahanController extends BaseController
         }
 
         $result = $this->service->closePeriodCutoff($currentUser, $tahun, $bulan, $catatan !== '' ? $catatan : null);
+
+        return redirect()->to("kepegawaian/remunerasi-tambahan?tahun={$tahun}&bulan={$bulan}")
+            ->with($result['success'] ? 'success' : 'error', $result['message']);
+    }
+
+    public function bukaPeriode()
+    {
+        $currentUser = $this->getCurrentUser();
+        if (!$currentUser || !TugasTambahanRemunerasiPolicy::canReopenCutoff($currentUser)) {
+            return redirect()->to('dashboard')->with('error', 'Hanya Admin yang berwenang membuka kembali periode.');
+        }
+        if (!$this->checkModuleReady()) {
+            return $this->redirectModuleDisabled();
+        }
+
+        $tahun = (int) ($this->request->getPost('tahun') ?? 0);
+        $bulan = (int) ($this->request->getPost('bulan') ?? 0);
+        $catatan = trim((string) ($this->request->getPost('catatan') ?? ''));
+
+        if ($tahun < 2024 || $tahun > 2099 || $bulan < 1 || $bulan > 12) {
+            return redirect()->back()->with('error', 'Periode yang dipilih tidak valid.');
+        }
+
+        $result = $this->service->reopenPeriodCutoff($currentUser, $tahun, $bulan, $catatan !== '' ? $catatan : null);
 
         return redirect()->to("kepegawaian/remunerasi-tambahan?tahun={$tahun}&bulan={$bulan}")
             ->with($result['success'] ? 'success' : 'error', $result['message']);
@@ -263,7 +290,7 @@ class RekapRemunerasiTambahanController extends BaseController
                 $sheet2->setCellValue("E{$r2}", (string) ($emp['unit'] ?? '-'));
                 $sheet2->setCellValue("F{$r2}", (string) ($it['judul_kegiatan'] ?? '-'));
                 $sheet2->setCellValueExplicit("G{$r2}", (string) ($it['nomor_surat_tugas'] ?? '-'), DataType::TYPE_STRING);
-                $sheet2->setCellValue("H{$r2}", (string) ($it['kategori_penugasan'] ?? 'REGULER'));
+                $sheet2->setCellValue("H{$r2}", 'Tugas Tambahan');
                 $sheet2->setCellValue("I{$r2}", $rentang);
                 $sheet2->setCellValue("J{$r2}", (string) ($it['nama_unit_tujuan'] ?? '-'));
                 $sheet2->setCellValue("K{$r2}", (string) ($it['nama_level'] ?? '-'));

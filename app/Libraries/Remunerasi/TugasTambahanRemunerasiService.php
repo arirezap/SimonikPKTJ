@@ -73,8 +73,12 @@ class TugasTambahanRemunerasiService
      */
     public function getConfig(): array
     {
+        $rawEffectiveYm = trim((string) $this->settingModel->getValue('remun_tt_effective_ym', ''));
+        $effectiveYm = preg_match('/^20\d{2}-(0[1-9]|1[0-2])$/', $rawEffectiveYm) ? $rawEffectiveYm : date('Y-m');
+
         return [
             'enabled'           => $this->settingModel->getValue('remun_tt_enabled', '0') === '1',
+            'effective_ym'      => $effectiveYm,
             'cutoff_day'        => max(0, min(15, (int) $this->settingModel->getValue('remun_tt_cutoff_day', '0'))),
             'cutoff_time'       => (string) $this->settingModel->getValue('remun_tt_cutoff_time', '23:59'),
             'sla_hari_kerja'    => max(1, min(5, (int) $this->settingModel->getValue('remun_tt_sla_hari_kerja', '1'))),
@@ -329,9 +333,14 @@ class TugasTambahanRemunerasiService
                 return ['success' => false, 'message' => 'Kegiatan belum dimulai. Simpan sebagai draf dulu, lalu kirim setelah kegiatan dilaksanakan.'];
             }
             if ($nomorSurat === '' || $nomorNorm === '') {
-                return ['success' => false, 'message' => 'Nomor surat tugas atau surat perintah piket wajib diisi.'];
+                return ['success' => false, 'message' => 'Nomor surat tugas wajib diisi.'];
             }
             if ($klasifikasi === 'JENIS_3') {
+                $cfgCheck = $this->getConfig();
+                $targetYm = sprintf('%04d-%02d', $periodeTahun, $periodeBulan);
+                if ($targetYm < $cfgCheck['effective_ym']) {
+                    return ['success' => false, 'message' => 'Pengajuan remunerasi tugas tambahan baru berlaku mulai periode ' . $cfgCheck['effective_ym'] . '.'];
+                }
                 if ($buktiDasarUrl === null) {
                     return ['success' => false, 'message' => 'Tautan dokumen dasar penugasan wajib diisi dengan benar.'];
                 }
@@ -482,23 +491,30 @@ class TugasTambahanRemunerasiService
             );
 
             // Catat otomatis 1 baris di log_tugas_tambahan saat pengajuan resmi dikirim (bukan DRAFT):
-            // - Status LOG_HARIAN selalu dicatat otomatis agar sesuai label "Tercatat di Harian"
-            // - Pengajuan remuneratif 1 hari mengikuti pilihan centang sync_log_harian
+            // - Status LOG_HARIAN atau APPROVED (auto-approve Direktur) selalu dicatat otomatis
+            // - Pengajuan remuneratif 1 hari yang masih menunggu mengikuti pilihan centang sync_log_harian
             $shouldSyncLogHarian = !$isDraft && (
                 $statusBaru === 'LOG_HARIAN'
+                || $statusBaru === 'APPROVED'
                 || ($syncLogHarian && $tanggalMulai === $tanggalSelesai)
             );
             if ($shouldSyncLogHarian) {
-                $statusSyncHarian = $this->resolveDailyLogSyncStatus($userId, $tanggalMulai);
+                $syncTanggal = ($tanggalMulai === $tanggalSelesai)
+                    ? $tanggalMulai
+                    : (($statusBaru === 'APPROVED' && $tanggalSelesai <= date('Y-m-d')) ? $tanggalSelesai : $tanggalMulai);
+                $statusSyncHarian = $this->resolveDailyLogSyncStatus($userId, $syncTanggal);
                 $this->syncSingleDayLogHarian(
                     $targetId,
                     $userId,
-                    $tanggalMulai,
+                    $syncTanggal,
                     $judulKegiatan,
                     $nomorSurat,
                     $buktiOutputUrl ?? $buktiDasarUrl,
                     $statusSyncHarian,
-                    strtolower((string) ($actor['role'] ?? '')) === 'direktur'
+                    ($statusBaru === 'APPROVED') || strtolower((string) ($actor['role'] ?? '')) === 'direktur',
+                    $tanggalMulai,
+                    $tanggalSelesai,
+                    $uraianKegiatan
                 );
             }
 
@@ -673,6 +689,12 @@ class TugasTambahanRemunerasiService
                 $persenAktif,
                 $catatanClean !== '' ? $catatanClean : null
             );
+
+            // Saat resmi disetujui (APPROVED), catat otomatis ke Bagian B Lapor Kegiatan Harian
+            // apabila belum pernah tercatat, agar tanggal yang sudah terlewat tetap masuk laporan harian.
+            if ($statusBaru === 'APPROVED') {
+                $this->syncApprovedSubmissionToLogHarian($pengajuanId, array_merge($pengajuan, $updateData));
+            }
 
             $db->transComplete();
             if ($db->transStatus() === false) {
@@ -852,6 +874,10 @@ class TugasTambahanRemunerasiService
             return ['success' => false, 'message' => 'Pengajuan tidak ditemukan.'];
         }
 
+        if ($this->cutoffModel->isPeriodeDitutup((int) $pengajuan['periode_tahun'], (int) $pengajuan['periode_bulan'])) {
+            return ['success' => false, 'message' => 'Periode remunerasi ini sudah ditutup.'];
+        }
+
         if (($pengajuan['status_approval'] ?? '') === 'REJECTED') {
             return ['success' => false, 'message' => 'Batas waktu perbaikan telah terlewati. Pengajuan ditolak otomatis.'];
         }
@@ -962,6 +988,10 @@ class TugasTambahanRemunerasiService
             return ['success' => false, 'message' => 'Pengajuan tidak ditemukan.'];
         }
 
+        if ($this->cutoffModel->isPeriodeDitutup((int) $pengajuan['periode_tahun'], (int) $pengajuan['periode_bulan'])) {
+            return ['success' => false, 'message' => 'Periode remunerasi ini sudah ditutup.'];
+        }
+
         $unitTujuan = $this->unitKerjaModel->find((int) $pengajuan['unit_tujuan_id']);
         if (!TugasTambahanRemunerasiPolicy::canActOnCurrentStage($actor, $pengajuan, $unitTujuan)) {
             return ['success' => false, 'message' => 'Anda tidak berwenang menolak pengajuan pada tahap ini.'];
@@ -989,6 +1019,10 @@ class TugasTambahanRemunerasiService
         $db->transStart();
         try {
             $this->pengajuanModel->update($pengajuanId, $updateData);
+            $this->logTambahanModel
+                ->where('tugas_tambahan_remunerasi_id', $pengajuanId)
+                ->set(['tugas_tambahan_remunerasi_id' => null])
+                ->update();
             $this->recordApprovalLog(
                 $pengajuanId,
                 $actorId,
@@ -1072,6 +1106,10 @@ class TugasTambahanRemunerasiService
                     'bobot_final'     => 0.00,
                     'is_locked'       => 1,
                 ]);
+                $this->logTambahanModel
+                    ->where('tugas_tambahan_remunerasi_id', $id)
+                    ->set(['tugas_tambahan_remunerasi_id' => null])
+                    ->update();
 
                 $this->recordApprovalLog(
                     $id,
@@ -1198,8 +1236,10 @@ class TugasTambahanRemunerasiService
             [$tahunStr, $bulanStr] = explode('-', $periodKey);
             $tahun = (int) $tahunStr;
             $bulan = (int) $bulanStr;
-            $notifLink = "tugas-tambahan-remunerasi/persetujuan?tahun={$tahun}&bulan={$bulan}&pengingat=h2";
+            $notifPath = "tugas-tambahan-remunerasi/persetujuan?tahun={$tahun}&bulan={$bulan}&pengingat=h2";
+            $notifLink = site_url($notifPath);
             $candidateLinks[$periodKey] = $notifLink;
+            $candidateLinks["{$periodKey}_rel"] = $notifPath;
 
             foreach ($rowsByPeriod[$periodKey] ?? [] as $row) {
                 $submitterId = (int) ($row['user_id'] ?? 0);
@@ -1260,11 +1300,16 @@ class TugasTambahanRemunerasiService
                 $cutoffDt->format('H:i')
             );
             $notifLink    = $candidateLinks[$periodKey];
+            $notifRelLink = $candidateLinks["{$periodKey}_rel"] ?? '';
             $result['periods'][] = $periodKey;
 
             foreach ($approvers as $approverId => $counts) {
                 $dedupKey = "{$periodKey}:{$approverId}";
-                if (isset($alreadySentMap[$dedupKey]) || isset($alreadySentMap["{$notifLink}|{$approverId}"])) {
+                if (
+                    isset($alreadySentMap[$dedupKey])
+                    || isset($alreadySentMap["{$notifLink}|{$approverId}"])
+                    || ($notifRelLink !== '' && isset($alreadySentMap["{$notifRelLink}|{$approverId}"]))
+                ) {
                     $result['skipped']++;
                     continue;
                 }
@@ -1472,15 +1517,16 @@ class TugasTambahanRemunerasiService
         $db->transStart();
 
         try {
-            // 1. Tolak otomatis seluruh berkas RETURNED yang belum selesai pada periode ini
-            $pendingReturned = $this->pengajuanModel
+            // 1. Tolak otomatis seluruh berkas belum selesai (PENDING_UNIT_TUJUAN, PENDING_ATASAN, RETURNED) pada periode ini
+            $unfinishedRows = $this->pengajuanModel
                 ->where('periode_tahun', $tahun)
                 ->where('periode_bulan', $bulan)
-                ->where('status_approval', 'RETURNED')
+                ->whereIn('status_approval', ['PENDING_UNIT_TUJUAN', 'PENDING_ATASAN', 'RETURNED'])
                 ->findAll();
 
-            foreach ($pendingReturned as $r) {
+            foreach ($unfinishedRows as $r) {
                 $rid = (int) $r['id'];
+                $prevSt = (string) ($r['status_approval'] ?? 'RETURNED');
                 $this->pengajuanModel->update($rid, [
                     'status_approval' => 'REJECTED',
                     'rejected_reason' => 'AUTO_CUTOFF_EXPIRED',
@@ -1488,17 +1534,21 @@ class TugasTambahanRemunerasiService
                     'bobot_final'     => 0.00,
                     'is_locked'       => 1,
                 ]);
+                $this->logTambahanModel
+                    ->where('tugas_tambahan_remunerasi_id', $rid)
+                    ->set(['tugas_tambahan_remunerasi_id' => null])
+                    ->update();
                 $this->recordApprovalLog(
                     $rid,
                     $actorId,
                     'AUTO_CUTOFF_EXPIRED',
-                    'RETURNED',
+                    $prevSt,
                     'REJECTED',
                     $r['kode_level_bobot'] ?? null,
                     $r['kode_level_bobot'] ?? null,
                     null,
                     0.00,
-                    'Ditolak otomatis saat tutup buku periode bulanan.'
+                    'Ditolak otomatis karena belum selesai hingga tutup buku periode bulanan.'
                 );
             }
 
@@ -1555,10 +1605,21 @@ class TugasTambahanRemunerasiService
         }
 
         $this->safeAudit('CUTOFF_TUGAS_TAMBAHAN_REMUN', "{$tahun}-{$bulan}", null, [
-            'total_pegawai'           => $totalPegawai,
-            'total_dokumen_disetujui' => $totalDokumen,
-            'auto_rejected_returned'  => count($pendingReturned),
+            'total_pegawai'            => $totalPegawai,
+            'total_dokumen_disetujui'  => $totalDokumen,
+            'auto_rejected_unfinished' => count($unfinishedRows),
         ]);
+
+        // Kirim notifikasi ke pegawai yang pengajuannya otomatis ditutup saat cut-off
+        foreach ($unfinishedRows as $ur) {
+            $judulUr = (string) ($ur['judul_kegiatan'] ?? 'Tugas Tambahan');
+            $this->safeNotify(
+                (int) ($ur['user_id'] ?? 0),
+                'Periode Remunerasi Ditutup',
+                "Pengajuan \"{$judulUr}\" belum selesai diperiksa hingga tutup buku sehingga otomatis bernilai 0,00%.",
+                site_url('tugas-tambahan-remunerasi')
+            );
+        }
 
         return [
             'success' => true,
@@ -1568,6 +1629,252 @@ class TugasTambahanRemunerasiService
                 'total_dokumen_disetujui' => $totalDokumen,
             ],
         ];
+    }
+
+    /**
+     * Membuka kembali periode remunerasi yang sudah ditutup (khusus Admin).
+     *
+     * @return array{success: bool, message: string}
+     */
+    public function reopenPeriodCutoff(array $actor, int $tahun, int $bulan, ?string $catatan = null): array
+    {
+        if (!TugasTambahanRemunerasiPolicy::canReopenCutoff($actor)) {
+            return ['success' => false, 'message' => 'Hanya Admin yang berwenang membuka kembali periode yang sudah ditutup.'];
+        }
+
+        $existingCutoff = $this->cutoffModel->findByPeriode($tahun, $bulan);
+        if (!$existingCutoff || ($existingCutoff['status'] ?? '') !== 'DITUTUP') {
+            return ['success' => false, 'message' => 'Periode ini belum dalam status tutup buku.'];
+        }
+
+        $catatanClean = trim((string) ($catatan ?? ''));
+        $db = \Config\Database::connect();
+        $db->transStart();
+        try {
+            $this->cutoffModel->update((int) $existingCutoff['id'], [
+                'status'  => 'TERBUKA',
+                'catatan' => $catatanClean !== '' ? $catatanClean : ($existingCutoff['catatan'] ?? null),
+            ]);
+
+            // Buka kunci transaksi non-REJECTED pada periode tersebut
+            $this->pengajuanModel
+                ->where('periode_tahun', $tahun)
+                ->where('periode_bulan', $bulan)
+                ->where('status_approval !=', 'REJECTED')
+                ->set(['is_locked' => 0])
+                ->update();
+
+            $db->transComplete();
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Transaksi buka kembali periode gagal.');
+            }
+        } catch (\Throwable $e) {
+            try {
+                @$db->transRollback();
+            } catch (\Throwable $t) {
+            }
+            log_message('error', '[TugasTambahanRemunerasiService::reopenPeriodCutoff] ' . $e->getMessage());
+            return ['success' => false, 'message' => 'Gagal membuka kembali periode. Silakan coba lagi.'];
+        }
+
+        $this->safeAudit('REOPEN_CUTOFF_TUGAS_TAMBAHAN_REMUN', "{$tahun}-{$bulan}", ['status' => 'DITUTUP'], [
+            'status'  => 'TERBUKA',
+            'catatan' => $catatanClean,
+        ]);
+
+        return ['success' => true, 'message' => 'Periode remunerasi berhasil dibuka kembali.'];
+    }
+
+    /**
+     * Menarik kembali pengajuan yang masih di tahap awal (belum diproses pemeriksa) ke status DRAFT.
+     *
+     * @return array{success: bool, message: string}
+     */
+    public function withdrawToDraft(array $actor, int $pengajuanId): array
+    {
+        $this->expireOverdueRevisions();
+
+        $pengajuan = $this->pengajuanModel->find($pengajuanId);
+        if (!$pengajuan) {
+            return ['success' => false, 'message' => 'Pengajuan tidak ditemukan.'];
+        }
+
+        if ($this->cutoffModel->isPeriodeDitutup((int) $pengajuan['periode_tahun'], (int) $pengajuan['periode_bulan'])) {
+            return ['success' => false, 'message' => 'Periode remunerasi ini sudah ditutup.'];
+        }
+
+        if (!TugasTambahanRemunerasiPolicy::canWithdrawToDraft($actor, $pengajuan)) {
+            return ['success' => false, 'message' => 'Pengajuan ini sudah diproses dan tidak dapat ditarik ke draf.'];
+        }
+
+        $statusLama = (string) ($pengajuan['status_approval'] ?? '');
+        $actorId = (int) ($actor['id'] ?? 0);
+
+        $db = \Config\Database::connect();
+        $db->transStart();
+        try {
+            $this->pengajuanModel->update($pengajuanId, [
+                'status_approval' => 'DRAFT',
+                'bobot_final'     => 0.00,
+            ]);
+
+            $this->recordApprovalLog(
+                $pengajuanId,
+                $actorId,
+                'WITHDRAW_TO_DRAFT',
+                $statusLama,
+                'DRAFT',
+                $pengajuan['kode_level_bobot'] ?? null,
+                $pengajuan['kode_level_bobot'] ?? null,
+                null,
+                null,
+                'Pegawai menarik kembali pengajuan ke draf.'
+            );
+
+            $db->transComplete();
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Transaksi tarik ke draf gagal.');
+            }
+        } catch (\Throwable $e) {
+            try {
+                @$db->transRollback();
+            } catch (\Throwable $t) {
+            }
+            log_message('error', '[TugasTambahanRemunerasiService::withdrawToDraft] ' . $e->getMessage());
+            return ['success' => false, 'message' => 'Gagal menarik pengajuan ke draf. Silakan coba lagi.'];
+        }
+
+        $this->safeAudit('WITHDRAW_TUGAS_TAMBAHAN_REMUN', $pengajuanId, ['status_approval' => $statusLama], [
+            'status_approval' => 'DRAFT',
+        ]);
+
+        return ['success' => true, 'message' => 'Pengajuan dikembalikan ke draf. Anda dapat mengubah atau menghapusnya.'];
+    }
+
+    /**
+     * Menghapus pengajuan tugas tambahan oleh Atasan Langsung staf atau Admin
+     * selama periode belum ditutup buku (mendukung semua status termasuk APPROVED & LOG_HARIAN).
+     *
+     * @return array{success: bool, message: string}
+     */
+    public function deleteBySupervisor(
+        array $actor,
+        int $pengajuanId,
+        bool $deleteLinkedLogs = false,
+        ?string $alasan = null
+    ): array {
+        $pengajuan = $this->pengajuanModel->find($pengajuanId);
+        if (!$pengajuan) {
+            return ['success' => false, 'message' => 'Pengajuan tidak ditemukan.'];
+        }
+
+        $periodeTahun = (int) ($pengajuan['periode_tahun'] ?? date('Y'));
+        $periodeBulan = (int) ($pengajuan['periode_bulan'] ?? date('n'));
+        if ($this->cutoffModel->isPeriodeDitutup($periodeTahun, $periodeBulan)) {
+            return ['success' => false, 'message' => 'Periode remunerasi sudah ditutup. Buka kembali periode terlebih dahulu jika perlu menghapus data.'];
+        }
+
+        $submitterId = (int) ($pengajuan['user_id'] ?? 0);
+        $activeAtasanId = null;
+        if ($submitterId > 0) {
+            $submitterRow = $this->userModel
+                ->select('id, role, atasan_id')
+                ->find($submitterId);
+            if ($submitterRow) {
+                $activeAtasanId = PenilaianKinerjaPolicy::resolveAtasanId($submitterRow, $periodeBulan, $periodeTahun);
+            }
+        }
+
+        if (!TugasTambahanRemunerasiPolicy::canDeleteBySupervisor($actor, $pengajuan, $activeAtasanId)) {
+            return ['success' => false, 'message' => 'Anda tidak berwenang menghapus pengajuan ini.'];
+        }
+
+        $alasanClean = trim((string) ($alasan ?? ''));
+        $deletedLogsCount = 0;
+
+        $db = \Config\Database::connect();
+        $db->transStart();
+        try {
+            if ($deleteLinkedLogs) {
+                $linkedLogs = $this->logTambahanModel
+                    ->select('id')
+                    ->where('user_id', $submitterId)
+                    ->where('tugas_tambahan_remunerasi_id', $pengajuanId)
+                    ->findAll();
+                $deletedLogsCount = count($linkedLogs);
+                if ($deletedLogsCount > 0) {
+                    $this->logTambahanModel
+                        ->where('user_id', $submitterId)
+                        ->where('tugas_tambahan_remunerasi_id', $pengajuanId)
+                        ->delete();
+                }
+            } else {
+                $this->logTambahanModel
+                    ->where('tugas_tambahan_remunerasi_id', $pengajuanId)
+                    ->set(['tugas_tambahan_remunerasi_id' => null])
+                    ->update();
+            }
+
+            $this->approvalLogModel->where('pengajuan_id', $pengajuanId)->delete();
+            $this->pengajuanModel->delete($pengajuanId);
+
+            $db->transComplete();
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Transaksi penghapusan pengajuan gagal.');
+            }
+        } catch (\Throwable $e) {
+            try {
+                @$db->transRollback();
+            } catch (\Throwable $t) {
+            }
+            log_message('error', '[TugasTambahanRemunerasiService::deleteBySupervisor] ' . $e->getMessage());
+            return ['success' => false, 'message' => 'Gagal menghapus pengajuan. Silakan coba lagi.'];
+        }
+
+        $this->safeAudit('DELETE_TUGAS_TAMBAHAN_REMUN', $pengajuanId, [
+            'kode_pengajuan'  => $pengajuan['kode_pengajuan'] ?? '',
+            'user_id'         => $submitterId,
+            'judul_kegiatan'  => $pengajuan['judul_kegiatan'] ?? '',
+            'status_approval' => $pengajuan['status_approval'] ?? '',
+            'bobot_final'     => $pengajuan['bobot_final'] ?? 0,
+        ], [
+            'deleted_by'         => (int) ($actor['id'] ?? 0),
+            'delete_linked_logs' => $deleteLinkedLogs,
+            'deleted_logs_count' => $deletedLogsCount,
+            'alasan'             => $alasanClean,
+        ]);
+
+        if ((int) ($actor['id'] ?? 0) !== $submitterId && $submitterId > 0) {
+            $judul = (string) ($pengajuan['judul_kegiatan'] ?? 'Tugas Tambahan');
+            $suffixAlasan = $alasanClean !== '' ? " Alasan: {$alasanClean}" : '';
+            $this->safeNotify(
+                $submitterId,
+                'Pengajuan Tugas Tambahan Dihapus',
+                "Pengajuan \"{$judul}\" telah dihapus oleh atasan atau admin.{$suffixAlasan}",
+                site_url('tugas-tambahan-remunerasi')
+            );
+        }
+
+        return ['success' => true, 'message' => 'Pengajuan tugas tambahan berhasil dihapus.'];
+    }
+
+    /**
+     * Pemicu cadangan pengingat H-2 tutup buku (maksimal 1 kali per hari) agar tetap berjalan
+     * meskipun cron job cPanel belum aktif.
+     */
+    public function maybeTriggerLazyH2Reminders(): void
+    {
+        try {
+            $cacheKey = 'remun_tt_h2_check_' . date('Ymd');
+            $cache = \Config\Services::cache();
+            if ($cache->get($cacheKey)) {
+                return;
+            }
+            $cache->save($cacheKey, 1, 14400); // Cek paling sering 4 jam sekali
+            $this->sendH2CutoffReminders();
+        } catch (\Throwable $e) {
+            // Failsafe: tidak pernah mengganggu alur utama halaman
+        }
     }
 
     /**
@@ -1734,7 +2041,7 @@ class TugasTambahanRemunerasiService
                 ->where('tugas_tambahan_remunerasi.is_locked', 0)
                 ->where('tugas_tambahan_remunerasi.user_id !=', $actorId);
 
-            if (!$isAdmin && !$isDir) {
+            if (!$isAdmin) {
                 $b2->where('tugas_tambahan_remunerasi.approver_2_id', $actorId);
             }
             if ($tahun !== null && $tahun > 0) {
@@ -1802,30 +2109,60 @@ class TugasTambahanRemunerasiService
             // Ambil ID log keputusan terakhir per pengajuan untuk aktor ini (atau semua pemeriksa bagi Admin)
             $logBuilder = $db->table('tugas_tambahan_approval_logs')
                 ->select('pengajuan_id, MAX(id) AS last_log_id')
-                ->whereIn('aksi', ['APPROVE_1', 'APPROVE_2', 'RETURN', 'REJECT']);
+                ->whereIn('aksi', [
+                    'APPROVE_STAGE_1',
+                    'APPROVE_STAGE_2',
+                    'APPROVE_FINAL',
+                    'RETURN_FOR_REVISION',
+                    'REJECT_PERMANENT',
+                    'APPROVE_1',
+                    'APPROVE_2',
+                    'RETURN',
+                    'REJECT',
+                ]);
             if (!$isAdmin) {
                 $logBuilder->where('actor_id', $actorId);
             }
             $logPairs = $logBuilder->groupBy('pengajuan_id')->get()->getResultArray();
-            if (empty($logPairs)) {
-                return [];
-            }
-
-            $lastLogIds = array_map(static fn (array $r): int => (int) $r['last_log_id'], $logPairs);
-            $logDetailRows = $db->table('tugas_tambahan_approval_logs AS l')
-                ->select('l.pengajuan_id, l.aksi AS aksi_terakhir, l.catatan AS catatan_aksi, u_act.nama_lengkap AS nama_pemeriksa_aksi')
-                ->join('users AS u_act', 'u_act.id = l.actor_id', 'left')
-                ->whereIn('l.id', $lastLogIds)
-                ->get()
-                ->getResultArray();
 
             $actionMetaByPengajuan = [];
-            foreach ($logDetailRows as $ld) {
-                $actionMetaByPengajuan[(int) $ld['pengajuan_id']] = $ld;
+            if (!empty($logPairs)) {
+                $lastLogIds = array_map(static fn (array $r): int => (int) $r['last_log_id'], $logPairs);
+                $logDetailRows = $db->table('tugas_tambahan_approval_logs AS l')
+                    ->select('l.pengajuan_id, l.aksi AS aksi_terakhir, l.catatan AS catatan_aksi, u_act.nama_lengkap AS nama_pemeriksa_aksi')
+                    ->join('users AS u_act', 'u_act.id = l.actor_id', 'left')
+                    ->whereIn('l.id', $lastLogIds)
+                    ->get()
+                    ->getResultArray();
+
+                foreach ($logDetailRows as $ld) {
+                    $actionMetaByPengajuan[(int) $ld['pengajuan_id']] = $ld;
+                }
             }
-            $pengajuanIds = array_keys($actionMetaByPengajuan);
-            if (empty($pengajuanIds)) {
-                return [];
+
+            // Sertakan pula seluruh pengajuan non-DRAFT milik staf langsung (termasuk LOG_HARIAN & APPROVED)
+            // agar Atasan Langsung & Admin dapat memantau dan menghapus pengajuan staf sebelum Tutup Buku.
+            $isWadir = in_array('wadir', $roles, true);
+            $directStafIds = [];
+            if (!$isAdmin && !$isWadir) {
+                $stafRows = $this->userModel->getStaf($actorId, date('Y-m-d'));
+                $directStafIds = array_values(array_filter(array_map(
+                    static fn (array $s): int => (int) ($s['id'] ?? 0),
+                    $stafRows
+                )));
+            }
+
+            $historyIds = array_keys($actionMetaByPengajuan);
+            if (!$isAdmin && empty($historyIds) && empty($directStafIds)) {
+                // Tetap cek jika ada baris yang approver_2_id = actorId
+                $assignedRows = $this->pengajuanModel
+                    ->select('id')
+                    ->where('approver_2_id', $actorId)
+                    ->where('status_approval !=', 'DRAFT')
+                    ->findAll(1);
+                if (empty($assignedRows)) {
+                    return [];
+                }
             }
 
             $builder = $this->pengajuanModel
@@ -1837,6 +2174,7 @@ class TugasTambahanRemunerasiService
                     . 'tugas_tambahan_remunerasi.nomor_surat_tugas, tugas_tambahan_remunerasi.kode_level_bobot, '
                     . 'tugas_tambahan_remunerasi.bobot_maksimal_snapshot, tugas_tambahan_remunerasi.persentase_capaian, '
                     . 'tugas_tambahan_remunerasi.bobot_final, tugas_tambahan_remunerasi.status_approval, '
+                    . 'tugas_tambahan_remunerasi.approver_2_id, tugas_tambahan_remunerasi.is_locked, '
                     . 'tugas_tambahan_remunerasi.bukti_dasar_url, tugas_tambahan_remunerasi.bukti_output_url, '
                     . 'u.nama_lengkap AS nama_pegawai, u.nip AS nip_pegawai, u.unit AS unit_asal_nama, '
                     . 'uk_tujuan.nama_unit AS nama_unit_tujuan, '
@@ -1845,7 +2183,32 @@ class TugasTambahanRemunerasiService
                 ->join('users AS u', 'u.id = tugas_tambahan_remunerasi.user_id', 'inner')
                 ->join('unit_kerja AS uk_tujuan', 'uk_tujuan.id = tugas_tambahan_remunerasi.unit_tujuan_id', 'left')
                 ->join('ref_bobot_tugas_tambahan AS rb', 'rb.kode_level = tugas_tambahan_remunerasi.kode_level_bobot', 'left')
-                ->whereIn('tugas_tambahan_remunerasi.id', $pengajuanIds);
+                ->where('tugas_tambahan_remunerasi.status_approval !=', 'DRAFT');
+
+            if (!$isAdmin) {
+                $builder->where('tugas_tambahan_remunerasi.user_id !=', $actorId);
+                $builder->groupStart();
+                $hasCond = false;
+                if (!empty($historyIds)) {
+                    $builder->whereIn('tugas_tambahan_remunerasi.id', $historyIds);
+                    $hasCond = true;
+                }
+                if (!$isWadir) {
+                    if ($hasCond) {
+                        $builder->orWhere('tugas_tambahan_remunerasi.approver_2_id', $actorId);
+                    } else {
+                        $builder->where('tugas_tambahan_remunerasi.approver_2_id', $actorId);
+                        $hasCond = true;
+                    }
+                    if (!empty($directStafIds)) {
+                        $builder->orWhereIn('tugas_tambahan_remunerasi.user_id', $directStafIds);
+                    }
+                }
+                if (!$hasCond) {
+                    $builder->where('1 = 0', null, false);
+                }
+                $builder->groupEnd();
+            }
 
             if ($tahun !== null && $tahun > 0) {
                 $builder->where('tugas_tambahan_remunerasi.periode_tahun', $tahun);
@@ -1860,11 +2223,25 @@ class TugasTambahanRemunerasiService
                 ->orderBy('tugas_tambahan_remunerasi.id', 'DESC')
                 ->findAll($limit);
 
+            $closedPeriodeCache = [];
+            $directStafLookup = array_flip($directStafIds);
             foreach ($rows as &$row) {
-                $meta = $actionMetaByPengajuan[(int) $row['id']] ?? [];
+                $rid = (int) $row['id'];
+                $meta = $actionMetaByPengajuan[$rid] ?? [];
                 $row['aksi_terakhir']       = (string) ($meta['aksi_terakhir'] ?? '');
                 $row['catatan_aksi']        = (string) ($meta['catatan_aksi'] ?? '');
                 $row['nama_pemeriksa_aksi'] = (string) ($meta['nama_pemeriksa_aksi'] ?? '');
+
+                $pKey = ((int) ($row['periode_tahun'] ?? 0)) . '-' . ((int) ($row['periode_bulan'] ?? 0));
+                if (!array_key_exists($pKey, $closedPeriodeCache)) {
+                    $closedPeriodeCache[$pKey] = $this->cutoffModel->isPeriodeDitutup(
+                        (int) ($row['periode_tahun'] ?? 0),
+                        (int) ($row['periode_bulan'] ?? 0)
+                    );
+                }
+                $activeAtasanMatch = isset($directStafLookup[(int) ($row['user_id'] ?? 0)]) ? $actorId : null;
+                $row['can_delete'] = !$closedPeriodeCache[$pKey]
+                    && TugasTambahanRemunerasiPolicy::canDeleteBySupervisor($actor, $row, $activeAtasanMatch);
             }
             unset($row);
 
@@ -1994,7 +2371,7 @@ class TugasTambahanRemunerasiService
                     ->where('status_approval', 'PENDING_ATASAN')
                     ->where('is_locked', 0)
                     ->where('user_id !=', $actorId);
-                if (!$isAdmin && !$isDir) {
+                if (!$isAdmin) {
                     $b2->where('approver_2_id', $actorId);
                 }
                 $pendingStage2 = (int) $b2->countAllResults();
@@ -2124,6 +2501,61 @@ class TugasTambahanRemunerasiService
         return $hasSentTambahan ? 'terkirim' : 'draft';
     }
 
+    /**
+     * Saat pengajuan resmi disetujui (APPROVED), pastikan tersedia minimal 1 baris di Bagian B
+     * Lapor Kegiatan Harian agar tanggal yang sudah lewat/terkunci tetap memuat kegiatan ini.
+     */
+    private function syncApprovedSubmissionToLogHarian(int $pengajuanId, array $pengajuan): void
+    {
+        $userId = (int) ($pengajuan['user_id'] ?? 0);
+        $tanggalMulai = trim((string) ($pengajuan['tanggal_mulai'] ?? ''));
+        $tanggalSelesai = trim((string) ($pengajuan['tanggal_selesai'] ?? $tanggalMulai));
+        if ($userId <= 0 || !$this->isValidDateYmd($tanggalMulai)) {
+            return;
+        }
+        if (!$this->isValidDateYmd($tanggalSelesai)) {
+            $tanggalSelesai = $tanggalMulai;
+        }
+
+        // Jika sudah ada catatan harian tertaut untuk pengajuan ini, cukup selaraskan status_approval
+        $existingAny = $this->logTambahanModel
+            ->where('user_id', $userId)
+            ->where('tugas_tambahan_remunerasi_id', $pengajuanId)
+            ->findAll();
+        if (!empty($existingAny)) {
+            $this->logTambahanModel
+                ->where('user_id', $userId)
+                ->where('tugas_tambahan_remunerasi_id', $pengajuanId)
+                ->set(['status_approval' => 'disetujui'])
+                ->update();
+            return;
+        }
+
+        $today = date('Y-m-d');
+        $targetDate = ($tanggalMulai === $tanggalSelesai)
+            ? $tanggalMulai
+            : (($tanggalSelesai <= $today) ? $tanggalSelesai : $tanggalMulai);
+
+        // Jika tanggal berada pada bulan lampau yang umumnya terkunci, langsung simpan sebagai 'terkirim'
+        $statusLog = ($targetDate < date('Y-m-01'))
+            ? 'terkirim'
+            : $this->resolveDailyLogSyncStatus($userId, $targetDate);
+
+        $this->syncSingleDayLogHarian(
+            $pengajuanId,
+            $userId,
+            $targetDate,
+            (string) ($pengajuan['judul_kegiatan'] ?? 'Tugas Tambahan'),
+            (string) ($pengajuan['nomor_surat_tugas'] ?? ''),
+            ($pengajuan['bukti_output_url'] ?? null) ?: ($pengajuan['bukti_dasar_url'] ?? null),
+            $statusLog,
+            true,
+            $tanggalMulai,
+            $tanggalSelesai,
+            (string) ($pengajuan['uraian_kegiatan'] ?? '')
+        );
+    }
+
     private function syncSingleDayLogHarian(
         int $pengajuanId,
         int $userId,
@@ -2132,7 +2564,10 @@ class TugasTambahanRemunerasiService
         string $nomorSurat,
         ?string $linkBukti,
         string $statusLog,
-        bool $isDirektur
+        bool $isApprovedOrDirektur,
+        ?string $tanggalMulai = null,
+        ?string $tanggalSelesai = null,
+        ?string $uraian = null
     ): void {
         $existingLog = $this->logTambahanModel
             ->where('user_id', $userId)
@@ -2140,7 +2575,20 @@ class TugasTambahanRemunerasiService
             ->where('tanggal_kegiatan', $tanggal)
             ->first();
 
-        $deskripsi = $nomorSurat !== '' ? "{$judul} (No. {$nomorSurat})" : $judul;
+        $metaParts = [];
+        if (trim($nomorSurat) !== '') {
+            $metaParts[] = 'No. ' . trim($nomorSurat);
+        }
+        if ($tanggalMulai && $tanggalSelesai && $tanggalMulai !== $tanggalSelesai) {
+            $metaParts[] = date('d/m/Y', strtotime($tanggalMulai)) . '–' . date('d/m/Y', strtotime($tanggalSelesai));
+        }
+        $deskripsi = !empty($metaParts) ? ($judul . ' (' . implode(' · ', $metaParts) . ')') : $judul;
+        $uraianClean = trim((string) ($uraian ?? ''));
+        if ($uraianClean !== '') {
+            $uraianRingkas = mb_strlen($uraianClean) > 160 ? (mb_substr($uraianClean, 0, 157) . '...') : $uraianClean;
+            $deskripsi .= ' — ' . $uraianRingkas;
+        }
+
         $payload = [
             'user_id'                      => $userId,
             'tugas_tambahan_remunerasi_id' => $pengajuanId,
@@ -2150,7 +2598,7 @@ class TugasTambahanRemunerasiService
             'satuan'                       => 'Kegiatan',
             'link_bukti'                   => $linkBukti,
             'status'                       => $statusLog,
-            'status_approval'              => $isDirektur ? 'disetujui' : 'menunggu_persetujuan',
+            'status_approval'              => $isApprovedOrDirektur ? 'disetujui' : 'menunggu_persetujuan',
         ];
 
         if ($existingLog) {

@@ -14,9 +14,10 @@
     ?>
     <title><?= esc($fullTitle) ?></title>
 
-    <link rel="shortcut icon" href="<?= base_url('favicon.ico') ?>">
-    <link rel="icon" type="image/png" sizes="32x32" href="<?= base_url('favicon-32x32.png') ?>">
-    <link rel="apple-touch-icon" sizes="180x180" href="<?= base_url('apple-touch-icon.png') ?>">
+    <link rel="icon" type="image/svg+xml" href="<?= base_url('favicon.svg?v=ecc2') ?>">
+    <link rel="icon" type="image/png" sizes="32x32" href="<?= base_url('favicon-32x32.png?v=ecc2') ?>">
+    <link rel="shortcut icon" href="<?= base_url('favicon.ico?v=ecc2') ?>">
+    <link rel="apple-touch-icon" sizes="180x180" href="<?= base_url('apple-touch-icon.png?v=ecc2') ?>">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

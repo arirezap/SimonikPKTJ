@@ -5,7 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Masuk ke Akun - Evidence Command Center (ECC)</title>
-    <link rel="shortcut icon" type="image/png" href="<?= base_url('assets/logo_pktj.png') ?>">
+    <link rel="icon" type="image/svg+xml" href="<?= base_url('favicon.svg?v=ecc2') ?>">
+    <link rel="icon" type="image/png" sizes="32x32" href="<?= base_url('favicon-32x32.png?v=ecc2') ?>">
+    <link rel="shortcut icon" href="<?= base_url('favicon.ico?v=ecc2') ?>">
+    <link rel="apple-touch-icon" sizes="180x180" href="<?= base_url('apple-touch-icon.png?v=ecc2') ?>">
     <link href="<?= base_url('assets/vendor/bootstrap/bootstrap.min.css') ?>" rel="stylesheet">
     <link rel="stylesheet" href="<?= base_url('assets/vendor/bootstrap-icons/bootstrap-icons.min.css') ?>">
 

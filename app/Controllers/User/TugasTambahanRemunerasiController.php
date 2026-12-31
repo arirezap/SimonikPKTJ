@@ -70,6 +70,7 @@ class TugasTambahanRemunerasiController extends BaseController
         }
 
         $this->service->expireOverdueRevisions();
+        $this->service->maybeTriggerLazyH2Reminders();
 
         $tahun = (int) ($this->request->getGet('tahun') ?? date('Y'));
         $bulanRaw = strtolower(trim((string) ($this->request->getGet('bulan') ?? date('n'))));
@@ -170,7 +171,9 @@ class TugasTambahanRemunerasiController extends BaseController
         // Hitung jumlah antrean persetujuan aktif untuk tombol pintas Approver
         $queue = $this->service->getApprovalQueue($currentUser);
         $pendingApprovalCount = count($queue['stage_1']) + count($queue['stage_2']);
+        $hasDirectStaf = !empty((new User())->getStaf($userId, date('Y-m-d')));
         $canOpenApprovalPage = $pendingApprovalCount > 0
+            || $hasDirectStaf
             || hasAnyRole(['admin', 'direktur', 'manajemen', 'kabag', 'kabag_aak', 'kabag_kuk', 'katim', 'kanit', 'kapokja'])
             || ((new UnitKerja())->groupStart()->where('kepala_unit_id', $userId)->orWhere('koordinator_approver_id', $userId)->groupEnd()->countAllResults() > 0);
 
@@ -264,6 +267,7 @@ class TugasTambahanRemunerasiController extends BaseController
         }
 
         $this->service->expireOverdueRevisions();
+        $this->service->maybeTriggerLazyH2Reminders();
 
         $pengajuanId = (int) $id;
         $pengajuan = (new TugasTambahanRemunerasiModel())
@@ -357,6 +361,33 @@ class TugasTambahanRemunerasiController extends BaseController
             ->with('success', $result['message']);
     }
 
+    public function tarikKeDraf($id)
+    {
+        $currentUser = $this->getCurrentEmployee();
+        if (!$currentUser || !TugasTambahanRemunerasiPolicy::canAccessModule($currentUser)) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success'   => false,
+                'message'   => 'Akses ditolak.',
+                'csrf_hash' => csrf_hash(),
+            ]);
+        }
+        if (!$this->checkModuleReady($currentUser)) {
+            return $this->redirectModuleDisabled($this->request->isAJAX());
+        }
+
+        $result = $this->service->withdrawToDraft($currentUser, (int) $id);
+
+        if ($this->request->isAJAX()) {
+            return $this->response->setJSON([
+                'success'   => $result['success'],
+                'message'   => $result['message'],
+                'csrf_hash' => csrf_hash(),
+            ]);
+        }
+
+        return redirect()->back()->with($result['success'] ? 'success' : 'error', $result['message']);
+    }
+
     public function hapus($id)
     {
         $currentUser = $this->getCurrentEmployee();
@@ -394,6 +425,8 @@ class TugasTambahanRemunerasiController extends BaseController
         if (!$this->checkModuleReady($currentUser)) {
             return $this->redirectModuleDisabled();
         }
+
+        $this->service->maybeTriggerLazyH2Reminders();
 
         $filterTahunRaw = $this->request->getGet('tahun');
         $filterBulanRaw = $this->request->getGet('bulan');
@@ -450,6 +483,7 @@ class TugasTambahanRemunerasiController extends BaseController
 
         foreach ($stage2 as &$r2) {
             $r2['log_harian_count'] = $logCountMap[(int) $r2['id']] ?? 0;
+            $r2['can_delete'] = TugasTambahanRemunerasiPolicy::canDeleteBySupervisor($currentUser, $r2, null);
         }
         unset($r2);
 
@@ -538,24 +572,44 @@ class TugasTambahanRemunerasiController extends BaseController
             ->with($result['success'] ? 'success' : 'error', $result['message']);
     }
 
+    public function hapusOlehAtasan($id)
+    {
+        $currentUser = $this->getCurrentEmployee();
+        if (!$currentUser || !TugasTambahanRemunerasiPolicy::canAccessModule($currentUser)) {
+            return redirect()->to('dashboard')->with('error', 'Anda tidak memiliki akses.');
+        }
+        if (!$this->checkModuleReady($currentUser)) {
+            return $this->redirectModuleDisabled();
+        }
+
+        $deleteLinkedLogs = !empty($this->request->getPost('hapus_log_harian'))
+            && (string) $this->request->getPost('hapus_log_harian') !== '0';
+        $alasan = trim((string) ($this->request->getPost('alasan_hapus') ?? ''));
+
+        $result = $this->service->deleteBySupervisor($currentUser, (int) $id, $deleteLinkedLogs, $alasan);
+
+        return redirect()->to($this->buildApprovalRedirectUrl())
+            ->with($result['success'] ? 'success' : 'error', $result['message']);
+    }
+
     private function buildApprovalRedirectUrl(): string
     {
         $query = [];
         $tahun = $this->request->getPost('filter_tahun');
         $bulan = $this->request->getPost('filter_bulan');
-        $kategori = strtoupper(trim((string) ($this->request->getPost('filter_kategori') ?? '')));
         $search = trim((string) ($this->request->getPost('filter_q') ?? ''));
+        $tab = strtolower(trim((string) ($this->request->getPost('filter_tab') ?? '')));
         if (!empty($tahun) && is_numeric($tahun)) {
             $query['tahun'] = (int) $tahun;
         }
         if (!empty($bulan) && is_numeric($bulan)) {
             $query['bulan'] = (int) $bulan;
         }
-        if (in_array($kategori, ['PIKET', 'REGULER'], true)) {
-            $query['kategori'] = $kategori;
-        }
         if ($search !== '') {
             $query['q'] = $search;
+        }
+        if (in_array($tab, ['stage1', 'stage2', 'history'], true)) {
+            $query['tab'] = $tab;
         }
 
         return 'tugas-tambahan-remunerasi/persetujuan' . (!empty($query) ? ('?' . http_build_query($query)) : '');

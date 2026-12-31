@@ -62,6 +62,10 @@ class TugasTambahanRemunerasiPolicy
             return true;
         }
 
+        if ($actorId === (int) ($pengajuan['approved_1_by'] ?? 0) || $actorId === (int) ($pengajuan['approved_2_by'] ?? 0)) {
+            return true;
+        }
+
         return false;
     }
 
@@ -76,6 +80,68 @@ class TugasTambahanRemunerasiPolicy
         }
 
         return ($pengajuan['status_approval'] ?? '') === 'DRAFT' && empty($pengajuan['is_locked']);
+    }
+
+    /**
+     * Cek apakah pegawai boleh menarik kembali pengajuan ke status DRAFT (sebelum diproses pemeriksa).
+     */
+    public static function canWithdrawToDraft(array $actor, array $pengajuan): bool
+    {
+        $actorId = (int) ($actor['id'] ?? 0);
+        if ($actorId <= 0 || $actorId !== (int) ($pengajuan['user_id'] ?? 0)) {
+            return false;
+        }
+        if (!empty($pengajuan['is_locked'])) {
+            return false;
+        }
+
+        $status = (string) ($pengajuan['status_approval'] ?? '');
+        if ($status === 'PENDING_UNIT_TUJUAN') {
+            return empty($pengajuan['approved_1_by']);
+        }
+        if ($status === 'PENDING_ATASAN') {
+            // Untuk alur 2 tahap yang sudah lolos tahap 1, tidak boleh ditarik sepihak oleh pegawai
+            return empty($pengajuan['butuh_dua_tahap']) && empty($pengajuan['approved_1_by']);
+        }
+
+        return false;
+    }
+
+    /**
+     * Cek apakah Atasan Langsung atau Admin berwenang menghapus pengajuan tugas tambahan staf
+     * selama periode belum ditutup buku (termasuk APPROVED, PENDING, RETURNED, REJECTED, dan LOG_HARIAN).
+     */
+    public static function canDeleteBySupervisor(array $actor, array $pengajuan, ?int $activeAtasanId = null): bool
+    {
+        $actorId = (int) ($actor['id'] ?? 0);
+        if ($actorId <= 0) {
+            return false;
+        }
+
+        $roles = PenilaianKinerjaPolicy::getUserRolesList($actor);
+        if (in_array('admin', $roles, true)) {
+            return true;
+        }
+
+        // Role wadir tidak mengelola/menilai staf sesuai aturan tata kelola ECC
+        if (in_array('wadir', $roles, true)) {
+            return false;
+        }
+
+        // Atasan tidak menghapus pengajuan miliknya sendiri lewat endpoint atasan
+        if ($actorId === (int) ($pengajuan['user_id'] ?? 0)) {
+            return false;
+        }
+
+        if ($actorId === (int) ($pengajuan['approver_2_id'] ?? 0)) {
+            return true;
+        }
+
+        if ($activeAtasanId !== null && $activeAtasanId > 0 && $actorId === $activeAtasanId) {
+            return true;
+        }
+
+        return false;
     }
 
     /**
@@ -133,7 +199,7 @@ class TugasTambahanRemunerasiPolicy
             return false;
         }
 
-        if (in_array('admin', $roles, true) || in_array('direktur', $roles, true)) {
+        if (in_array('admin', $roles, true)) {
             return true;
         }
 
@@ -174,21 +240,25 @@ class TugasTambahanRemunerasiPolicy
         return !empty(array_intersect($roles, self::CUTOFF_ROLES));
     }
 
+    /**
+     * Cek apakah aktor berhak membuka kembali periode yang sudah tutup buku (khusus Admin).
+     */
+    public static function canReopenCutoff(array $actor): bool
+    {
+        $roles = PenilaianKinerjaPolicy::getUserRolesList($actor);
+        return in_array('admin', $roles, true);
+    }
+
     private static function isAssignedApprover1(int $actorId, array $pengajuan, ?array $unitTujuan): bool
     {
-        if ($actorId === (int) ($pengajuan['approver_1_id'] ?? 0)) {
-            return true;
-        }
-
         if ($unitTujuan !== null) {
-            if ($actorId === (int) ($unitTujuan['kepala_unit_id'] ?? 0)) {
-                return true;
-            }
-            if ($actorId === (int) ($unitTujuan['koordinator_approver_id'] ?? 0)) {
-                return true;
+            $kepalaId = (int) ($unitTujuan['kepala_unit_id'] ?? 0);
+            $koordId  = (int) ($unitTujuan['koordinator_approver_id'] ?? 0);
+            if ($kepalaId > 0 || $koordId > 0) {
+                return ($actorId === $kepalaId) || ($actorId === $koordId);
             }
         }
 
-        return false;
+        return $actorId === (int) ($pengajuan['approver_1_id'] ?? 0);
     }
 }
